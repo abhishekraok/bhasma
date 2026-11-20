@@ -1,10 +1,14 @@
 # Starts the Unreal version of Bhasma, or runs its smoke test.
 #   unreal/play.cmd           play (the packaged build if there is one, else the project through the editor)
+#   unreal/play.cmd -Demo     the game plays itself: the bot runs the whole level in real time (about
+#                             6 minutes at the default skill, a new seed each time), then the game closes.
+#                             -Skill novice|average|good picks how well it plays. Alt+F4 stops it early.
 #   unreal/play.cmd -Smoke    two automated runs of the packaged build, each in a throwaway user folder:
 #                               1. the bot plays the whole level at 8x speed and must clear it
 #                               2. the bot fights the boss from the last fire in real time for 45 s
 #                             Each must exit 0 and leave a fresh JSON report with "passed": true.
-param([switch]$Smoke, [string]$Engine = 'I:/Epic/UE_5.8', [int]$TimeoutSeconds = 300)
+param([switch]$Smoke, [switch]$Demo, [ValidateSet('novice', 'average', 'good')][string]$Skill = 'good',
+    [string]$Engine = 'I:/Epic/UE_5.8', [int]$TimeoutSeconds = 300)
 $ErrorActionPreference = 'Stop'
 $project = Join-Path $PSScriptRoot 'Bhasma/Bhasma.uproject'
 $packaged = Join-Path $PSScriptRoot 'build/Windows/Bhasma/Binaries/Win64/Bhasma.exe'
@@ -12,10 +16,13 @@ $launcher = Join-Path $PSScriptRoot 'build/Windows/Bhasma.exe'
 
 if (-not $Smoke) {
     # Progress is not saved yet, so there is no user folder to protect.
-    if (Test-Path $launcher) { Start-Process $launcher }
-    elseif (Test-Path (Join-Path $PSScriptRoot 'Bhasma/Binaries/Win64/UnrealEditor-Bhasma.dll')) {
+    $gameArgs = @()
+    if ($Demo) { $gameArgs = @("-BhasmaBot=$Skill", "-BhasmaSeed=$(Get-Random -Maximum 1000000)") }
+    if (Test-Path $launcher) {
+        if ($gameArgs) { Start-Process $launcher -ArgumentList $gameArgs } else { Start-Process $launcher }
+    } elseif (Test-Path (Join-Path $PSScriptRoot 'Bhasma/Binaries/Win64/UnrealEditor-Bhasma.dll')) {
         Write-Warning 'No packaged build: running the project through the editor. unreal/build.ps1 -Package makes one.'
-        Start-Process (Join-Path $Engine 'Engine/Binaries/Win64/UnrealEditor.exe') -ArgumentList @("`"$project`"", '-game')
+        Start-Process (Join-Path $Engine 'Engine/Binaries/Win64/UnrealEditor.exe') -ArgumentList (@("`"$project`"", '-game') + $gameArgs)
     } else { throw 'Nothing to run yet: unreal/build.ps1 first.' }
     return
 }

@@ -13,6 +13,9 @@ unreal\play.cmd
 Starts the packaged build (`unreal/build/Windows`), or the project through the editor if there is none.
 Controls are the web game's, on keyboard and mouse or an Xbox controller. Progress is not saved.
 
+`unreal\play.cmd -Demo` lets the game play itself: the test bot runs the whole level in real time
+(about 6 minutes), then the game closes. `-Skill novice|average|good` picks how well it plays.
+
 ## Build
 
 ```powershell
