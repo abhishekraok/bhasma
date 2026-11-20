@@ -23,6 +23,7 @@
   <div id="big"><div class="kn"></div><div class="en"></div></div>
   <div id="lock"></div>
   <div id="padnote"></div>
+  <div id="chip"></div>
 </div>
 
 <div id="title">
@@ -40,6 +41,7 @@
   <div class="tw">
     <div class="kn">ವಿರಾಮ</div><h2>Paused</h2>
     <div class="ctl" id="ctl2"></div>
+    <div id="notes"></div>
     <div class="start">Press <i class="pb rb">☰</i> or <i class="kb">Esc</i> to return</div>
   </div>
 </div>
@@ -52,6 +54,19 @@
     <div class="start">Thank you for playing the first level. Press <i class="pb a">A</i> or <i class="kb">Enter</i> to keep wandering.</div>
   </div>
 </div>
+<div id="say" class="hidden">
+  <div class="sayw">
+    <img id="sayshot" alt="">
+    <div class="sayr">
+      <div class="kn">ಟಿಪ್ಪಣಿ</div>
+      <h3>Leave a note</h3>
+      <div id="saymic"></div>
+      <textarea id="saytext" spellcheck="false" placeholder="Say what you would change, or type it here."></textarea>
+      <div class="sayk">Send <i class="pb rb">View</i> <i class="pb a">A</i> <i class="kb">Enter</i> &nbsp;·&nbsp; Cancel <i class="pb b">B</i> <i class="kb">Esc</i></div>
+    </div>
+  </div>
+</div>
 <script type="module" src="/src/main.js"></script>
+<script type="module" src="/src/feedback.js"></script>
 </body>
 </html>

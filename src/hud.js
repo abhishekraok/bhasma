@@ -34,7 +34,7 @@ export class HUD {
   }
   controls(dev) {
     if (dev === this._dev) return; this._dev = dev;
-    const G = GLYPH[dev], rows = [['Move', G.move], ['Camera', G.look], ['Light attack', G.light], ['Heavy attack', G.heavy], ['Roll / backstep', G.dodge], ['Sprint', G.sprint], ['Raise shield', G.block], ['Drink tirtha', G.heal], ['Lock on', G.lock], ['Interact', G.interact]];
+    const G = GLYPH[dev], rows = [['Move', G.move], ['Camera', G.look], ['Light attack', G.light], ['Heavy attack', G.heavy], ['Roll / backstep', G.dodge], ['Sprint', G.sprint], ['Raise shield', G.block], ['Drink tirtha', G.heal], ['Lock on', G.lock], ['Interact', G.interact], ['Leave a note (screenshot + voice)', G.note]];
     const html = rows.map((r) => `<div><span>${r[0]}</span><span>${r[1]}</span></div>`).join('');
     $('ctl').innerHTML = html; $('ctl2').innerHTML = html;
   }

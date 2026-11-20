@@ -27,8 +27,9 @@ export class Input {
     this._pad = null;
     this.sens = { mouse: 0.0024, padYaw: 2.9, padPitch: 1.7 };
 
+    this.capture = false; // set while the note box is open: the game ignores the keyboard
     addEventListener('keydown', (e) => {
-      if (e.repeat) return;
+      if (e.repeat || this.capture) return;
       this._keys.add(e.code); this._kPressed.add(e.code);
       this.device = 'kbm';
       if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
@@ -155,7 +156,6 @@ export class Input {
       if (edge(0)) { P.add('interact'); P.add('confirm'); }
       if (edge(3)) P.add('offer');
       if (edge(9)) { P.add('pause'); }
-      if (edge(8)) P.add('pause');
       if (edge(14)) P.add('targetLeft');
       if (edge(15)) P.add('targetRight');
       for (let i = 0; i < b.length; i++) {
@@ -190,12 +190,12 @@ export const GLYPH = {
     light: '<i class="pb rb">RB</i>', heavy: '<i class="pb rb">RT</i>', block: '<i class="pb rb">LB</i>',
     dodge: '<i class="pb b">B</i>', sprint: 'hold <i class="pb b">B</i>', heal: '<i class="pb x">X</i>',
     interact: '<i class="pb a">A</i>', lock: '<i class="pb rb">R3</i>', offer: '<i class="pb y">Y</i>',
-    move: '<i class="pb rb">LS</i>', look: '<i class="pb rb">RS</i>', pause: '<i class="pb rb">☰</i>',
+    move: '<i class="pb rb">LS</i>', look: '<i class="pb rb">RS</i>', pause: '<i class="pb rb">☰</i>', note: '<i class="pb rb">View</i>',
   },
   kbm: {
     light: '<i class="kb">LMB</i>', heavy: '<i class="kb">F</i>', block: '<i class="kb">RMB</i>',
     dodge: '<i class="kb">Space</i>', sprint: 'hold <i class="kb">Shift</i>', heal: '<i class="kb">R</i>',
     interact: '<i class="kb">E</i>', lock: '<i class="kb">Q</i>', offer: '<i class="kb">T</i>',
-    move: '<i class="kb">WASD</i>', look: '<i class="kb">Mouse</i>', pause: '<i class="kb">Esc</i>',
+    move: '<i class="kb">WASD</i>', look: '<i class="kb">Mouse</i>', pause: '<i class="kb">Esc</i>', note: '<i class="kb">Enter</i>',
   },
 };

@@ -1,4 +1,6 @@
 node_modules/
 dist/
+# Player notes: screenshots and voice recordings stay local
+feedback/
 # Generated grey-box meshes: rebuilt by `npm run export`
 unreal/export/*.glb

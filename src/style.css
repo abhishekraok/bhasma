@@ -90,3 +90,26 @@ i.kb { border-radius: .3em; padding: 0 .5em; background: #24211e; border: 1.5px 
 
 /* Kannada lines: Noto Serif Kannada; no tracking (it pulls conjuncts apart) */
 #hud .kn, .tw .kn { font-family: 'Noto Serif Kannada', 'Rozha One', serif; font-weight: 800; letter-spacing: 0; line-height: 1.5; }
+
+/* ---- feedback: note box, notes list, new-build chip ---- */
+#say { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; background: rgba(4, 3, 6, .62); backdrop-filter: blur(3px); }
+.sayw { display: flex; gap: 26px; align-items: stretch; width: min(1080px, 92vw); padding: 22px; background: rgba(10, 8, 10, .92); border: 1px solid rgba(227, 183, 101, .5); box-shadow: 0 18px 60px rgba(0, 0, 0, .7); }
+#sayshot { width: 46%; object-fit: cover; border: 1px solid rgba(227, 183, 101, .28); background: #000; }
+.sayr { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.sayr .kn { font-family: 'Noto Serif Kannada', serif; font-weight: 800; font-size: 22px; color: var(--gold); line-height: 1.4; }
+.sayr h3 { font-family: 'Rozha One', serif; font-weight: 400; font-size: 30px; letter-spacing: .1em; text-transform: uppercase; margin: 0 0 8px; }
+#saymic { font-size: 16px; color: #cfc3ad; min-height: 1.5em; }
+#saymic.live { color: #ff7a5a; animation: breathe 1.6s infinite ease-in-out; }
+#saytext { flex: 1; min-height: 150px; margin: 10px 0 12px; padding: 12px 14px; resize: none; background: rgba(0, 0, 0, .5); color: var(--cream); border: 1px solid rgba(227, 183, 101, .3); font: 19px/1.5 'Eczar', Georgia, serif; outline: none; user-select: text; -webkit-user-select: text; }
+#saytext:focus { border-color: rgba(227, 183, 101, .75); }
+.sayk { font-size: 15px; color: #cfc3ad; }
+#chip { position: absolute; left: 50%; top: 2.2vh; transform: translateX(-50%); font-size: 15px; padding: 4px 18px 3px; color: var(--ink); background: var(--gold); border-radius: 2px; opacity: 0; transition: opacity .8s; }
+#chip.on { opacity: .92; }
+#notes { margin: 20px auto 0; max-width: 720px; text-align: left; font-size: 15px; color: #cfc3ad; }
+#notes h4 { font-family: 'Rozha One', serif; font-weight: 400; font-size: 17px; letter-spacing: .12em; text-transform: uppercase; color: var(--gold); margin: 0 0 6px; }
+#notes .n { display: flex; gap: 12px; align-items: baseline; padding: 3px 0; border-bottom: 1px solid rgba(227, 183, 101, .14); }
+#notes .n b { font-family: 'Rozha One', serif; font-weight: 400; color: var(--gold); min-width: 1.6em; }
+#notes .n span { flex: 1; min-width: 0; }
+#notes .n em { display: block; color: #efe4cf; font-style: normal; }
+#notes .n i { font-style: normal; font-size: 13px; white-space: nowrap; opacity: .8; }
+#notes .n.done i { color: #9fd47f; } #notes .n.asked i { color: #ffd04a; }
