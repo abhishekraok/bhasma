@@ -13,9 +13,9 @@ export const ATTACKS = {
   heavy: { clip: PC.HV, dur: 1.22, active: [0.555, 0.73], combo: 0.88, cancel: 0.94, stam: 28, dmg: 54, poise: 95, lunge: [0.46, 0.67, 1.95], next: 'light1', hitstop: 0.14, kb: 5.5, heavy: true },
   run: { clip: PC.RA, dur: 0.86, active: [0.235, 0.43], combo: 0.58, cancel: 0.64, stam: 18, dmg: 31, poise: 46, lunge: [0.1, 0.36, 3.3], next: 'light2', hitstop: 0.09, kb: 3.6 },
 };
-const ROLL = { dur: 0.64, iframe: [0.02, 0.42], cancel: 0.5, stam: 17, dist: 4.5 };
-const BACK = { dur: 0.46, iframe: [0.02, 0.26], cancel: 0.36, stam: 12, dist: 2.5 };
-const WALK = 2.3, RUN = 4.7, SPRINT = 6.9;
+export const ROLL = { dur: 0.64, iframe: [0.02, 0.42], cancel: 0.5, stam: 17, dist: 4.5 };
+export const BACK = { dur: 0.46, iframe: [0.02, 0.26], cancel: 0.36, stam: 12, dist: 2.5 };
+export const WALK = 2.3, RUN = 4.7, SPRINT = 6.9;
 
 const _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), _hit = new V3(), _e0 = new V3(), _e1 = new V3();
 

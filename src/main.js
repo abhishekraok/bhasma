@@ -12,36 +12,8 @@ import { Enemy, Boss, Projectiles } from './enemies.js';
 import { CameraRig } from './camera.js';
 import { HUD } from './hud.js';
 import { yawOf, angDiff, sat, damp } from './util.js';
+import { N, SPAWNS, HINTS, AREAS, START, BOSS_GATE_Z, BIG, BOSS_KN, fillGlyphs } from './data.js';
 
-const N = Math.PI, S = 0, E = -Math.PI / 2, W = Math.PI / 2; // facing: N = toward -Z
-const SPAWNS = [
-  // banyan path
-  { k: 'preta', x: 2.6, z: -18.6, yaw: N, idle: 'kneel', aggroR: 3.2 },
-  { k: 'preta', x: -2.6, z: -29.5, yaw: S, group: 1, aggroR: 8 },
-  { k: 'preta', x: -0.4, z: -33.6, yaw: S, group: 1, aggroR: 7 },
-  { k: 'preta', x: 2.4, z: -41.5, yaw: W, aggroR: 5 },
-  // forecourt
-  { k: 'preta', x: 7.2, z: -50.6, yaw: S, aggroR: 7.5 },
-  { k: 'sentinel', x: -4.6, z: -53.5, yaw: S, aggroR: 9 },
-  { k: 'archer', x: 12.3, z: -62.3, yaw: W, leash: 99 },
-  { k: 'sentinel', x: 0, z: -66.4, yaw: S, aggroR: 7.5 },
-  { k: 'pishacha', x: -20.2, z: -58.3, yaw: E, aggroR: 5.2 },
-  // the well
-  { k: 'pishacha', x: -5.2, z: -86.2, yaw: S, group: 2, aggroR: 8 },
-  { k: 'pishacha', x: 6.9, z: -87.5, yaw: W, group: 2, aggroR: 4.5 },
-  { k: 'preta', x: 1.5, z: -88.6, yaw: S, group: 2, aggroR: 8 },
-  { k: 'archer', x: 5.8, z: -102.4, yaw: S, leash: 99, aggroR: 15 },
-  { k: 'brute', x: -0.5, z: -100.2, yaw: S, aggroR: 9, leash: 15 },
-  { k: 'boss', x: ARENA.x, z: ARENA.z, yaw: S },
-];
-const HINTS = [
-  { x: 0, z: 0.5, r: 4.4, t: (g) => `Kindle the homa fire with ${g.interact}.<br>Fire remembers you. Fall, and you rise where it burns.` },
-  { x: 1.2, z: -12.5, r: 3.6, t: (g) => `${g.light} Light attack, chained up to three &nbsp;·&nbsp; ${g.heavy} Heavy attack<br>Every swing spends stamina. One who has not seen you can be struck down hard.` },
-  { x: 0.5, z: -23.5, r: 3.6, t: (g) => `${g.dodge} Roll through a blow &nbsp;·&nbsp; ${g.block} Raise your shield<br>${g.sprint} to sprint` },
-  { x: -1.5, z: -37, r: 3.4, t: (g) => `${g.lock} Lock on to a foe &nbsp;·&nbsp; ${g.heal} Drink tirtha to mend` },
-  { x: 0, z: -48.6, r: 3.2, t: (g) => `A raised shield turns light blows.<br>Break it with ${g.heavy}, or step around it.` },
-];
-const AREAS = [['ರುದ್ರಭೂಮಿ', 'The Burning Ground'], ['ದೇಗುಲದ ಅಂಗಳ', 'Forecourt of the Fallen Temple'], ['ಕಲ್ಯಾಣಿ', 'The Sunken Kalyani']];
 
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
@@ -91,7 +63,6 @@ const boss = world.boss = world.enemies.find((e) => e.def.boss);
 window.__g = world;
 
 // ---------------- flow ----------------
-const START = { x: 0, z: 5.6, yaw: N };
 player.state = 'wake'; player.t = 0;
 cam.mode = 'orbit'; cam.orbitFocus = new THREE.Vector3(0, level.height(0, 2), 2.5);
 hud.controls('kbm');
@@ -136,7 +107,7 @@ function kindle(s) {
     level.kindle(s); audio.kindle(); world.shake(0.25);
     for (let i = 0; i < 40; i++) fx.ember({ x: s.pos.x, y: s.pos.y + 0.5, z: s.pos.z }, 1.6);
     fx.glow({ x: s.pos.x, y: s.pos.y + 1, z: s.pos.z }, 9, 1.4, 0.7, 0.25, 0.7, 0.6);
-    hud.big('ಹೋಮಾಗ್ನಿ ಪ್ರಜ್ವಲಿಸಿತು', 'Homa Fire Kindled', 'small', 3.6);
+    hud.big(...BIG.kindled, 'small', 3.6);
     world.checkpoint = s; player.hp = player.maxHp; player.soma = player.somaMax;
   });
 }
@@ -157,7 +128,7 @@ function offer() {
 function playerDied() {
   world.stats.deaths++; world.slow = 0.4; world.lock = null;
   audio.deathToll(); world.desatT = 0.9;
-  world.after(1.0, () => hud.big('ಭಸ್ಮೀಭೂತ', 'Returned to Ash', 'death', 3.6));
+  world.after(1.0, () => hud.big(...BIG.death, 'death', 3.6));
   if (player.tejas > 0) { world.stain = { pos: player.pos.clone(), amount: player.tejas }; player.tejas = 0; } else if (world.stain) world.stain = null;
   world.after(3.0, () => { world.fadeT = 1; });
   world.after(4.3, respawn);
@@ -173,7 +144,7 @@ function bossSlain() {
   world.bossDead = true; world.bossState = 0; world.slow = 0.25; world.lock = null;
   hud.boss(false); level.gate.on = false;
   world.after(1.3, () => { world.slow = 1; });
-  world.after(2.6, () => { audio.conch(); hud.big('ಧೂಮ್ರಾಕ್ಷ ವಧೆ', 'Rakshasa Slain', 'win', 6.5); });
+  world.after(2.6, () => { audio.conch(); hud.big(...BIG.slain, 'win', 6.5); });
   world.after(11, () => {
     const t = Math.round(world.stats.t), mm = Math.floor(t / 60), ss = String(t % 60).padStart(2, '0');
     hud.end([['time', `${mm}:${ss}`], ['deaths', world.stats.deaths], ['foes unmade', world.stats.kills], ['offerings', player.level - 1]]);
@@ -226,10 +197,10 @@ function tick(raw) {
   const p = player.pos, zn = level.zone(p.z);
   if (!player.dead) {
     if (zn < 3 && !world.seenArea[zn] && world.state === 'play' && player.state !== 'wake') { world.seenArea[zn] = hud.area(AREAS[zn][0], AREAS[zn][1]); }
-    for (const h of HINTS) if (!h.done && Math.hypot(p.x - h.x, p.z - h.z) < h.r && player.state !== 'wake') { h.done = true; hud.hint(h.t(G()), 9); }
-    if (!world.bossDead && !boss.awake && p.z < -122.4) {
+    for (const h of HINTS) if (!h.done && Math.hypot(p.x - h.x, p.z - h.z) < h.r && player.state !== 'wake') { h.done = true; hud.hint(fillGlyphs(h.t, G()), 9); }
+    if (!world.bossDead && !boss.awake && p.z < BOSS_GATE_Z) {
       level.gate.on = true; boss.wake(); level.setArenaFires(true); world.bossState = 1;
-      hud.boss(true, 'ಧೂಮ್ರಾಕ್ಷ  ·  ' + boss.def.name); hud.bossHp(1);
+      hud.boss(true, BOSS_KN + '  ·  ' + boss.def.name); hud.bossHp(1);
       world.after(1.6, () => { if (!player.dead && !boss.dead) world.lock = boss; });
     }
     if (world.stain) {
@@ -319,3 +290,4 @@ world.shot = (n = 20) => { world.step(1 / 60, n); fx.render(); return [player.po
 if (params.has('skip') || params.has('bot')) audio.muted = true; // test modes stay silent
 if (params.has('skip')) { world.manual = true; startGame(); world.step(1 / 60, 240); }
 if (params.has('bot')) import('./bot.js').then((m) => m.install(world));
+if (params.has('export')) import('./export.js').then((m) => m.install(world)); // ?skip&export: data for the Unreal port

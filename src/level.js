@@ -720,7 +720,7 @@ export class Level {
       const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       const m = new THREE.Mesh(gg, new THREE.MeshBasicMaterial({ color: 0x0d1226, fog: false, side: THREE.DoubleSide })); m.frustumCulled = false; g.add(m);
     }
-    this.scene.add(g);
+    this.scene.add(g); this.backdrop = g;
   }
   _decals() {
     const tex = mandalaTexture();

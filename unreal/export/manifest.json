@@ -1,0 +1,44 @@
+{
+ "sources": {
+  "index.html": "0f8b118c77677120fbaeccb8e30493955d78b4594d3df6a8b1d7ad74011b3c83",
+  "src/anims.js": "8e3e85375deef7ecdf7e2780e5eda84104fac3d3e0e58f73e0685a8204c35db2",
+  "src/data.js": "9fdf1e606606b2d8a938b95e7f6a7b07a4a33b0db09b4d2350d34edcc1c6dd0e",
+  "src/enemies.js": "6441775bd132b27d9e6f792527cad61f9f92ce66dd74639daa5e12bb12342329",
+  "src/export.js": "a4552bbca30f5404f5ac76c2512097a0d0c4d6fae1cd79dfeff7537cbe62b30e",
+  "src/level.js": "e724372f7e57d6159415e6e3e138bb42897fe1c0c16d05af83ffc4250105990b",
+  "src/main.js": "3ad3b20f66b2ffb8a6f901a2aa0a8c8b2818a592eca11e956ac2166db82aa38e",
+  "src/player.js": "f8f1c419378c397dc5634304ff3f7fa0576c70fca8feb206594cc2cc39030b29",
+  "src/rig.js": "8f0dc9ea63a927c474791dc76fe8985e103fc88849ac8b7797a7716a74811dce",
+  "src/util.js": "935773c5eb849508ce8a0e538fb8f139bd69bfe755e6fbad09a5549734e42745"
+ },
+ "selfTest": {
+  "player_light1": {"frames":40,"maxErr":0.00008},
+  "player_heavy": {"frames":69,"maxErr":0.000082},
+  "preta_chop": {"frames":75,"maxErr":0.000079}
+ },
+ "files": {
+  "level.json": {"bytes":16301,"sha256":"74e05277d4f1299ea73d5685097828e87f1ae7fec36854061b28f60a33b9f620"},
+  "combat.json": {"bytes":10718,"sha256":"9327103b434ea3adee65597a63b901ea30757a8ca3aeacb2d440e3412b1f2a20"},
+  "sweeps.json": {"bytes":756431,"sha256":"2a1cbe24552d5eb064196aa2bcaf3d10a73ce7bcad5a2eb083ec3dfb758d6adb"},
+  "golden.json": {"bytes":506524,"sha256":"afff5f5b376144fd9abb7fe37f2ea7945d123fb5a5f9ab5ab6274a2655ab4f7a"},
+  "text.json": {"bytes":2061,"sha256":"935aa9b5dd1773671ecddd4843286e01b1986522a90ec9dfc2e424d56872b70f"},
+  "parts.json": {"bytes":2411,"sha256":"de23f9d48bff2699dc4ccf9aa1718c680139bd6fbe6421a50b1c61655572e1b1"},
+  "z0_stone.glb": {"bytes":408780,"sha256":"b5369735c591dc84a1c3e9bf0ed0ac830479ca34e2c5d5153df5fdc4d284320b"},
+  "z1_stone.glb": {"bytes":709440,"sha256":"f211a6ebd7f90eb3c2097156bcf3d93d6d3811c4901341598693c2f01aab56a8"},
+  "z2_stone.glb": {"bytes":926680,"sha256":"700bca93a8320979cb1ef11f748419ee9bf843547746df1c6858800307a52067"},
+  "z3_stone.glb": {"bytes":1577476,"sha256":"7d3d61217645db7160db136cf19cad1353d847fedb4e133b8b0dc834dcae7e20"},
+  "z0_bark.glb": {"bytes":1475660,"sha256":"16878b403180e67df3448a2a3b5bebfcc7ad6c053ad648dec267cfa23df9be32"},
+  "z1_bark.glb": {"bytes":106048,"sha256":"a41cdc0b464940ffa5421b08177eb2e5c6f142caeb66357dccfc70a415fa34cf"},
+  "z2_bark.glb": {"bytes":91264,"sha256":"845d9e7dcec1f72d1502338a5a5739611a763d4ddd7f8387aaf180b52d2b0a9c"},
+  "z0_metal.glb": {"bytes":9352,"sha256":"f7a7ad640bbc7db18a37f275316a138ba5883cdced89ec0f710f142997fd4182"},
+  "z1_metal.glb": {"bytes":45768,"sha256":"7ba944b4473ac0595e01c05c14676dcbdac5181ee2d740c6caf72779f5a50a54"},
+  "z2_metal.glb": {"bytes":45736,"sha256":"9d7cb864162cefad5ecb63ecb8cf959e1bf8893f6d430be4322213021ce472e0"},
+  "z3_metal.glb": {"bytes":74372,"sha256":"0f090654a0553e2f25ca9beae78584a34d14323e58a348c08ddd04cea39b720e"},
+  "z0_leaf.glb": {"bytes":8089204,"sha256":"ed020e9174c817cafd768b596e1e288125f3c102152308f2ed8011e77c31f4cc"},
+  "z1_leaf.glb": {"bytes":170764,"sha256":"18852ebf3362a245fd457bbceb8227ce63d7d78cdd1fde0bf964aa80d97f102c"},
+  "z2_leaf.glb": {"bytes":63844,"sha256":"f9eb55ea23f61bf2e0762781c508aaa286a1046aaeaab97dc4145b1e2040d2df"},
+  "z0_terrain.glb": {"bytes":2170488,"sha256":"88564851e33100bf0831c471a2b31ca107f8dd2e331fc8f14c94b1f23b1ca276"},
+  "z1_terrain.glb": {"bytes":83700,"sha256":"1b7730cf8c15742302b6e6e1a06d9b62f24aafe7c2d727b3d77dd8421cca9b3c"},
+  "backdrop.glb": {"bytes":379196,"sha256":"ddf91e061f312e44c2df71358f2f91fa0637a5e4f555f2bca66ff97262e134a5"}
+ }
+}
