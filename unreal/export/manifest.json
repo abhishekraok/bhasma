@@ -1,6 +1,5 @@
 {
  "sources": {
-  "index.html": "0f8b118c77677120fbaeccb8e30493955d78b4594d3df6a8b1d7ad74011b3c83",
   "src/anims.js": "8e3e85375deef7ecdf7e2780e5eda84104fac3d3e0e58f73e0685a8204c35db2",
   "src/data.js": "9fdf1e606606b2d8a938b95e7f6a7b07a4a33b0db09b4d2350d34edcc1c6dd0e",
   "src/enemies.js": "6441775bd132b27d9e6f792527cad61f9f92ce66dd74639daa5e12bb12342329",

@@ -13,18 +13,22 @@ export async function open() {
   const server = await createServer({ root, configFile: false, logLevel: 'warn', server: { port: 5197, strictPort: false, open: false, watch: null } });
   await server.listen();
   const url = server.resolvedUrls.local[0];
-  const browser = await chromium.launch({
+  const launch = () => chromium.launch({
     channel: 'msedge', headless: true,
     args: ['--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=d3d11',
       '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'],
   });
-  const page = async (query) => {
+  let shared = null;
+  // own = a browser of its own. Pages sharing one browser took turns instead of running side by side.
+  const page = async (query, own = false) => {
+    const browser = own ? await launch() : (shared ||= await launch());
     const p = await browser.newPage({ viewport: { width: 1280, height: 720 } });
     p.errors = [];
     p.on('pageerror', (e) => p.errors.push(String(e)));
+    if (own) p.on('close', () => browser.close().catch(() => {}));
     await p.goto(url + query);
     return p;
   };
-  const close = async () => { await browser.close(); await server.close(); };
+  const close = async () => { if (shared) await shared.close(); await server.close(); };
   return { url, page, close };
 }

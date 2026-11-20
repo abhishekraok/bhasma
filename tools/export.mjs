@@ -9,8 +9,15 @@ import { checkGolden } from './collision-ref.mjs';
 
 const out = path.join(root, 'unreal/export'), manifestPath = path.join(out, 'manifest.json');
 const sha = (buf) => createHash('sha256').update(buf).digest('hex');
-// The files whose content can change the export (index.html holds the title, pause and end text).
-const SOURCES = ['index.html', ...['anims', 'data', 'enemies', 'export', 'level', 'main', 'player', 'rig', 'util'].map((f) => `src/${f}.js`)];
+// The files whose content can change the export. index.html also feeds it (title, pause and end text), but its
+// markup changes for other reasons, so --check looks for those exported strings in it instead of hashing it.
+const SOURCES = ['anims', 'data', 'enemies', 'export', 'level', 'main', 'player', 'rig', 'util'].map((f) => `src/${f}.js`);
+function pageTextMissing() {
+  const squash = (s) => s.replace(/\s+/g, ''); // a <br> leaves no space in the page's text
+  const page = squash(fs.readFileSync(path.join(root, 'index.html'), 'utf8').replace(/<[^>]+>/g, ''));
+  const text = JSON.parse(fs.readFileSync(path.join(out, 'text.json'), 'utf8'));
+  return [text.title, text.pause, text.end].flatMap((o) => Object.values(o)).filter((s) => s && !page.includes(squash(s)));
+}
 // line endings are normalised so a checkout with different autocrlf settings hashes the same
 function sourceHashes() {
   return Object.fromEntries(SOURCES.map((f) => [f, sha(fs.readFileSync(path.join(root, f), 'utf8').replace(/\r\n/g, '\n'))]));
@@ -29,6 +36,7 @@ if (process.argv.includes('--check')) {
   if (!fs.existsSync(manifestPath)) { console.error('No export yet: run `npm run export`.'); process.exit(1); }
   const was = JSON.parse(fs.readFileSync(manifestPath, 'utf8')).sources, now = sourceHashes();
   const stale = [...new Set([...Object.keys(was), ...Object.keys(now)])].filter((f) => was[f] !== now[f]);
+  if (pageTextMissing().length) stale.push('index.html (title, pause or end text)');
   if (stale.length) { console.error('Export is older than: ' + stale.join(', ') + '. Run `npm run export`.'); process.exit(1); }
   console.log('Export matches the sources.');
   process.exit(0);

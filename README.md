@@ -57,3 +57,11 @@ animation contact sheets, loaded with `?bot`).
 `http://localhost:5190/?bot`, then in the console: `__g.runBot({ skill: 'novice' | 'average' | 'good' })` and
 `__g.botBrief()` for the result. The bot plays through the same virtual-input layer as a controller, with reaction
 jitter and missed dodges per skill level.
+
+## Unreal export and bot baseline
+
+`src/data.js` holds the spawn, hint and on-screen text tables. `npm run export` writes `unreal/export/` from the
+running game through `src/export.js`: level data, combat tables, weapon paths per clip, the game's collision answers,
+text and grey-box meshes. `npm run export:check` fails if a source changed since. `npm run bot-baseline -- --runs 50`
+plays the level headless with the bot and writes `checks/bot-baseline.json`. Both need Edge. The plan they serve is
+`docs/unreal-plan.md`.

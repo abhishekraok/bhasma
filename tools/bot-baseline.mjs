@@ -14,7 +14,7 @@ const results = Object.fromEntries(skills.map((s) => [s, []]));
 let failed = 0, left = jobs.length;
 
 async function one(skill) {
-  const page = await b.page('?bot');
+  const page = await b.page('?bot', true);
   try {
     await page.waitForFunction(() => window.__g && window.__g.bot && window.__g.bot.ready, null, { timeout: 120000 });
     await page.evaluate((s) => window.__g.runBot({ skill: s }), skill);
@@ -43,7 +43,8 @@ for (const s of skills) {
     reachForecourt: range(R.map((r) => r.sec[1])), reachWell: range(R.map((r) => r.sec[2])), reachSanctum: range(R.map((r) => r.sec[3])),
     bossAttempts: range(R.map((r) => r.boss.length)),
     hitsTaken: range(R.map((r) => sum(r.hitsBy))),
-    landRate: range(R.map((r) => r.feel.swings ? +(r.feel.landed / r.feel.swings).toFixed(2) : null)),
+    hitsPerSwing: range(R.map((r) => r.feel.swings ? +(r.feel.landed / r.feel.swings).toFixed(2) : null)), // a swing can hit two foes
+    kills: range(R.map((r) => r.kills)),
     stuck: R.reduce((n, r) => n + r.stuck.length, 0), nan: R.reduce((n, r) => n + r.nan, 0), outOfBounds: R.reduce((n, r) => n + r.oob, 0),
   };
 }
