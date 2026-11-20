@@ -1,0 +1,46 @@
+// DOM heads-up display.
+import { GLYPH } from './input.js';
+
+const $ = (id) => document.getElementById(id);
+export class HUD {
+  constructor() {
+    this.el = $('hud'); this.hp = $('hpbar'); this.st = $('stbar'); this.soma = $('soma'); this.tejas = $('tejas');
+    this.bossEl = $('boss'); this.promptEl = $('prompt'); this.hintEl = $('hint'); this.areaEl = $('area'); this.bigEl = $('big'); this.lockEl = $('lock');
+    this.title = $('title'); this.pauseEl = $('pause'); this.endEl = $('end'); this.padnote = $('padnote');
+    this._prompt = null; this._hintT = 0; this._areaT = 0; this._bigT = 0; this._tejas = -1; this._soma = -1; this._dev = null;
+  }
+  show(v) { this.el.classList.toggle('hidden', !v); }
+  bars(p) {
+    this.hp.style.width = p.maxHp * 2.7 + 'px'; this.st.style.width = p.maxStam * 2.1 + 'px';
+    const h = Math.max(0, p.hp / p.maxHp) * 100 + '%';
+    this.hp.children[1].style.width = h; this.hp.children[0].style.width = h;
+    this.st.children[0].style.width = Math.max(0, p.stam / p.maxStam) * 100 + '%';
+    if (p.soma !== this._soma) { this._soma = p.soma; this.soma.lastElementChild.textContent = p.soma; this.soma.classList.toggle('empty', p.soma <= 0); }
+    if (p.tejas !== this._tejas) { if (p.tejas > this._tejas && this._tejas >= 0) { this.tejas.classList.remove('gain'); void this.tejas.offsetWidth; this.tejas.classList.add('gain'); } this._tejas = p.tejas; this.tejas.lastElementChild.textContent = p.tejas; }
+  }
+  flashStam() { this.st.classList.remove('empty'); void this.st.offsetWidth; this.st.classList.add('empty'); }
+  flashSoma() { this.soma.classList.remove('flash'); void this.soma.offsetWidth; this.soma.classList.add('flash'); }
+  boss(on, name) { this.bossEl.classList.toggle('on', on); if (name) this.bossEl.firstElementChild.textContent = name; }
+  bossHp(f) { const w = Math.max(0, f) * 100 + '%', b = this.bossEl.lastElementChild; b.children[1].style.width = w; b.children[0].style.width = w; }
+  prompt(html) { if (html === this._prompt) return; this._prompt = html; if (html) this.promptEl.innerHTML = html; this.promptEl.classList.toggle('on', !!html); }
+  hint(html, dur = 8) { this.hintEl.innerHTML = html; this.hintEl.classList.add('on'); this._hintT = dur; }
+  area(dev, en, dur = 4.5) { if (this._bigT > 0) return false; this.areaEl.children[0].textContent = dev; this.areaEl.children[1].textContent = en; this.areaEl.classList.add('on'); this._areaT = dur; return true; }
+  big(dev, en, cls = '', dur = 4) { this.areaEl.classList.remove('on'); this._areaT = 0; this.bigEl.className = 'on ' + cls; this.bigEl.children[0].textContent = dev; this.bigEl.children[1].textContent = en; this._bigT = dur; }
+  lock(x, y, on) { this.lockEl.classList.toggle('on', on); if (on) { this.lockEl.style.left = x + 'px'; this.lockEl.style.top = y + 'px'; } }
+  update(dt) {
+    if (this._hintT > 0) { this._hintT -= dt; if (this._hintT <= 0) this.hintEl.classList.remove('on'); }
+    if (this._areaT > 0) { this._areaT -= dt; if (this._areaT <= 0) this.areaEl.classList.remove('on'); }
+    if (this._bigT > 0) { this._bigT -= dt; if (this._bigT <= 0) this.bigEl.classList.remove('on'); }
+  }
+  controls(dev) {
+    if (dev === this._dev) return; this._dev = dev;
+    const G = GLYPH[dev], rows = [['Move', G.move], ['Camera', G.look], ['Light attack', G.light], ['Heavy attack', G.heavy], ['Roll / backstep', G.dodge], ['Sprint', G.sprint], ['Raise shield', G.block], ['Drink tirtha', G.heal], ['Lock on', G.lock], ['Interact', G.interact]];
+    const html = rows.map((r) => `<div><span>${r[0]}</span><span>${r[1]}</span></div>`).join('');
+    $('ctl').innerHTML = html; $('ctl2').innerHTML = html;
+  }
+  pad(name) { this.padnote.textContent = name ? '◆ Controller connected' : ''; this.padnote.classList.toggle('on', !!name); if (name) setTimeout(() => this.padnote.classList.remove('on'), 5000); }
+  end(stats) {
+    $('stats').innerHTML = stats.map((s) => `<div><b>${s[1]}</b>${s[0]}</div>`).join('');
+    this.endEl.classList.remove('hidden');
+  }
+}

@@ -1,0 +1,4 @@
+node_modules/
+dist/
+# Generated grey-box meshes: rebuilt by `npm run export`
+unreal/export/*.glb

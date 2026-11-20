@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bhasma — The Sunken Kalyani</title>
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<canvas id="c" tabindex="0"></canvas>
+
+<div id="hud" class="hidden">
+  <div id="bars">
+    <div class="bar hp" id="hpbar"><i class="ghost"></i><i class="fill"></i></div>
+    <div class="bar st" id="stbar"><i class="fill"></i></div>
+  </div>
+  <div id="soma"><svg viewBox="0 0 32 40"><path d="M13 2h6v6c5 3 9 8 9 15 0 9-5 15-12 15S4 32 4 23c0-7 4-12 9-15z"/></svg><b>3</b></div>
+  <div id="tejas"><i></i><b>0</b></div>
+  <div id="boss"><div class="name"></div><div class="bar"><i class="ghost"></i><i class="fill"></i></div></div>
+  <div id="prompt"></div>
+  <div id="hint"></div>
+  <div id="area"><div class="kn"></div><div class="en"></div></div>
+  <div id="big"><div class="kn"></div><div class="en"></div></div>
+  <div id="lock"></div>
+  <div id="padnote"></div>
+</div>
+
+<div id="title">
+  <div class="tw">
+    <div class="kn">ಭಸ್ಮ</div>
+    <h1>BHASMA</h1>
+    <div class="sub">The Sunken Kalyani</div>
+    <p class="lore">Tulunadu, between the Ghats and the sea. Khara's host has put out the fires below Kroda's hill, and something with smoke for eyes squats in the sage's tirtha.<br>You burned on this ground once already. The ash remembers.</p>
+    <div class="start">Press <i class="pb a">A</i> or <i class="kb">Enter</i> to rise</div>
+    <div class="ctl" id="ctl"></div>
+  </div>
+</div>
+
+<div id="pause" class="hidden">
+  <div class="tw">
+    <div class="kn">ವಿರಾಮ</div><h2>Paused</h2>
+    <div class="ctl" id="ctl2"></div>
+    <div class="start">Press <i class="pb rb">☰</i> or <i class="kb">Esc</i> to return</div>
+  </div>
+</div>
+
+<div id="end" class="hidden">
+  <div class="tw">
+    <div class="kn">ಅಧರ್ಮ ನಾಶ</div><h2>The Smoke-Eyed is unmade</h2>
+    <p class="lore">The tirtha runs clear again, and a lamp burns on Kroda's hill. Khara and Ratta still walk the Ghats; they are not yours to kill.</p>
+    <div id="stats"></div>
+    <div class="start">Thank you for playing the first level. Press <i class="pb a">A</i> or <i class="kb">Enter</i> to keep wandering.</div>
+  </div>
+</div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

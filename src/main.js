@@ -1,0 +1,321 @@
+import '@fontsource/rozha-one';
+import '@fontsource/noto-serif-kannada/800.css';
+import '@fontsource/eczar/400.css';
+import '@fontsource/eczar/600.css';
+import * as THREE from 'three';
+import { Input, GLYPH } from './input.js';
+import { GameAudio } from './audio.js';
+import { FX } from './fx.js';
+import { Level, ARENA } from './level.js';
+import { Player } from './player.js';
+import { Enemy, Boss, Projectiles } from './enemies.js';
+import { CameraRig } from './camera.js';
+import { HUD } from './hud.js';
+import { yawOf, angDiff, sat, damp } from './util.js';
+
+const N = Math.PI, S = 0, E = -Math.PI / 2, W = Math.PI / 2; // facing: N = toward -Z
+const SPAWNS = [
+  // banyan path
+  { k: 'preta', x: 2.6, z: -18.6, yaw: N, idle: 'kneel', aggroR: 3.2 },
+  { k: 'preta', x: -2.6, z: -29.5, yaw: S, group: 1, aggroR: 8 },
+  { k: 'preta', x: -0.4, z: -33.6, yaw: S, group: 1, aggroR: 7 },
+  { k: 'preta', x: 2.4, z: -41.5, yaw: W, aggroR: 5 },
+  // forecourt
+  { k: 'preta', x: 7.2, z: -50.6, yaw: S, aggroR: 7.5 },
+  { k: 'sentinel', x: -4.6, z: -53.5, yaw: S, aggroR: 9 },
+  { k: 'archer', x: 12.3, z: -62.3, yaw: W, leash: 99 },
+  { k: 'sentinel', x: 0, z: -66.4, yaw: S, aggroR: 7.5 },
+  { k: 'pishacha', x: -20.2, z: -58.3, yaw: E, aggroR: 5.2 },
+  // the well
+  { k: 'pishacha', x: -5.2, z: -86.2, yaw: S, group: 2, aggroR: 8 },
+  { k: 'pishacha', x: 6.9, z: -87.5, yaw: W, group: 2, aggroR: 4.5 },
+  { k: 'preta', x: 1.5, z: -88.6, yaw: S, group: 2, aggroR: 8 },
+  { k: 'archer', x: 5.8, z: -102.4, yaw: S, leash: 99, aggroR: 15 },
+  { k: 'brute', x: -0.5, z: -100.2, yaw: S, aggroR: 9, leash: 15 },
+  { k: 'boss', x: ARENA.x, z: ARENA.z, yaw: S },
+];
+const HINTS = [
+  { x: 0, z: 0.5, r: 4.4, t: (g) => `Kindle the homa fire with ${g.interact}.<br>Fire remembers you. Fall, and you rise where it burns.` },
+  { x: 1.2, z: -12.5, r: 3.6, t: (g) => `${g.light} Light attack, chained up to three &nbsp;·&nbsp; ${g.heavy} Heavy attack<br>Every swing spends stamina. One who has not seen you can be struck down hard.` },
+  { x: 0.5, z: -23.5, r: 3.6, t: (g) => `${g.dodge} Roll through a blow &nbsp;·&nbsp; ${g.block} Raise your shield<br>${g.sprint} to sprint` },
+  { x: -1.5, z: -37, r: 3.4, t: (g) => `${g.lock} Lock on to a foe &nbsp;·&nbsp; ${g.heal} Drink tirtha to mend` },
+  { x: 0, z: -48.6, r: 3.2, t: (g) => `A raised shield turns light blows.<br>Break it with ${g.heavy}, or step around it.` },
+];
+const AREAS = [['ರುದ್ರಭೂಮಿ', 'The Burning Ground'], ['ದೇಗುಲದ ಅಂಗಳ', 'Forecourt of the Fallen Temple'], ['ಕಲ್ಯಾಣಿ', 'The Sunken Kalyani']];
+
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.25;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(54, innerWidth / innerHeight, 0.12, 900);
+const params = new URLSearchParams(location.search);
+let prScale = 1; // lowered by the governor below when frames run long
+const PR = () => Math.min(devicePixelRatio || 1, +(params.get('pr') || 1.5)) * prScale;
+renderer.setPixelRatio(PR()); renderer.setSize(innerWidth, innerHeight, false);
+
+const LOW = params.get('q') === 'low'; // ?q=low turns the heavy passes off for weak GPUs
+const fx = new FX(scene, renderer, camera, LOW ? { ao: false, vol: false, fireShadow: false } : {});
+const hud = new HUD();
+const input = new Input(canvas);
+const audio = new GameAudio();
+const level = new Level(scene, fx, renderer, LOW ? { grass: 0.4, shadow: 2048 } : {});
+const cam = new CameraRig(camera);
+
+const world = {
+  scene, level, fx, hud, input, audio, cam, camera, renderer,
+  enemies: [], tokens: new Set(), lock: null, time: 0, real: 0, slow: 1, stopT: 0,
+  state: 'title', timers: [], fadeT: 0, desatT: 0, checkpoint: null, bossDead: false, bossState: 0,
+  stats: { deaths: 0, kills: 0, t: 0 }, stain: null, seenArea: [false, false, false], manual: false, noRender: false,
+  hitstop(d) { this.stopT = Math.max(this.stopT, d); },
+  shake(a) { fx.shake(a); },
+  after(t, fn) { this.timers.push({ t, fn }); },
+  onEnemyHit(e) { if (e.def.boss) hud.bossHp(e.hp / e.def.hp); },
+  onPlayerHit() {},
+  onDodge() { audio.whoosh(0.7); },
+  onEnemyDeath(e) {
+    this.stats.kills++;
+    fx.motes(e.pos, e.def.boss ? 60 : 8 + Math.round(e.def.tejas / 12), player.pos);
+    const amt = e.def.tejas; this.after(1.0, () => { player.tejas += amt; });
+    if (this.lock === e) this.lock = null, this.after(0.25, () => { if (!this.lock && !player.dead) this.lock = pickLock(0, 9); });
+    if (e.def.boss) bossSlain();
+  },
+  onPlayerDeath() { playerDied(); },
+  onBossPhase() { this.bossState = 2; hud.hint('The blade takes fire.', 3.5); },
+  onBossStun() {},
+};
+const player = world.player = new Player(world);
+const proj = world.proj = new Projectiles(world);
+for (const s of SPAWNS) world.enemies.push(s.k === 'boss' ? new Boss(world, 'boss', s) : new Enemy(world, s.k, s));
+const boss = world.boss = world.enemies.find((e) => e.def.boss);
+window.__g = world;
+
+// ---------------- flow ----------------
+const START = { x: 0, z: 5.6, yaw: N };
+player.state = 'wake'; player.t = 0;
+cam.mode = 'orbit'; cam.orbitFocus = new THREE.Vector3(0, level.height(0, 2), 2.5);
+hud.controls('kbm');
+
+function startGame() {
+  if (world.state !== 'title') return;
+  audio.init(); input.wantLock = true;
+  world.state = 'play'; hud.title.classList.add('out'); hud.show(true); setTimeout(() => hud.title.classList.add('hidden'), 1600);
+  fx.fade = 1; world.fadeT = 0;
+  cam.mode = 'play'; cam.snap(player); cam.yaw = N; cam.pitch = 0.3;
+  player.startScripted('wake', () => {
+    hud.area(AREAS[0][0], AREAS[0][1]); world.seenArea[0] = true;
+    world.after(4.5, () => hud.hint(`${G().move} Move &nbsp;·&nbsp; ${G().look} Look`, 7));
+  }, 0);
+  player.t = 0.6;
+}
+const G = () => GLYPH[input.device];
+
+function pickLock(sw = 0, maxD = 20) {
+  const p = player; let best = null, bs = 1e9;
+  for (const e of world.enemies) {
+    if (e.dead || e.gone || !e.active || (e.def.boss && !e.awake)) continue;
+    const dx = e.pos.x - p.pos.x, dz = e.pos.z - p.pos.z, d = Math.hypot(dx, dz);
+    if (d > maxD || Math.abs(e.pos.y - p.pos.y) > 5) continue;
+    const a = angDiff(cam.yaw, yawOf(dx, dz));
+    if (sw === 0) { if (Math.abs(a) > 1.2 && d > 3) continue; const sc = Math.abs(a) * 8 + d; if (sc < bs) { bs = sc; best = e; } }
+    else if (e !== world.lock && a * sw < -0.02) { const sc = Math.abs(a) + d * 0.02; if (sc < bs) { bs = sc; best = e; } }
+  }
+  return best;
+}
+
+function resetEnemies() {
+  for (const e of world.enemies) { if (e.def.boss && world.bossDead) continue; e.reset(); }
+  world.tokens.clear(); proj.clear(); world.lock = null;
+  level.gate.on = false; level.setArenaFires(false); hud.boss(false); world.bossState = 0;
+  if (boss.bladeLight) boss.bladeLight.on = false;
+}
+function kindle(s) {
+  player.yaw = yawOf(s.pos.x - player.pos.x, s.pos.z - player.pos.z);
+  player.startScripted('kindle', null);
+  world.after(0.75, () => {
+    level.kindle(s); audio.kindle(); world.shake(0.25);
+    for (let i = 0; i < 40; i++) fx.ember({ x: s.pos.x, y: s.pos.y + 0.5, z: s.pos.z }, 1.6);
+    fx.glow({ x: s.pos.x, y: s.pos.y + 1, z: s.pos.z }, 9, 1.4, 0.7, 0.25, 0.7, 0.6);
+    hud.big('ಹೋಮಾಗ್ನಿ ಪ್ರಜ್ವಲಿಸಿತು', 'Homa Fire Kindled', 'small', 3.6);
+    world.checkpoint = s; player.hp = player.maxHp; player.soma = player.somaMax;
+  });
+}
+function rest(s) {
+  player.yaw = yawOf(s.pos.x - player.pos.x, s.pos.z - player.pos.z);
+  player.startScripted('rest', null);
+  world.checkpoint = s;
+  world.after(0.7, () => { world.fadeT = 0.92; });
+  world.after(1.35, () => { player.hp = player.maxHp; player.stam = player.maxStam; player.soma = player.somaMax; resetEnemies(); audio.bell(); world.fadeT = 0; });
+}
+const offerCost = () => 200 + (player.level - 1) * 150;
+function offer() {
+  const c = offerCost(); if (player.tejas < c) return;
+  player.tejas -= c; player.level++; player.maxHp += 12; player.hp = player.maxHp; player.maxStam += 5; player.dmgMul += 0.05;
+  audio.pickup(); fx.heal = 0.9; fx.glow({ x: player.pos.x, y: player.pos.y + 1, z: player.pos.z }, 5, 1.4, 1.0, 0.4, 0.8, 0.6);
+  hud.hint('The fire takes your offering. Body, breath and edge grow stronger.', 4.5);
+}
+function playerDied() {
+  world.stats.deaths++; world.slow = 0.4; world.lock = null;
+  audio.deathToll(); world.desatT = 0.9;
+  world.after(1.0, () => hud.big('ಭಸ್ಮೀಭೂತ', 'Returned to Ash', 'death', 3.6));
+  if (player.tejas > 0) { world.stain = { pos: player.pos.clone(), amount: player.tejas }; player.tejas = 0; } else if (world.stain) world.stain = null;
+  world.after(3.0, () => { world.fadeT = 1; });
+  world.after(4.3, respawn);
+}
+function respawn() {
+  const s = world.checkpoint;
+  world.slow = 1; world.desatT = 0;
+  resetEnemies();
+  if (s) { const z = s.pos.z + 2.3; player.revive(s.pos.x + 0.2, z, yawOf(-0.2, -2.3)); } else player.revive(START.x, START.z, START.yaw);
+  cam.snap(player); world.fadeT = 0;
+}
+function bossSlain() {
+  world.bossDead = true; world.bossState = 0; world.slow = 0.25; world.lock = null;
+  hud.boss(false); level.gate.on = false;
+  world.after(1.3, () => { world.slow = 1; });
+  world.after(2.6, () => { audio.conch(); hud.big('ಧೂಮ್ರಾಕ್ಷ ವಧೆ', 'Rakshasa Slain', 'win', 6.5); });
+  world.after(11, () => {
+    const t = Math.round(world.stats.t), mm = Math.floor(t / 60), ss = String(t % 60).padStart(2, '0');
+    hud.end([['time', `${mm}:${ss}`], ['deaths', world.stats.deaths], ['foes unmade', world.stats.kills], ['offerings', player.level - 1]]);
+    world.state = 'end';
+  });
+}
+
+// ---------------- frame ----------------
+const _v = new THREE.Vector3();
+function tick(raw) {
+  input.poll(raw);
+  world.real += raw;
+  hud.controls(input.device);
+  if (input.padConnected !== world._pad) { world._pad = input.padConnected; hud.pad(input.padConnected ? input.padName : ''); }
+  if (world.state === 'title') {
+    if (input.pressed.has('confirm') || input.pressed.has('interact') || input.pressed.has('light') || input.pressed.has('pause')) startGame();
+    else { player.t = 0; player._animate(raw); level.update(raw, cam.orbitFocus, camera); cam.update(raw, world); fx.fade = damp(fx.fade, 0, 2, raw); fx.update(raw, raw, cam.orbitFocus); return; }
+  }
+  if (world.state === 'end') {
+    if (input.pressed.has('confirm') || input.pressed.has('interact')) { hud.endEl.classList.add('hidden'); world.state = 'play'; }
+  }
+  if (input.pressed.has('pause') && (world.state === 'play' || world.state === 'pause')) {
+    world.state = world.state === 'pause' ? 'play' : 'pause'; hud.pauseEl.classList.toggle('hidden', world.state !== 'pause'); audio.ui();
+    if (world.state === 'pause' && document.pointerLockElement) document.exitPointerLock();
+  }
+  if (world.state === 'pause') return;
+
+  let dt = raw * world.slow;
+  if (world.stopT > 0) { world.stopT -= raw; dt *= 0.04; }
+  world.time += dt; if (!player.dead && !world.bossDead) world.stats.t += raw;
+  for (let i = world.timers.length - 1; i >= 0; i--) { const t = world.timers[i]; t.t -= raw; if (t.t <= 0) { world.timers.splice(i, 1); t.fn(); } }
+
+  // lock-on
+  if (input.pressed.has('lock') && !player.dead) {
+    if (world.lock) world.lock = null;
+    else { world.lock = pickLock(); if (!world.lock) { cam.yaw = player.yaw; cam.pitch = 0.24; } else audio.ui(); }
+  }
+  if (world.lock) {
+    const L = world.lock;
+    if (L.dead || L.gone || !L.active || Math.hypot(L.pos.x - player.pos.x, L.pos.z - player.pos.z) > 26) world.lock = null;
+    else if (input.pressed.has('targetLeft')) world.lock = pickLock(-1) || L;
+    else if (input.pressed.has('targetRight')) world.lock = pickLock(1) || L;
+  }
+
+  player.update(dt, input);
+  for (const e of world.enemies) e.update(dt);
+  proj.update(dt);
+
+  // ---- triggers ----
+  const p = player.pos, zn = level.zone(p.z);
+  if (!player.dead) {
+    if (zn < 3 && !world.seenArea[zn] && world.state === 'play' && player.state !== 'wake') { world.seenArea[zn] = hud.area(AREAS[zn][0], AREAS[zn][1]); }
+    for (const h of HINTS) if (!h.done && Math.hypot(p.x - h.x, p.z - h.z) < h.r && player.state !== 'wake') { h.done = true; hud.hint(h.t(G()), 9); }
+    if (!world.bossDead && !boss.awake && p.z < -122.4) {
+      level.gate.on = true; boss.wake(); level.setArenaFires(true); world.bossState = 1;
+      hud.boss(true, 'ಧೂಮ್ರಾಕ್ಷ  ·  ' + boss.def.name); hud.bossHp(1);
+      world.after(1.6, () => { if (!player.dead && !boss.dead) world.lock = boss; });
+    }
+    if (world.stain) {
+      const st = world.stain;
+      if (Math.random() < dt * 20) fx.add.spawn({ x: st.pos.x + (Math.random() - 0.5) * 0.5, y: st.pos.y + 0.1, z: st.pos.z + (Math.random() - 0.5) * 0.5, vy: 0.8 + Math.random(), life: 1.2, s0: 0.12, s1: 0.03, r: 1.5, g: 1.1, b: 0.5 });
+      if (Math.hypot(p.x - st.pos.x, p.z - st.pos.z) < 1.3 && Math.abs(p.y - st.pos.y) < 2) { player.tejas += st.amount; world.stain = null; audio.pickup(); hud.hint('Tejas reclaimed.', 2.5); }
+    }
+  }
+  // interactions
+  let prompt = null, act = null, act2 = null;
+  if (!player.dead && player.state === 'move' && world.state === 'play') {
+    for (const s of level.shrines) {
+      if (Math.hypot(p.x - s.pos.x, p.z - s.pos.z) > 3.0 || Math.abs(p.y - s.pos.y) > 2) continue;
+      if (!s.lit) { prompt = `${G().interact} Kindle the homa fire`; act = () => kindle(s); }
+      else {
+        prompt = `${G().interact} Rest by the homa fire`; act = () => rest(s);
+        const c = offerCost(); if (player.tejas >= c) { prompt += ` &nbsp;·&nbsp; ${G().offer} Offer ${c} tejas`; act2 = offer; }
+      }
+    }
+    for (const k of level.pickups) {
+      if (k.taken || Math.hypot(p.x - k.pos.x, p.z - k.pos.z) > 1.9 || Math.abs(p.y - k.pos.y) > 2) continue;
+      prompt = `${G().interact} Take the ${k.kind === 'soma' ? 'kamandalu of tirtha' : 'tulasi bead'}`;
+      act = () => {
+        k.taken = true; k.mesh.visible = false; audio.pickup();
+        if (k.kind === 'soma') { player.somaMax++; player.soma++; hud.hint('Kamandalu of Tirtha — one more mouthful of holy water.', 5); }
+        else { player.maxStam += 15; player.stam = player.maxStam; hud.hint('Tulasi Bead — breath runs deeper. Stamina increased.', 5); }
+      };
+    }
+  }
+  hud.prompt(prompt);
+  if (act && input.pressed.has('interact')) act();
+  if (act2 && input.pressed.has('offer')) act2();
+
+  // ---- presentation ----
+  level.update(dt, p, camera);
+  cam.update(raw, world);
+  fx.low = player.dead ? 0 : sat(1 - player.hp / (player.maxHp * 0.32));
+  fx.fade = damp(fx.fade, world.fadeT, world.fadeT > fx.fade ? 3.5 : 2.2, raw);
+  fx.desat = damp(fx.desat, world.desatT, 2, raw);
+  fx.update(dt, raw, p);
+  // arena reacts to the fight
+  const hot = world.bossState === 2 ? 1 : world.bossState === 1 ? 0.45 : 0;
+  level.water.material.uniforms.uFire.value = damp(level.water.material.uniforms.uFire.value, hot, 1.5, raw);
+  level.arenaDecal.material.opacity = damp(level.arenaDecal.material.opacity, 0.06 + hot * 0.34, 1.5, raw);
+  level.veil.material.uniforms.uA.value = damp(level.veil.material.uniforms.uA.value, world.bossDead ? 0 : level.gate.on ? 1 : 0.6, 2, raw);
+
+  hud.bars(player); hud.update(raw);
+  if (world.lock) { _v.copy(world.lock.rig.chestPos).project(camera); hud.lock((_v.x * 0.5 + 0.5) * innerWidth, (-_v.y * 0.5 + 0.5) * innerHeight, _v.z < 1); } else hud.lock(0, 0, false);
+  let fn = 0; for (const f of level.fires) if (f.on && !f.noParticles) fn = Math.max(fn, sat(1 - f.pos.distanceTo(p) / 10) * (f.emberOnly ? 0.3 : 1));
+  audio.update(raw, { zone: zn, fireNear: fn, boss: world.bossState > 0 && boss.state !== 'rise' ? world.bossState : 0, dead: player.dead });
+}
+world.tick = tick;
+world.step = (dt, n = 1) => { for (let i = 0; i < n; i++) tick(dt); };
+
+let last = performance.now();
+const gov = { acc: 0, n: 0, ok: 0, wait: 8 };
+world.gov = gov;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const raw = Math.min(0.05, (now - last) / 1000); last = now;
+  if (!world.manual) tick(raw);
+  if (!world.noRender) fx.render();
+  // resolution governor: shed pixels if we fall under ~50 fps, creep back when it has been smooth for a while
+  if (!world.manual && document.visibilityState === 'visible' && raw < 0.05) {
+    gov.acc += raw; gov.n++;
+    if (gov.n >= 50) {
+      const avg = gov.acc / gov.n; gov.acc = 0; gov.n = 0;
+      if (avg > 0.0205 && prScale > 0.55) { prScale = Math.max(0.55, prScale * 0.87); gov.ok = 0; gov.wait = Math.min(90, gov.wait * 1.7); resize(); }
+      else if (avg < 0.018 && prScale < 1) { gov.ok += avg * 50; if (gov.ok > gov.wait) { prScale = Math.min(1, prScale * 1.1); gov.ok = 0; resize(); } }
+    }
+  }
+  world.frames = (world.frames || 0) + 1; world.lastRaw = raw;
+}
+function resize() {
+  renderer.setPixelRatio(PR()); renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  fx.resize(innerWidth, innerHeight, PR());
+  const rt = level.water.getRenderTarget(), rw = Math.min(1920, Math.max(640, Math.round(innerWidth * PR() * 0.5))); rt.setSize(rw, Math.max(360, Math.round(rw * innerHeight / Math.max(1, innerWidth))));
+}
+addEventListener('resize', resize); resize();
+document.addEventListener('visibilitychange', () => { last = performance.now(); });
+requestAnimationFrame(frame);
+
+// test hooks: ?skip jumps past the title; tp() places the player; shot() steps and renders one frame
+world.tp = (x, z, yaw = N, camYaw = yaw, pitch = 0.24) => { player.pos.set(x, level.height(x, z), z); player.yaw = yaw; player.vel.set(0, 0, 0); cam.snap(player); cam.yaw = camYaw; cam.pitch = pitch; };
+world.shot = (n = 20) => { world.step(1 / 60, n); fx.render(); return [player.pos.x.toFixed(1), player.pos.y.toFixed(1), player.pos.z.toFixed(1)].join(','); };
+if (params.has('skip') || params.has('bot')) audio.muted = true; // test modes stay silent
+if (params.has('skip')) { world.manual = true; startGame(); world.step(1 / 60, 240); }
+if (params.has('bot')) import('./bot.js').then((m) => m.install(world));
