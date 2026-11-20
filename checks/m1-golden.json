@@ -1,0 +1,7 @@
+{
+ "passed": true,
+ "points": 12600,
+ "toleranceMetres": 0.0001,
+ "maxError": {"height": 4.99992653e-07, "terrain": 4.99992653e-07, "walkDistance": 4.99925765e-07, "pushOut": 4.99816969e-07, "cameraRay": 4.44444444e-07},
+ "mismatches": {"zone": 0, "cameraClear": 0}
+}

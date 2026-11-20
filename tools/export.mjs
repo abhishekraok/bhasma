@@ -1,9 +1,12 @@
 // Writes unreal/export/ from the running web game (src/export.js does the gathering).
 //   npm run export         rebuild every file
 //   npm run export:check   exit 1 if any source changed since the last export
+//   node tools/export.mjs --check --index   the same, against what git has staged or committed instead of the
+//                          files on disk (for building while another session has uncommitted edits in src/)
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { open, root } from './browser.mjs';
 import { checkGolden } from './collision-ref.mjs';
 
@@ -19,8 +22,9 @@ function pageTextMissing() {
   return [text.title, text.pause, text.end].flatMap((o) => Object.values(o)).filter((s) => s && !page.includes(squash(s)));
 }
 // line endings are normalised so a checkout with different autocrlf settings hashes the same
-function sourceHashes() {
-  return Object.fromEntries(SOURCES.map((f) => [f, sha(fs.readFileSync(path.join(root, f), 'utf8').replace(/\r\n/g, '\n'))]));
+function sourceHashes(fromIndex = false) {
+  const read = (f) => fromIndex ? execFileSync('git', ['show', ':' + f], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 26 }) : fs.readFileSync(path.join(root, f), 'utf8');
+  return Object.fromEntries(SOURCES.map((f) => [f, sha(read(f).replace(/\r\n/g, '\n'))]));
 }
 // pretty-print the first `depth` levels, then one line per value: readable diffs without million-line files
 function fmt(v, depth, pad = '') {
@@ -34,7 +38,7 @@ const TRACK_TOLERANCE = 0.002; // metres between the live rig and the exported s
 
 if (process.argv.includes('--check')) {
   if (!fs.existsSync(manifestPath)) { console.error('No export yet: run `npm run export`.'); process.exit(1); }
-  const was = JSON.parse(fs.readFileSync(manifestPath, 'utf8')).sources, now = sourceHashes();
+  const was = JSON.parse(fs.readFileSync(manifestPath, 'utf8')).sources, now = sourceHashes(process.argv.includes('--index'));
   const stale = [...new Set([...Object.keys(was), ...Object.keys(now)])].filter((f) => was[f] !== now[f]);
   if (pageTextMissing().length) stale.push('index.html (title, pause or end text)');
   if (stale.length) { console.error('Export is older than: ' + stale.join(', ') + '. Run `npm run export`.'); process.exit(1); }

@@ -4,3 +4,17 @@ dist/
 feedback/
 # Generated grey-box meshes: rebuilt by `npm run export`
 unreal/export/*.glb
+# Unreal: generated project folders, imported content, packages and local builds
+unreal/Bhasma/Binaries/
+unreal/Bhasma/Intermediate/
+unreal/Bhasma/Saved/
+unreal/Bhasma/DerivedDataCache/
+unreal/Bhasma/Content/
+unreal/Bhasma/.vs/
+unreal/Bhasma/*.sln
+unreal/build/
+unreal/smoke-runs/
+unreal/tools/simcheck/build/
+unreal/Bhasma/Build/
+# Smoke screenshots are rewritten by every run; the JSON reports beside them are tracked
+checks/m1-smoke/*.png

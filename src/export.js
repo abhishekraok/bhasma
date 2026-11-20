@@ -41,7 +41,7 @@ function levelData(world) {
     diyas: (lv.diyas || []).map((d) => ({ pos: v3(d.pos), lit: !!d.lit })),
     flags: (lv.flags || []).map((f) => ({ pos: v3(f.m.position), ry: r4(f.m.rotation.y), w: f.m.geometry.parameters.width, h: f.m.geometry.parameters.height, color: '#' + f.m.material.color.getHexString() })),
     water: { pos: v3(lv.water.position), r: lv.water.geometry.parameters.radius },
-    seaY: r4(lv.sea.position.y),
+    sea: { pos: v3(lv.sea.position), w: lv.sea.geometry.parameters.width, d: lv.sea.geometry.parameters.height },
     veil: { pos: v3(lv.veil.position), w: lv.veil.geometry.parameters.width, h: lv.veil.geometry.parameters.height },
     zoneLook: lv.zones.map((z) => ({ fog: '#' + z.fog.getHexString(), density: z.d, hemi: z.hemi, moon: z.moon, vol: z.vol })),
   };
@@ -51,14 +51,17 @@ function levelData(world) {
 function combatData(world) {
   const p = world.player, clipName = (c) => Object.keys(PC).find((k) => PC[k] === c);
   const clipInfo = (set) => Object.fromEntries(Object.entries(set).map(([k, c]) => [k, c.keys ? { dur: c.dur, loop: c.loop, keyT: c.keys.map((q) => q.t) } : { pose: true }]));
+  // colours and gear of each character kind, for a stand-in figure
+  const hex = (c) => '#' + new THREE.Color(c).getHexString();
+  const look = (k) => ({ skin: hex(KINDS[k].skin), cloth: hex(KINDS[k].cloth), steel: hex(KINDS[k].steel), gold: hex(KINDS[k].gold), eye: KINDS[k].eye == null ? null : hex(KINDS[k].eye), weapon: KINDS[k].weapon, shield: KINDS[k].shield });
   const enemies = {};
   for (const [kind, d] of Object.entries(EDEF)) {
     const e = world.enemies.find((q) => q.kind === kind);
-    enemies[kind] = Object.assign({}, d, { height: r4(e.height), scale: e.rig.scale });
+    enemies[kind] = Object.assign({}, d, { height: r4(e.height), scale: e.rig.scale, look: look(d.rig) });
   }
   return {
     player: {
-      radius: p.radius, height: p.height, maxHp: p.maxHp, maxStam: p.maxStam, somaMax: p.somaMax,
+      radius: p.radius, height: p.height, maxHp: p.maxHp, maxStam: p.maxStam, somaMax: p.somaMax, look: look('player'),
       speeds: { walk: WALK, run: RUN, sprint: SPRINT }, roll: ROLL, backstep: BACK,
       attacks: Object.fromEntries(Object.entries(ATTACKS).map(([k, A]) => [k, Object.assign({}, A, { clip: clipName(A.clip) })])),
     },
