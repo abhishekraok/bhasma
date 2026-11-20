@@ -9,7 +9,7 @@ Written 2026-11-19. M0 (web-side export and bot baseline) and M1 (grey-box playa
 | Check | Result |
 |---|---|
 | (a) C++ level functions against the web game's answers, 12,600 points | **Pass.** Worst error 0.0005 mm; zone and camera-clearance answers identical |
-| (b) Bot, 200 runs per skill on each side | **Pass.** All 24 measures inside the web's band, no shift found; every run clears the level on both sides |
+| (b) Bot, 200 runs per skill on each side | **Pass.** All 24 measures inside the web's band; every run clears the level on both sides. Weakest measure: kills at average skill, median 24 against 23 (p = 0.006) |
 | (c) Packaged build, smoke test | **Pass.** The bot clears the whole level at 8 times speed; a 45 s boss fight in real time runs at 17 ms a frame |
 | Played by a person on a controller | **Not yet.** The one open item of M1: it needs the owner |
 
@@ -17,9 +17,9 @@ Bot, 10th percentile / median / 90th percentile over 200 runs (`checks/m1-bot-co
 
 | Skill | Clear time, s: web | C++ | Deaths: web | C++ | Hits taken: web | C++ |
 |---|---|---|---|---|---|---|
-| novice | 284 / 367 / 560 | 279 / 369 / 570 | 1 / 1 / 4 | 0 / 1 / 5 | 30 / 43 / 74 | 29 / 44 / 81 |
-| average | 302 / 356 / 438 | 302 / 353 / 456 | 0 / 1 / 1 | 0 / 1 / 2 | 20 / 28 / 40 | 20 / 28 / 41 |
-| good | 324 / 385 / 467 | 330 / 384 / 452 | 0 / 0 / 1 | 0 / 0 / 1 | 11 / 17 / 25 | 11 / 17 / 24 |
+| novice | 284 / 367 / 560 | 280 / 376 / 605 | 1 / 1 / 4 | 0 / 2 / 5 | 30 / 43 / 74 | 30 / 45 / 80 |
+| average | 302 / 356 / 438 | 299 / 352 / 464 | 0 / 1 / 1 | 0 / 1 / 2 | 20 / 28 / 40 | 20 / 28 / 43 |
+| good | 324 / 385 / 467 | 328 / 383 / 454 | 0 / 0 / 1 | 0 / 0 / 1 | 11 / 17 / 25 | 10 / 17 / 25 |
 
 What M1 is:
 
@@ -44,6 +44,13 @@ Found on the way:
 - **Four Unreal traps**, each cost a build: a static component ignores `SetWorldLocation` after it is registered (the sea sat at the origin as a mirror over the whole level); the pawn does not exist yet in the controller's `BeginPlay`; `FParse::Value` stops a string at a comma; a higher exposure value darkens.
 - Imported glTF vertex colours are already linear; no gamma correction is needed.
 - No font shipped with the web game or the engine has the dotted s of "Dhūmrākṣa". The browser falls back to the system serif, and so does the Unreal build (Times New Roman from the Windows folder).
+
+An independent review of the port against the JavaScript (Codex, read-only) found seven differences, none in the combat rules, all fixed:
+
+- Weapon paths sampled at 60 Hz were up to 0.5 m off for the boss's fastest swings whenever an attack's clock falls between steps (hit-stop, the boss's 1.14 times speed in phase two). The export now samples adaptively; the same case is within 0.5 mm, and the export tests it.
+- Mouse movement was lost on frames that ran no simulation step; a long frame advanced 100 ms where the web caps at 50.
+- The pointer stayed captured while paused; prompts did not switch between keyboard and controller glyphs on a button press.
+- No flash when an action is refused for lack of stamina or tirtha; no "keep wandering" line on the end screen.
 
 Limits of M1: figures are stand-ins and slide when walking (no locomotion animation); no particles, sound or save; the frame rate is capped at 60 with no smoothing between simulation steps; look values (moon, sky, exposure, fire brightness) were set by eye from a handful of screenshots.
 
@@ -110,7 +117,7 @@ A dev-only `src/export.js`, loaded by `?skip&export` the way `?bot` is, gathers 
 | Spawns (15), start, homa fires (3), pickups (2), lights (29), boss trigger | `src/data.js`, `src/level.js:240-244,350,443,453,505,507` | `level.json` |
 | Hints (5) and the 10 Kannada strings | `src/data.js`, `index.html:30,41,49` | `text.json` |
 | Attack, roll and enemy tables | `src/player.js:9-18`, `src/enemies.js:13-57` | `combat.json` |
-| Sweep tracks: per clip, the weapon base and tip, left hand and chest sampled at 60 Hz in character space | `src/rig.js:410-412,426-427,446-447` | `sweeps.json` |
+| Sweep tracks: per clip, the weapon base and tip, hands, chest and head in character space, sampled at every keyframe and then refined until a straight line between samples is within 0.5 mm of the pose | `src/rig.js:410-412,426-427,446-447` | `sweeps.json` |
 | Grey-box geometry: the merged material batches plus terrain, split by zone, and the far backdrop | `src/level.js:22-63,546` | 17 GLB files listed in `parts.json` |
 | Golden answers: 12,600 points with the web's height, walk-distance, push-out and camera-clearance results | `src/level.js:94-196` | `golden.json` |
 

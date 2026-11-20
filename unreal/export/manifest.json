@@ -3,7 +3,7 @@
   "src/anims.js": "8e3e85375deef7ecdf7e2780e5eda84104fac3d3e0e58f73e0685a8204c35db2",
   "src/data.js": "9fdf1e606606b2d8a938b95e7f6a7b07a4a33b0db09b4d2350d34edcc1c6dd0e",
   "src/enemies.js": "6441775bd132b27d9e6f792527cad61f9f92ce66dd74639daa5e12bb12342329",
-  "src/export.js": "bd2ad04d7dd96041ba69d4b21874ef0362005b8455ef982bc137c8058e1edd3e",
+  "src/export.js": "6de57093c656a3917d9a4d53c36f83125a5b4b1507adccda8520e9708b5a8ea6",
   "src/level.js": "e724372f7e57d6159415e6e3e138bb42897fe1c0c16d05af83ffc4250105990b",
   "src/main.js": "3ad3b20f66b2ffb8a6f901a2aa0a8c8b2818a592eca11e956ac2166db82aa38e",
   "src/player.js": "f8f1c419378c397dc5634304ff3f7fa0576c70fca8feb206594cc2cc39030b29",
@@ -11,14 +11,15 @@
   "src/util.js": "935773c5eb849508ce8a0e538fb8f139bd69bfe755e6fbad09a5549734e42745"
  },
  "selfTest": {
-  "player_light1": {"frames":40,"maxErr":0.00008},
+  "player_light1": {"frames":40,"maxErr":0.000078},
   "player_heavy": {"frames":69,"maxErr":0.000082},
-  "preta_chop": {"frames":75,"maxErr":0.000079}
+  "preta_chop": {"frames":75,"maxErr":0.000079},
+  "boss_sweep_at_1.14x": {"frames":86,"maxErr":0.000475}
  },
  "files": {
   "level.json": {"bytes":16351,"sha256":"817b404461108ebc7e5cbd41a469dec9de8df1c09af3be1ae5c941175aad395d"},
   "combat.json": {"bytes":11948,"sha256":"649473aa83caa75c059dc51cbcd179f02858dc873cb400f0a65902f299f9b0d1"},
-  "sweeps.json": {"bytes":756431,"sha256":"2a1cbe24552d5eb064196aa2bcaf3d10a73ce7bcad5a2eb083ec3dfb758d6adb"},
+  "sweeps.json": {"bytes":1814480,"sha256":"244f1d1347fe216ac4ef54b30cfee94d4798db1874cc2a6b206dac2a5063e9b8"},
   "golden.json": {"bytes":506524,"sha256":"afff5f5b376144fd9abb7fe37f2ea7945d123fb5a5f9ab5ab6274a2655ab4f7a"},
   "text.json": {"bytes":2061,"sha256":"935aa9b5dd1773671ecddd4843286e01b1986522a90ec9dfc2e424d56872b70f"},
   "parts.json": {"bytes":2411,"sha256":"de23f9d48bff2699dc4ccf9aa1718c680139bd6fbe6421a50b1c61655572e1b1"},

@@ -9,12 +9,14 @@ namespace bh {
 
 // ---------------- data (unreal/export/combat.json, sweeps.json, text.json) ----------------
 enum TrackPoint { TP_wBase, TP_wTip, TP_handR, TP_handL, TP_lTip, TP_chest, TP_head, TP_count };
-// Where the weapon, hands, chest and head are during one clip, 60 times a second, with the character
-// at the origin facing +Z. A track with n == 1 is a held pose.
+// Where the weapon, hands, chest and head are during one clip, with the character at the origin facing +Z.
+// Samples sit at the times in `t` (denser where the motion is fast); between them a straight line is within
+// half a millimetre of the web game's pose. A track with n == 1 is a held pose.
 struct Track {
 	int n = 0;
+	std::vector<double> t;
 	std::vector<double> pts[TP_count];
-	V3 at(int which, double t, double hz) const;
+	void sample(double time, V3* out) const; // all TP_count points at once
 };
 struct RigTracks {
 	double scale = 1, weaponLen = 0;
@@ -55,7 +57,7 @@ struct TextPair { std::string kn, en; };
 
 struct GameData {
 	Level level; // as exported; every World starts from a copy
-	double pRadius = 0, pHeight = 0, pMaxHp = 0, pMaxStam = 0, walk = 0, run = 0, sprint = 0, hz = 60;
+	double pRadius = 0, pHeight = 0, pMaxHp = 0, pMaxStam = 0, walk = 0, run = 0, sprint = 0;
 	int pSomaMax = 0;
 	RollDef roll, back;
 	std::map<std::string, PlayerAttack> attacks;
@@ -243,7 +245,7 @@ struct Hud {
 
 // Things that happened this step which a view may want to show or rumble for. Cleared at the start of each step.
 struct GameEvent {
-	enum Type { Ring, EnemyHit, PlayerHit, Blocked, GuardBreak, Rumble, Kindle, PickupTaken, EnemyDied } type;
+	enum Type { Ring, EnemyHit, PlayerHit, Blocked, GuardBreak, Rumble, Kindle, PickupTaken, EnemyDied, DeniedStamina, DeniedSoma } type;
 	V3 pos;
 	double a = 0, b = 0, c = 0;
 };

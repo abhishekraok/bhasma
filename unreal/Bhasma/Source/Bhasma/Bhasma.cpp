@@ -111,24 +111,24 @@ public:
 				.ColorAndOpacity_Lambda([Color, Alpha]() { FLinearColor C = Color; if (Alpha) C.A *= FMath::Clamp(Alpha(), 0.f, 1.f); return FSlateColor(C); })
 				.ShadowOffset(FVector2D(1, 1)).ShadowColorAndOpacity(FLinearColor(0, 0, 0, 0.8f));
 		};
-		const auto Bar = [White](TFunction<float()> Frac, TFunction<float()> Width, FLinearColor Fill) {
+		const auto Bar = [White](TFunction<float()> Frac, TFunction<float()> Width, TFunction<FLinearColor()> Fill) {
 			return SNew(SBox).HeightOverride(13).WidthOverride_Lambda([Width]() { return FOptionalSize(Width()); })
-				[ SNew(SProgressBar).Percent_Lambda([Frac]() { return TOptional<float>(FMath::Clamp(Frac(), 0.f, 1.f)); }).FillColorAndOpacity(FSlateColor(Fill)).FillImage(White).BorderPadding(FVector2D(0, 0)) ];
+				[ SNew(SProgressBar).Percent_Lambda([Frac]() { return TOptional<float>(FMath::Clamp(Frac(), 0.f, 1.f)); }).FillColorAndOpacity_Lambda([Fill]() { return FSlateColor(Fill()); }).FillImage(White).BorderPadding(FVector2D(0, 0)) ];
 		};
 
 		ChildSlot [ SNew(SOverlay)
 			// bars
 			+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(48, 36) [ SNew(SVerticalBox).Visibility_Lambda([=]() { return Show(Ui().bHud); })
-				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left) [ Bar([=]() { return Ui().Hp; }, [=]() { return Ui().MaxHp * 2.7f; }, FLinearColor(0.55f, 0.07f, 0.06f)) ]
-				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0, 7, 0, 0) [ Bar([=]() { return Ui().Stam; }, [=]() { return Ui().MaxStam * 2.1f; }, FLinearColor(0.25f, 0.5f, 0.2f)) ] ]
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left) [ Bar([=]() { return Ui().Hp; }, [=]() { return Ui().MaxHp * 2.7f; }, []() { return FLinearColor(0.55f, 0.07f, 0.06f); }) ]
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0, 7, 0, 0) [ Bar([=]() { return Ui().Stam; }, [=]() { return Ui().MaxStam * 2.1f; }, [=]() { return FMath::Lerp(FLinearColor(0.25f, 0.5f, 0.2f), FLinearColor(0.9f, 0.15f, 0.1f), FMath::Clamp(Ui().StamFlash, 0.f, 1.f)); }) ] ]
 			+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(56, 44) [ SNew(SBox).Visibility_Lambda([=]() { return Show(Ui().bHud); })
-				[ Text([=]() { return FString::Printf(TEXT("Tirtha  %d"), Ui().Soma); }, Display, 22, Gold, nullptr, false) ] ]
+				[ Text([=]() { return FString::Printf(TEXT("Tirtha  %d"), Ui().Soma); }, Display, 22, Gold, [=]() { return 1.f - 0.8f * Ui().SomaFlash; }, false) ] ]
 			+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(56, 44) [ SNew(SBox).Visibility_Lambda([=]() { return Show(Ui().bHud); })
 				[ Text([=]() { return FString::Printf(TEXT("Tejas  %d"), Ui().Tejas); }, Display, 22, Cream, nullptr, false) ] ]
 			// boss
 			+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(0, 0, 0, 150) [ SNew(SVerticalBox).Visibility_Lambda([=]() { return Show(Ui().bHud && Ui().bBoss); })
 				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left) [ Text([=]() { return Ui().BossName; }, Display, 17, Cream) ]
-				+ SVerticalBox::Slot().AutoHeight().Padding(0, 6, 0, 0) [ Bar([=]() { return Ui().BossHp; }, []() { return 760.f; }, FLinearColor(0.6f, 0.1f, 0.05f)) ] ]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0, 6, 0, 0) [ Bar([=]() { return Ui().BossHp; }, []() { return 760.f; }, []() { return FLinearColor(0.6f, 0.1f, 0.05f); }) ] ]
 			// hint, prompt
 			+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(0, 78, 0, 0) [ SNew(SBox).WidthOverride(900).Visibility_Lambda([=]() { return Show(Ui().bHud && Ui().HintA > 0); })
 				[ Text([=]() { return Ui().Hint; }, Body, 17, Cream, [=]() { return Ui().HintA; }) ] ]
@@ -397,7 +397,8 @@ void ABhController::GatherInput(float Delta, double& PadLookX, double& PadLookY,
 	bh::Input& In = Sim->input;
 	double mx = 0, my = 0; bool Sprint = false, Block = false;
 	const auto Down = [this](const FKey& K) { return IsInputKeyDown(K); };
-	const auto Hit = [this](const FKey& K) { return WasInputKeyJustPressed(K); };
+	const auto Hit = [this](const FKey& K) { const bool b = WasInputKeyJustPressed(K); if (b) bPad = false; return b; };
+	const auto PadHit = [this](const FKey& K) { const bool b = WasInputKeyJustPressed(K); if (b) bPad = true; return b; };
 	if (Down(EKeys::W) || Down(EKeys::Up)) my += 1;
 	if (Down(EKeys::S) || Down(EKeys::Down)) my -= 1;
 	if (Down(EKeys::D) || Down(EKeys::Right)) mx += 1;
@@ -442,22 +443,24 @@ void ABhController::GatherInput(float Delta, double& PadLookX, double& PadLookY,
 	else { if (bBWasDown && BHeld <= 0.24) In.press(bh::A_dodge); BHeld = 0; }
 	bBWasDown = BDown;
 	if (Down(EKeys::Gamepad_LeftShoulder)) Block = true;
-	if (Hit(EKeys::Gamepad_RightShoulder)) In.press(bh::A_light);
-	if (Hit(EKeys::Gamepad_RightTrigger)) In.press(bh::A_heavy);
-	if (Hit(EKeys::Gamepad_FaceButton_Left)) In.press(bh::A_heal);
-	if (Hit(EKeys::Gamepad_RightThumbstick)) In.press(bh::A_lock);
-	if (Hit(EKeys::Gamepad_FaceButton_Bottom)) { In.press(bh::A_interact); In.press(bh::A_confirm); bPad = true; }
-	if (Hit(EKeys::Gamepad_FaceButton_Top)) In.press(bh::A_offer);
-	if (Hit(EKeys::Gamepad_Special_Right)) In.press(bh::A_pause);
-	if (Hit(EKeys::Gamepad_DPad_Left)) In.press(bh::A_targetLeft);
-	if (Hit(EKeys::Gamepad_DPad_Right)) In.press(bh::A_targetRight);
+	if (PadHit(EKeys::Gamepad_RightShoulder)) In.press(bh::A_light);
+	if (PadHit(EKeys::Gamepad_RightTrigger)) In.press(bh::A_heavy);
+	if (PadHit(EKeys::Gamepad_FaceButton_Left)) In.press(bh::A_heal);
+	if (PadHit(EKeys::Gamepad_RightThumbstick)) In.press(bh::A_lock);
+	if (PadHit(EKeys::Gamepad_FaceButton_Bottom)) { In.press(bh::A_interact); In.press(bh::A_confirm); }
+	if (PadHit(EKeys::Gamepad_FaceButton_Top)) In.press(bh::A_offer);
+	if (PadHit(EKeys::Gamepad_Special_Right)) In.press(bh::A_pause);
+	if (PadHit(EKeys::Gamepad_DPad_Left)) In.press(bh::A_targetLeft);
+	if (PadHit(EKeys::Gamepad_DPad_Right)) In.press(bh::A_targetRight);
 
 	In.moveX = mx; In.moveY = my; In.sprint = Sprint; In.block = Block;
 }
 
 void ABhController::HandleEvents() {
 	for (const bh::GameEvent& E : Sim->events) {
-		if (E.type == bh::GameEvent::Rumble && !Bot) PlayDynamicForceFeedback(float(FMath::Max(E.a, E.b)), float(E.c / 1000.0), true, true, true, true);
+		if (E.type == bh::GameEvent::DeniedStamina) Ui.StamFlash = 1.f;
+		else if (E.type == bh::GameEvent::DeniedSoma) Ui.SomaFlash = 1.f;
+		else if (E.type == bh::GameEvent::Rumble && !Bot) PlayDynamicForceFeedback(float(FMath::Max(E.a, E.b)), float(E.c / 1000.0), true, true, true, true);
 		else if (E.type == bh::GameEvent::Ring) {
 			int32 Best = 0; for (int32 i = 1; i < RingAge.Num(); i++) if (RingAge[i] > RingAge[Best]) Best = i;
 			RingAge[Best] = 0; RingRadius[Best] = float(E.a);
@@ -510,7 +513,7 @@ void ABhController::UpdateUi() {
 	Ui.BigKn = Utf8(H.bigKn); Ui.BigEn = Utf8(H.bigEn); Ui.BigA = float(H.bigT);
 	Ui.bBoss = H.bossOn; Ui.BossName = Utf8(H.bossName); Ui.BossHp = float(H.bossHp);
 	Ui.Fade = float(W.fade);
-	Ui.StartLine = Ui.bTitle ? (bPad ? TEXT("Press [A] to rise") : TEXT("Press [Enter] to rise")) : Ui.bPause ? (bPad ? TEXT("Press [Menu] to return") : TEXT("Press [Esc] to return")) : Ui.bEnd ? TEXT("Thank you for playing the first level.") : TEXT("");
+	Ui.StartLine = Ui.bTitle ? (bPad ? TEXT("Press [A] to rise") : TEXT("Press [Enter] to rise")) : Ui.bPause ? (bPad ? TEXT("Press [Menu] to return") : TEXT("Press [Esc] to return")) : Ui.bEnd ? (bPad ? TEXT("Thank you for playing the first level. Press [A] to keep wandering.") : TEXT("Thank you for playing the first level. Press [Enter] to keep wandering.")) : TEXT("");
 	Ui.EndStats.Reset();
 	for (const auto& S : H.endStats) Ui.EndStats += FString::Printf(TEXT("%s%s  %s"), Ui.EndStats.IsEmpty() ? TEXT("") : TEXT("      "), *Utf8(S.second), *Utf8(S.first));
 	Ui.bLock = false;
@@ -544,6 +547,7 @@ void ABhController::UpdateView(float Delta) {
 		const float Sat = 1.f - float(W.desat) * 0.85f;
 		PP.ColorSaturation = FVector4(Sat, Sat, Sat, 1.f);
 	}
+	Ui.StamFlash = FMath::Max(0.f, Ui.StamFlash - Delta * 2.5f); Ui.SomaFlash = FMath::Max(0.f, Ui.SomaFlash - Delta * 2.5f);
 	// lights and fire glows
 	FlickerT += Delta;
 	for (int32 i = 0; i < Lights.Num(); i++) {
@@ -603,10 +607,11 @@ void ABhController::PlayerTick(float Delta) {
 	int32 Steps = 0;
 	if (Bot) Steps = Speed;
 	else GatherInput(Delta, PadX, PadY, MouseX, MouseY);
-	if (!Bot || Speed == 1) { Acc += FMath::Min(double(Delta), 0.1); Steps = int32(FMath::FloorToDouble(Acc / StepDt + 1e-6)); Acc -= Steps * StepDt; }
+	PendingMouseX += MouseX; PendingMouseY += MouseY;
+	if (!Bot || Speed == 1) { Acc += FMath::Min(double(Delta), 0.05); Steps = int32(FMath::FloorToDouble(Acc / StepDt + 1e-6)); Acc -= Steps * StepDt; }
 	for (int32 i = 0; i < Steps && !bFinished; i++) {
 		if (Bot) Bot->tick(StepDt);
-		else { Sim->input.lookDX = PadX + (i == 0 ? MouseX : 0.0); Sim->input.lookDY = PadY + (i == 0 ? MouseY : 0.0); }
+		else { Sim->input.lookDX = PadX + PendingMouseX; Sim->input.lookDY = PadY + PendingMouseY; PendingMouseX = PendingMouseY = 0; }
 		Sim->step(StepDt);
 		SimSeconds += StepDt;
 		if (Sim->bossState > 0) bBossSeen = true;
@@ -614,6 +619,12 @@ void ABhController::PlayerTick(float Delta) {
 		if (Bot && (Bot->done || (MaxSeconds > 0 && SimSeconds >= MaxSeconds))) { UpdateView(Delta); Finish(!ReportName.IsEmpty()); return; }
 	}
 	UpdateView(Delta);
+	const bool bPaused = Sim->state == bh::WState::Pause;
+	if (!Bot && bPaused != bShowMouseCursor) {
+		bShowMouseCursor = bPaused;
+		if (bPaused) SetInputMode(FInputModeGameAndUI().SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock).SetHideCursorDuringCapture(false));
+		else SetInputMode(FInputModeGameOnly());
+	}
 
 	if (ShotAt >= 0 && !bShotDone && SimSeconds >= ShotAt) {
 		bShotDone = true;

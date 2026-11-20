@@ -34,7 +34,7 @@ function fmt(v, depth, pad = '') {
   return items.length ? (arr ? '[\n' : '{\n') + items.join(',\n') + '\n' + pad + (arr ? ']' : '}') : arr ? '[]' : '{}';
 }
 const DEPTH = { 'level.json': 2, 'combat.json': 4, 'sweeps.json': 4, 'golden.json': 3, 'text.json': 3, 'parts.json': 1 };
-const TRACK_TOLERANCE = 0.002; // metres between the live rig and the exported sweep track
+const TRACK_TOLERANCE = 0.002; // metres between the live rig and the exported sweep track, also between samples
 
 if (process.argv.includes('--check')) {
   if (!fs.existsSync(manifestPath)) { console.error('No export yet: run `npm run export`.'); process.exit(1); }

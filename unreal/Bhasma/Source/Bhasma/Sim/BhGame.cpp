@@ -4,26 +4,23 @@
 namespace bh {
 
 // ============================ data ============================
-V3 Track::at(int which, double t, double hz) const {
-	const std::vector<double>& a = pts[which];
-	if (n <= 1) return V3(a[0], a[1], a[2]);
-	const double f = t * hz;
-	int i0 = int(std::floor(f + 1e-9));
-	if (i0 < 0) i0 = 0;
-	if (i0 > n - 1) i0 = n - 1;
-	const int i1 = i0 + 1 > n - 1 ? n - 1 : i0 + 1;
-	const double u = clampd(f - i0, 0, 1);
+void Track::sample(double time, V3* out) const {
+	int i0 = 0, i1 = n - 1; // the two samples around `time`
+	while (i1 - i0 > 1) { const int mid = (i0 + i1) / 2; if (t[size_t(mid)] <= time) i0 = mid; else i1 = mid; }
+	const double u = i1 > i0 ? clampd((time - t[size_t(i0)]) / (t[size_t(i1)] - t[size_t(i0)]), 0, 1) : 0;
 	const size_t p = size_t(i0) * 3, q = size_t(i1) * 3;
-	return V3(a[p] + (a[q] - a[p]) * u, a[p + 1] + (a[q + 1] - a[p + 1]) * u, a[p + 2] + (a[q + 2] - a[p + 2]) * u);
+	for (int k = 0; k < TP_count; k++) {
+		const std::vector<double>& a = pts[k];
+		out[k] = V3(a[p] + (a[q] - a[p]) * u, a[p + 1] + (a[q + 1] - a[p + 1]) * u, a[p + 2] + (a[q + 2] - a[p + 2]) * u);
+	}
 }
 
-static void rigToWorld(const Track* tr, double t, double hz, const V3& pos, double yaw, V3* out) {
+static void rigToWorld(const Track* tr, double t, const V3& pos, double yaw, V3* out) {
 	if (!tr) return;
 	const double c = std::cos(yaw), s = std::sin(yaw);
-	for (int k = 0; k < TP_count; k++) {
-		const V3 l = tr->at(k, t, hz);
-		out[k] = V3(pos.x + l.x * c + l.z * s, pos.y + l.y, pos.z - l.x * s + l.z * c);
-	}
+	V3 local[TP_count];
+	tr->sample(t, local);
+	for (int k = 0; k < TP_count; k++) out[k] = V3(pos.x + local[k].x * c + local[k].z * s, pos.y + local[k].y, pos.z - local[k].x * s + local[k].z * c);
 }
 
 static std::pair<double, double> pairOf(const Json& a) { return std::make_pair(a[size_t(0)].n(), a[size_t(1)].n()); }
@@ -32,7 +29,6 @@ static TextPair textPair(const Json& a) { return TextPair{ a[size_t(0)].s(), a[s
 bool GameData::load(const Json& jl, const Json& jc, const Json& js, const Json& jt, std::string* err) {
 	if (!level.load(jl, err)) return false;
 	// weapon and hand tracks
-	hz = js["hz"].n(60);
 	static const char* const names[TP_count] = { "wBase", "wTip", "handR", "handL", "lTip", "chestPos", "headPos" };
 	for (const auto& kv : js["kinds"].obj) {
 		RigTracks& r = rigs[kv.first];
@@ -40,6 +36,8 @@ bool GameData::load(const Json& jl, const Json& jc, const Json& js, const Json& 
 		for (const auto& cv : kv.second["clips"].obj) {
 			Track& tr = r.clips[cv.first];
 			tr.n = int(cv.second["n"].n());
+			for (const Json& v : cv.second["t"].arr) tr.t.push_back(v.n());
+			if (tr.n < 1 || tr.t.size() != size_t(tr.n)) { if (err) *err = "sweeps.json: bad sample times in " + kv.first + "/" + cv.first; return false; }
 			for (int k = 0; k < TP_count; k++) {
 				const Json& a = cv.second[names[k]];
 				tr.pts[k].reserve(a.arr.size());
@@ -186,7 +184,7 @@ void Player::startAttack(unsigned kind, double mx, double mz) {
 
 void Player::startHeal() {
 	buf = 0;
-	if (soma <= 0) return;
+	if (soma <= 0) { w.emit(GameEvent::DeniedSoma, pos); return; }
 	healed = false; setState(PState::Heal);
 }
 
@@ -256,7 +254,7 @@ void Player::update(double dt, const Input& inp) {
 		if (!buf) return false;
 		const unsigned b = buf;
 		if (b == A_heal) { startHeal(); return state == PState::Heal; }
-		if (stam <= 0) { denied = true; return false; }
+		if (stam <= 0) { if (!denied) { w.emit(GameEvent::DeniedStamina, pos); denied = true; } return false; }
 		if (b == A_dodge) { startRoll(mx, mz); return true; }
 		if (b == A_light || b == A_heavy) { startAttack(b, mx, mz); return true; }
 		return false;
@@ -417,7 +415,7 @@ void Player::animate(double dt) {
 	case PState::Wake: tr = D.pWake; break;
 	}
 	track = tr; trackT = tt;
-	rigToWorld(tr, tt, D.hz, pos, yaw, rig);
+	rigToWorld(tr, tt, pos, yaw, rig);
 }
 
 // ============================ enemies ============================
@@ -714,7 +712,7 @@ void Enemy::animate() {
 	}
 	blockJolt = maxd(0, blockJolt - (1.0 / 60) * 5);
 	track = tr; trackT = tt;
-	rigToWorld(tr, tt, w.data.hz, pos, yaw, rig);
+	rigToWorld(tr, tt, pos, yaw, rig);
 }
 
 // ---------------- boss ----------------

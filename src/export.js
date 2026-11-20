@@ -14,7 +14,6 @@ import { rng } from './util.js';
 
 const r4 = (x) => Math.round(x * 1e4) / 1e4, r6 = (x) => Math.round(x * 1e6) / 1e6;
 const v3 = (p) => [r4(p.x), r4(p.y), r4(p.z)];
-const HZ = 60;
 
 // ---------------- level.json: the data half of level.js, in collision order ----------------
 function levelData(world) {
@@ -71,20 +70,38 @@ function combatData(world) {
 }
 
 // ---------------- sweeps.json: where the weapon and hands are during every clip ----------------
-// Sampled at 60 Hz with the character at the origin facing +Z. Hits in the game are these segments swept against a
-// capsule, so a port that replays the tracks hits exactly as the web game does, with or without animation.
+// The character stands at the origin facing +Z. Hits in the game are these segments swept against a capsule, so a
+// port that replays the tracks hits as the web game does, with or without animation.
+// Each clip carries its own sample times `t`: a 60 Hz grid, every keyframe (where the speed changes abruptly), and
+// further midpoints until a straight line between neighbours is within TRACK_TOL of the true pose. Fast swings get
+// many samples and held poses few. Attack times do fall between game steps: hit-stop and the boss's 1.14x speed.
 const POINTS = ['wBase', 'wTip', 'handR', 'handL', 'lTip', 'chestPos', 'headPos'];
+const TRACK_TOL = 0.0005; // metres
 function trackOf(rig, base, c) {
-  const P = newPose(base), n = c.keys ? Math.round(c.dur * HZ) + 1 : 1, out = Object.fromEntries(POINTS.map((k) => [k, []]));
-  for (let i = 0; i < n; i++) {
-    if (c.keys) sample(c, i / HZ, P); else Object.assign(P, c);
-    rig.apply(P);
-    for (const k of POINTS) out[k].push(r4(rig[k].x), r4(rig[k].y), r4(rig[k].z));
+  const P = newPose(base);
+  const at = (t) => { if (c.keys) sample(c, t, P); else Object.assign(P, c); rig.apply(P); return POINTS.map((k) => [rig[k].x, rig[k].y, rig[k].z]); };
+  const S = new Map([[0, at(0)]]);
+  if (c.keys) {
+    for (let i = 1; i <= Math.round(c.dur * 60); i++) S.set(r6(i / 60), null);
+    for (const k of c.keys) if (k.t > 0 && k.t < c.dur) S.set(r6(k.t), null);
+    S.set(r6(c.dur), null);
+    for (const t of S.keys()) S.set(t, at(t));
+    const refine = (a, b, depth) => {
+      const m = r6((a + b) / 2);
+      if (depth > 7 || m <= a || m >= b) return;
+      const pa = S.get(a), pb = S.get(b), pm = at(m);
+      let e = 0; for (let k = 0; k < pm.length; k++) e = Math.max(e, Math.hypot(pm[k][0] - (pa[k][0] + pb[k][0]) / 2, pm[k][1] - (pa[k][1] + pb[k][1]) / 2, pm[k][2] - (pa[k][2] + pb[k][2]) / 2));
+      if (e > TRACK_TOL) { S.set(m, pm); refine(a, m, depth + 1); refine(m, b, depth + 1); }
+    };
+    const grid = [...S.keys()].sort((a, b) => a - b);
+    for (let i = 0; i + 1 < grid.length; i++) refine(grid[i], grid[i + 1], 0);
   }
-  return Object.assign({ n }, out);
+  const t = [...S.keys()].sort((a, b) => a - b), out = Object.fromEntries(POINTS.map((k) => [k, []]));
+  for (const time of t) S.get(time).forEach((p, k) => out[POINTS[k]].push(r4(p[0]), r4(p[1]), r4(p[2])));
+  return Object.assign({ n: t.length, t }, out);
 }
 function sweepData() {
-  const out = { hz: HZ, points: POINTS, kinds: {} };
+  const out = { tolerance: TRACK_TOL, points: POINTS, kinds: {} };
   for (const kind of Object.keys(KINDS)) {
     const rig = new Rig(kind), base = kind === 'player' ? BASE : EB[kind];
     const set = Object.assign({ base }, kind === 'player' ? Object.assign({ GUARD }, PC) : EC[kind]);
@@ -97,7 +114,9 @@ function sweepData() {
 function selfTest(world, sweeps) {
   const p = world.player, res = {}, _v = new THREE.Vector3();
   const err = (rig, tr, t) => {
-    const i = t * HZ, i0 = Math.min(tr.n - 1, Math.floor(i + 1e-6)), i1 = Math.min(tr.n - 1, i0 + 1), u = Math.min(1, Math.max(0, i - i0));
+    let i0 = 0, i1 = tr.n - 1; // the two samples around t, as the port finds them
+    while (i1 - i0 > 1) { const mid = (i0 + i1) >> 1; if (tr.t[mid] <= t) i0 = mid; else i1 = mid; }
+    const u = i1 > i0 ? Math.min(1, Math.max(0, (t - tr.t[i0]) / (tr.t[i1] - tr.t[i0]))) : 0;
     let m = 0;
     for (const k of ['wBase', 'wTip', 'handL']) {
       _v.copy(rig[k]).sub(rig.root.position).applyAxisAngle(THREE.Object3D.DEFAULT_UP, -rig.root.rotation.y);
@@ -107,20 +126,27 @@ function selfTest(world, sweeps) {
     return m;
   };
   for (const [btn, name] of [['light', 'light1'], ['heavy', 'heavy']]) {
-    world.tp(START.x, START.z); p.stam = p.maxStam; p.lastAtk = null; p.buf = null; p.setState('move', 0); world.step(1 / HZ, 2);
+    world.tp(START.x, START.z); p.stam = p.maxStam; p.lastAtk = null; p.buf = null; p.setState('move', 0); world.step(1 / 60, 2);
     p.startAttack(btn, 0, 0);
     const tr = sweeps.kinds.player.clips[ATTACKS[name].clip ? Object.keys(PC).find((k) => PC[k] === ATTACKS[name].clip) : name];
     let m = 0, n = 0;
-    for (let i = 0; i < 200 && p.state === 'attack'; i++) { world.step(1 / HZ, 1); if (p.state === 'attack' && p.fade >= 1) { m = Math.max(m, err(p.rig, tr, p.t)); n++; } }
+    for (let i = 0; i < 200 && p.state === 'attack'; i++) { world.step(1 / 60, 1); if (p.state === 'attack' && p.fade >= 1) { m = Math.max(m, err(p.rig, tr, p.t)); n++; } }
     res['player_' + name] = { frames: n, maxErr: r6(m) };
   }
-  const e = world.enemies[0], A = e.def.attacks[0];
-  e.reset(); world.tp(e.pos.x + Math.sin(e.yaw) * 2.6, e.pos.z + Math.cos(e.yaw) * 2.6, e.yaw + Math.PI); p.invuln = 99; world.step(1 / HZ, 2);
-  e.aggro = true; e.startAttack(A, 2.6);
-  let m = 0, n = 0;
-  for (let i = 0; i < 300 && e.state === 'attack'; i++) { world.step(1 / HZ, 1); if (e.state === 'attack' && e.fade >= 1) { m = Math.max(m, err(e.rig, sweeps.kinds[e.def.rig].clips[A.id], e.t)); n++; } }
-  res[e.kind + '_' + A.id] = { frames: n, maxErr: r6(m) };
-  e.reset(); p.invuln = 0;
+  // enemies: a plain attack, and the boss's sweep at its phase-two speed, whose times fall between samples
+  const enemyTest = (e, A, ts, label) => {
+    e.reset(); if (e.def.boss) e.awake = true;
+    world.tp(e.pos.x + Math.sin(e.yaw) * 2.6, e.pos.z + Math.cos(e.yaw) * 2.6, e.yaw + Math.PI); p.invuln = 99; world.step(1 / 60, 2);
+    e.aggro = true; e.startAttack(A, 2.6); e.ts = ts;
+    let m = 0, n = 0;
+    for (let i = 0; i < 300 && e.state === 'attack'; i++) { world.step(1 / 60, 1); if (e.state === 'attack' && e.fade >= 1) { m = Math.max(m, err(e.rig, sweeps.kinds[e.def.rig].clips[A.id], e.t)); n++; } }
+    res[label] = { frames: n, maxErr: r6(m) };
+    e.reset();
+  };
+  const first = world.enemies[0];
+  enemyTest(first, first.def.attacks[0], 1, first.kind + '_' + first.def.attacks[0].id);
+  enemyTest(world.boss, world.boss.def.attacks[0], 1.14, 'boss_sweep_at_1.14x');
+  p.invuln = 0;
   return res;
 }
 

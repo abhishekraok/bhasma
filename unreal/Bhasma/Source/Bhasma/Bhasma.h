@@ -38,7 +38,7 @@ public:
 // What the HUD draws; rebuilt from the simulation every frame.
 struct FBhUi {
 	bool bTitle = true, bPause = false, bEnd = false, bHud = false, bBoss = false, bLock = false;
-	float Hp = 1, MaxHp = 100, Stam = 1, MaxStam = 100, BossHp = 1, Fade = 0, HintA = 0, AreaA = 0, BigA = 0;
+	float Hp = 1, MaxHp = 100, Stam = 1, MaxStam = 100, BossHp = 1, Fade = 0, HintA = 0, AreaA = 0, BigA = 0, StamFlash = 0, SomaFlash = 0;
 	int32 Soma = 0, Tejas = 0;
 	FVector2D LockPos = FVector2D::ZeroVector;
 	FString Prompt, Hint, AreaKn, AreaEn, BigKn, BigEn, BossName, EndStats, Status;
@@ -90,7 +90,7 @@ private:
 	FString BotSkill, ReportName;
 	bool bFromWell = false, bPad = false, bFinished = false;
 	int32 Speed = 1, Frames = 0;
-	double Exposure = -1.5, Acc = 0, SimSeconds = 0, MaxSeconds = 0, ShotAt = -1, ExitAt = -1, FrameMsSum = 0, FrameMsMax = 0, BHeld = 0, FireScale = 0.6, FlickerT = 0;
+	double Exposure = -1.5, PendingMouseX = 0, PendingMouseY = 0, Acc = 0, SimSeconds = 0, MaxSeconds = 0, ShotAt = -1, ExitAt = -1, FrameMsSum = 0, FrameMsMax = 0, BHeld = 0, FireScale = 0.6, FlickerT = 0;
 	bool bBWasDown = false, bShotDone = false, bStickFlick = false, bBossSeen = false;
 
 	bool LoadData();
