@@ -1,6 +1,6 @@
 # Bhasma in Unreal 5.8: plan
 
-Planning only (2026-11-19). No Unreal project exists and no game code was changed.
+Written 2026-11-19. M0 (web-side export and bot baseline) is done: see [M0 result](#m0-result). No Unreal project exists yet.
 
 ## Verdict
 
@@ -56,22 +56,22 @@ src/*.js ──?export──► unreal/export/*.json + *.glb ──editor Python
 
 ## What stays web-side, and how it is exported
 
-A dev-only `src/export.js`, loaded by `?export` the way `?bot` is (`src/main.js:321`), writes `unreal/export/`; a small headless-Chrome script drives it. No Node canvas stand-in is needed (Shankaranarayana needed `@napi-rs/canvas`: `SN/HANDOFF.md:898-900`).
+A dev-only `src/export.js`, loaded by `?skip&export` the way `?bot` is, gathers the data; `npm run export` (`tools/export.mjs`, headless Edge) writes `unreal/export/` in about 8 seconds. No Node canvas stand-in is needed (Shankaranarayana needed `@napi-rs/canvas`: `SN/HANDOFF.md:898-900`).
 
 | Data | In the web game | Export |
 |---|---|---|
-| Walkable shapes (8), obstacle circles and boxes, boss gate, arena | `src/level.js:78-90,215-216` | `level.json` |
-| Height: noise terrain, three stair ramps, archer terrace | `src/level.js:170-196` | Sampled grid for the terrain; ramps as records |
-| Spawns (15), start, homa fires (3), pickups (2), fire lights, boss trigger | `src/main.js:17-36,94,230`, `src/level.js:240-244,350,443,453,505,507` | `level.json` |
-| Hints (5) and the 10 Kannada strings | `src/main.js:37-44,139,160,176,232`, `index.html:30,41,49` | `text.json` |
+| Walkable shapes (8), obstacle circles (67) and boxes (6, one the boss gate), arena | `src/level.js:78-90,215-216` | `level.json` |
+| Height: noise terrain, three stair ramps, archer terrace | `src/level.js:170-196` | Not data: ported as code, pinned by `golden.json` |
+| Spawns (15), start, homa fires (3), pickups (2), lights (29), boss trigger | `src/data.js`, `src/level.js:240-244,350,443,453,505,507` | `level.json` |
+| Hints (5) and the 10 Kannada strings | `src/data.js`, `index.html:30,41,49` | `text.json` |
 | Attack, roll and enemy tables | `src/player.js:9-18`, `src/enemies.js:13-57` | `combat.json` |
 | Sweep tracks: per clip, the weapon base and tip, left hand and chest sampled at 60 Hz in character space | `src/rig.js:410-412,426-427,446-447` | `sweeps.json` |
-| Grey-box geometry: six merged material batches plus terrain, split by zone | `src/level.js:22-63,546` | GLB from three's exporter |
-| Golden grid: about 10,000 points with the web's height, walk-distance and push-out answers | `src/level.js:94-149` | `golden.json` |
+| Grey-box geometry: the merged material batches plus terrain, split by zone, and the far backdrop | `src/level.js:22-63,546` | 17 GLB files listed in `parts.json` |
+| Golden answers: 12,600 points with the web's height, walk-distance, push-out and camera-clearance results | `src/level.js:94-196` | `golden.json` |
 
 Hits are a swept blade segment against a capsule (`src/player.js:286-312`, `src/enemies.js:326-349`), which is why the sweep tracks are enough to make combat exact with no animation at all.
 
-Not exported: materials, lighting, particles, audio synthesis, HUD styling, the rig runtime. Constants written inline (stagger 0.5 s, stamina regain: `src/player.js:251-264`) are ported by hand and guarded by the bot check. One web change is needed: `SPAWNS`, `HINTS` and `AREAS` are private to `main.js` and move to a `src/data.js`.
+Not exported: materials, lighting, particles, audio synthesis, HUD styling, the rig runtime. Constants written inline (stagger 0.5 s, stamina regain: `src/player.js:251-264`) are ported by hand and guarded by the bot check.
 
 ## What is re-authored in Unreal
 
@@ -93,7 +93,7 @@ Whichever animation source is used, playback is slaved to game time through a re
 
 - **C++, tracked as text**, installed into the generated project by script, as Shankaranarayana does (`SNP/unreal/README.md:42-45`).
 - **Sim core**: plain C++ classes mirroring `player.js`, `enemies.js`, the collision half of `level.js`, `camera.js` and the flow in `main.js`, on a fixed 60 Hz step, reading the exported JSON. It does not depend on an Unreal world, so the bot can run it headless.
-- **Unreal is the view**: each frame actors are placed from sim state and animation time is set from sim time. Hit-stop (`src/main.js:205`) and the boss's 1.14× speed-up (`src/enemies.js:422`) then need no extra work.
+- **Unreal is the view**: each frame actors are placed from sim state and animation time is set from sim time. Hit-stop (`src/main.js:176`) and the boss's 1.14× speed-up (`src/enemies.js:422`) then need no extra work.
 - **Why not Blueprint**: Blueprints are binary files that agents cannot diff or review; the JS maps line for line to C++; the bot needs the game outside the editor; the C++ toolchain already works here (Shankaranarayana's `QuietWalk.exe` was built on this machine on 2026-10-11).
 - **Not used**: Unreal's character movement, ability system, StateTree AI, or animation-notify hit traces (what the engine's own Combat template does: `I:\Epic\UE_5.8\Templates\TP_ThirdPerson\Source\TP_ThirdPerson\Variant_Combat\Animation\AnimNotify_DoAttackTrace.h`). They make animation assets own the timing, and the web tables stop being the truth.
 - **Assets only where unavoidable**: one small animation blueprint, particle systems, materials.
@@ -104,7 +104,7 @@ Whichever animation source is used, playback is slaved to game time through a re
 | Check | What | Pass |
 |---|---|---|
 | 1. Data parity, seconds | C++ height, walk-distance and push-out against `golden.json`; export hashes fresh (as `check_model_source.py` does) | Exact to 1e-4 |
-| 2. Bot parity, headless | `bot.js` ported with the sim; 20 runs per skill on web and Unreal; compare the `botBrief` fields (`src/bot.js:250-256`): finishes, deaths, section times, boss attempts, hits by attacker | Within the web's own run-to-run spread; stuck, NaN and out-of-bounds all zero |
+| 2. Bot parity, headless | `bot.js` ported with the sim; 50 runs per skill on Unreal against the web baseline in `checks/bot-baseline.json`; compare the `botBrief` fields (`src/bot.js:250-256`): finishes, deaths, section times, boss attempts, hits taken | Within the web's own run-to-run spread; stuck, NaN and out-of-bounds all zero |
 | 3. Packaged smoke | Packaged exe with a `-BhasmaSmoke` flag: the bot plays from the last fire to the boss (`src/bot.js:232-238`) with rendering on; JSON report, exit code, time limit and throwaway user folder as in `SNP/unreal/play.ps1:71-118` | `passed: true`, exit 0, frame time reported |
 | 4. Look, by eye | Fixed camera captures per zone, web beside Unreal (as `SNP/unreal/README.md:110-118`); attack contact sheets (`src/bot.js:263-289`) | Blade is where the sweep track says during the hit window |
 
@@ -116,11 +116,36 @@ Durations are my estimates.
 
 | | Milestone | Done means | Size |
 |---|---|---|---|
-| M0 | Export and baseline, web side | `git init`; `data.js`, `export.js`; files in `unreal/export/`; bot baseline for three skills | 1 day |
+| M0 | Export and baseline, web side | **Done 2026-11-19**: repo, `data.js`, `export.js`, `unreal/export/`, bot baseline for three skills | done |
 | M1 | **Grey-box playable** | Project made by script; sim core; web geometry under Unreal lighting; Mannequins with drawn blades; fire lights; HUD with Kannada; gamepad; checks 1 to 3 green; packaged; the owner plays start to boss on a controller | 3 to 5 days |
 | M2 | Animated characters | Mannequin with baked web clips (Mixamo if the bake retargets badly, one-day limit); retime map; contact sheets | 1 week |
 | M3 | Light and effects: the 4090 pass | Hardware ray-traced Lumen (Unreal's global illumination), moon and fog, shadowed fires, particles, sanctum water, Nanite grass, audio; 4K frame-time report | 1 week |
 | M4 | Art, zone by zone | Surfaces, then hero pieces, then player and boss, then the other enemies. Collision never changes, so check 2 stays green | Open-ended |
+
+## M0 result
+
+Commits `bb6f8ef` and `37c9e76` on `main` (local repo, no remote).
+
+- `npm run export` writes six JSON files and 17 grey-box meshes (124,904 triangles, 16 MB) to `unreal/export/` in about 8 seconds. The JSON is committed; the meshes are rebuilt on demand.
+- Web changes: the tables moved to `src/data.js`; `player.js` exports its roll and speed constants; `level.js` keeps a handle on the backdrop; `main.js` loads `export.js` on `?export`.
+- `tools/collision-ref.mjs` computes collision from `level.json` alone, and is the reference to port from.
+
+| Check | Result |
+|---|---|
+| Live rig against the exported sweep tracks, three attacks | Within 0.1 mm |
+| Collision recomputed from `level.json` alone against the game, 10,000 points | Within 0.001 mm |
+| Two exports in a row, and one from a clean checkout | Identical JSON |
+| Game after the data move | Hints, area names and Kannada messages render; no page errors in 150 bot runs |
+
+Bot baseline: `checks/bot-baseline.json`, 50 runs per skill at `bb6f8ef`, values are min / median / max.
+
+| Skill | Cleared | Deaths | Clear time, s | Boss attempts | Hits taken |
+|---|---|---|---|---|---|
+| novice | 50 of 50 | 0 / 2 / 6 | 236 / 401 / 1455 | 1 / 1 / 5 | 24 / 47 / 99 |
+| average | 50 of 50 | 0 / 0 / 2 | 258 / 354 / 499 | 1 / 1 / 3 | 8 / 30 / 43 |
+| good | 50 of 50 | 0 / 0 / 1 | 296 / 379 / 703 | 1 / 1 / 1 | 6 / 15 / 48 |
+
+Stuck, NaN and out-of-bounds counts are zero in all 150 runs. Every skill clears every run, so the Unreal comparison rests on deaths, times and hits taken, not on completion. The 150 runs took about ten minutes, six at a time (`npm run bot-baseline -- --runs 50`).
 
 ## Risks
 
@@ -133,13 +158,13 @@ Durations are my estimates.
 
 ## Open decisions for the owner
 
-1. **Go or wait**: start M0 and M1 now, or park this?
+1. **Start M1?** M0 is done; M1 creates the Unreal project under `bhasma\unreal\` (D: has 483 GB free; Shankaranarayana's project is 8.8 GB plus a 1.4 GB package).
 2. **Look**: stylised (keep the faceted shapes, relit; M3 is nearly the end) or realistic (M4; months or money). Suggest deciding after seeing M3.
 3. **Animation source for M2**: bake the web clips (suggested first), Mixamo, or a paid Fab pack.
 4. **Final characters**: who makes the player and Dhūmrākṣa: bought and modified, generated, or commissioned, and at what budget. Not needed before M4.
 5. **Where tuning happens after M1**: suggest the web stays the place to change layout and numbers through M3.
-6. **Repo and disk**: `D:\Codex\bhasma` is not a git repo today. Suggest `git init` there and the project under `bhasma\unreal\` (D: has 483 GB free; Shankaranarayana's project is 8.8 GB plus a 1.4 GB package).
+6. **Remote**: the repo is local only (`git init` on 2026-11-19, no remote). Push it to a private GitHub repo?
 7. **Megascans**: check in Fab whether your Epic account holds the Megascans library. As far as I know the free claim ended with 2024; otherwise surfaces are bought one by one.
-8. **Saves and settings**: the web game has neither (the checkpoint lives in memory: `src/main.js:68,140`). Skip for M1?
+8. **Saves and settings**: the web game has neither (the checkpoint lives in memory: `src/main.js`). Skip for M1?
 
-Nothing needs buying for M0 to M3.
+Nothing needs buying for M1 to M3.
