@@ -82,22 +82,30 @@ void FBhRibbon::Tick(double Dt, const bh::V3& Anchor, const bh::V3& Back, const 
 		}
 	} else P[0] = Anchor;
 	TArray<FVector> V, Nm; V.SetNumUninitialized(N * 2); Nm.SetNumUninitialized(N * 2);
-	const FVector S(Side.x, Side.z, Side.y);
+	TArray<FVector2D> Uv; Uv.SetNumUninitialized(N * 2);
+	TArray<FProcMeshTangent> Tg; Tg.SetNumUninitialized(N * 2);
+	TArray<FLinearColor> Cl; Cl.Init(FLinearColor::White, N * 2);
+	const FVector S(Side.x, Side.z, Side.y), Out(Back.x, Back.z, Back.y);
 	for (int32 i = 0; i < N; i++) {
 		const double W = Width * (1.0 - double(i) / N * 0.35) * 50.0; // half the width, in centimetres
 		const FVector C(P[i].x * 100.0, P[i].z * 100.0, P[i].y * 100.0);
 		V[i * 2] = C + S * W; V[i * 2 + 1] = C - S * W;
 		const bh::V3 Along = i + 1 < N ? P[i + 1] - P[i] : P[i] - P[i - 1];
-		const FVector Nrm = FVector::CrossProduct(FVector(Along.x, Along.z, Along.y), S).GetSafeNormal(1e-4, FVector::ForwardVector);
+		FVector Nrm = FVector::CrossProduct(FVector(Along.x, Along.z, Along.y), S).GetSafeNormal(1e-4, Out);
+		if (FVector::DotProduct(Nrm, Out) < 0) Nrm = -Nrm; // the cloth faces away from the body, so it is lit from where it is seen
 		Nm[i * 2] = Nm[i * 2 + 1] = Nrm;
+		// a full tangent frame and texture coordinates: without them the shading basis of a generated mesh can collapse and it draws black
+		const FVector T = (S - Nrm * FVector::DotProduct(S, Nrm)).GetSafeNormal(1e-4, FVector::CrossProduct(Nrm, FVector::UpVector).GetSafeNormal(1e-4, FVector::ForwardVector));
+		Tg[i * 2] = Tg[i * 2 + 1] = FProcMeshTangent(T, false);
+		Uv[i * 2] = FVector2D(0, double(i) / N); Uv[i * 2 + 1] = FVector2D(1, double(i) / N);
 	}
 	if (!bMade) {
 		TArray<int32> I;
 		for (int32 i = 0; i < N - 1; i++) { const int32 a = i * 2; I.Append({ a, a + 1, a + 2, a + 1, a + 3, a + 2 }); }
-		Mesh->CreateMeshSection_LinearColor(0, V, I, Nm, TArray<FVector2D>(), TArray<FLinearColor>(), TArray<FProcMeshTangent>(), false);
+		Mesh->CreateMeshSection_LinearColor(0, V, I, Nm, Uv, Cl, Tg, false);
 		Mesh->SetBoundsScale(50.f);
 		bMade = true;
-	} else Mesh->UpdateMeshSection_LinearColor(0, V, Nm, TArray<FVector2D>(), TArray<FLinearColor>(), TArray<FProcMeshTangent>());
+	} else Mesh->UpdateMeshSection_LinearColor(0, V, Nm, Uv, Cl, Tg);
 }
 
 FBhFx::FBhFx(AActor* Scene) : R(20261121) {

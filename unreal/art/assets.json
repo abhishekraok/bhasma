@@ -13,7 +13,8 @@
       "bark_brown_02", "palm_tree_bark", "japanese_camphor_bark",
       "rock_face", "mossy_rock", "dark_rock", "cliff_side", "lichen_rock",
       "worn_mossy_plasterwall", "red_plaster_weathered", "rusty_metal_02", "metal_plate",
-      "coast_sand_01", "damp_sand", "rock_boulder_dry", "rock_06", "wood_planks_dirt"
+      "coast_sand_01", "damp_sand", "rock_boulder_dry", "rock_06", "wood_planks_dirt",
+      "white_plaster_rough_01", "clay_floor_001", "thatch_roof_angled", "hessian_230", "brown_mud_02", "sparse_grass", "rocky_trail", "rock_wall_08"
     ]
   },
   "models": {

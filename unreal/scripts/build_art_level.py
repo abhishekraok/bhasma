@@ -1,9 +1,9 @@
-"""Level 1 of the art pass: imports the generated meshes (unreal/art-src/gen/l1/*.glb) into /Game/Art/L1, builds the
-art materials in /Game/Art/Mat and puts them on the meshes' slots by name.
+"""The art pass's Unreal side for every level that has generated meshes: imports unreal/art-src/gen/l<N>/*.glb into
+/Game/Art/L<N>, builds the art materials in /Game/Art/Mat and puts them on the meshes' slots by name.
 
-    unreal/art.ps1 build_art_l1
+    unreal/art.ps1 build_art_level
 
-Writes Content/Bhasma/art/l1/gen.json (each mesh with its asset path); judge the step by that file.
+Writes Content/Bhasma/art/l<N>/gen.json (each mesh with its asset path) for each level; judge the step by those files.
 Every connect is asserted: editor Python otherwise fails without a word.
 """
 import json
@@ -11,9 +11,9 @@ import os
 import unreal
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-GEN = os.path.normpath(os.path.join(HERE, '..', 'art-src', 'gen', 'l1'))
+GEN_ROOT = os.path.normpath(os.path.join(HERE, '..', 'art-src', 'gen'))
 ART = os.path.normpath(os.path.join(HERE, '..', 'Bhasma', 'Content', 'Bhasma', 'art'))
-OUT = os.path.join(ART, 'l1', 'gen.json')
+LEVELS = sorted(int(d[1:]) for d in os.listdir(GEN_ROOT) if d.startswith('l') and d[1:].isdigit() and os.path.isdir(os.path.join(GEN_ROOT, d)))
 AT = unreal.AssetToolsHelpers.get_asset_tools()
 MEL = unreal.MaterialEditingLibrary
 EAL = unreal.EditorAssetLibrary
@@ -22,8 +22,9 @@ MP = unreal.MaterialProperty
 CM = unreal.CustomMaterialOutputType
 ST = unreal.MaterialSamplerType
 catalog = json.load(open(os.path.join(ART, 'catalog.json'), encoding='utf8'))
-if os.path.exists(OUT):
-    os.remove(OUT)
+for lv in LEVELS:
+    if os.path.exists(os.path.join(ART, f'l{lv}', 'gen.json')):
+        os.remove(os.path.join(ART, f'l{lv}', 'gen.json'))
 
 
 def tex(aid, key):
@@ -408,14 +409,16 @@ m_sky = material('M_Sky', build_sky)
 m_water = material('M_Water', build_water)
 mi_tank = instance('MI_water_tank', m_water, None, dict(Scale=1.6, Speed=0.5, Strength=0.12, Roughness=0.02))
 mi_sea = instance('MI_water_sea', m_water, None, dict(Scale=0.25, Speed=1.0, Strength=0.6, Roughness=0.06), dict(Color=(0.004, 0.008, 0.014, 1)))
+mi_paddy = instance('MI_water_paddy', m_water, None, dict(Scale=0.9, Speed=0.35, Strength=0.1, Roughness=0.03), dict(Color=(0.006, 0.008, 0.007, 1)))   # still, muddy
+mi_falls = instance('MI_water_falls', m_water, None, dict(Scale=2.5, Speed=3.0, Strength=0.5, Roughness=0.05), dict(Color=(0.02, 0.03, 0.035, 1)))   # the stream: dark pools that mirror, moving
 
 # slot name -> surface, tiling per metre, tint, other parameters
 SLOTS = {
     'laterite': ('rock_pitted_mossy', 0.55, (0.60, 0.36, 0.28), dict(Var=0.22)),
     'lateriteD': ('rock_face', 0.5, (0.70, 0.52, 0.46), dict(Var=0.2)),
     'granite': ('coral_fort_wall_02', 0.45, (0.50, 0.50, 0.53), dict(Var=0.14)),
-    'graniteD': ('lichen_rock', 0.5, (0.95, 0.95, 1.0), dict(Var=0.14)),
-    'basalt': ('rock_boulder_dry', 0.45, (0.42, 0.43, 0.47), dict(Var=0.16)),
+    'graniteD': ('lichen_rock', 0.5, (0.55, 0.55, 0.58), dict(Var=0.14)),
+    'basalt': ('rock_boulder_dry', 0.45, (0.33, 0.34, 0.37), dict(Var=0.16)),
     'basaltD': ('dark_rock', 0.5, (1.5, 1.5, 1.6), dict(Var=0.16)),
     'mossRock': ('mossy_rock', 0.5, (0.7, 0.7, 0.7), dict(Var=0.15)),
     'wood': ('weathered_brown_planks', 0.8, (0.5, 0.42, 0.36), dict(MossAmount=0.0, Var=0.25)),
@@ -429,6 +432,14 @@ SLOTS = {
     'steel': ('rusty_metal_02', 1.0, (0.32, 0.30, 0.27), dict(Metal=1.0, RoughScale=0.7, MossAmount=0.0)),
     'bark': ('bark_brown_02', 0.5, (0.65, 0.6, 0.55), dict(MossAmount=0.6, Macro=0.2)),
     'palmBark': ('palm_tree_bark', 0.7, (0.42, 0.38, 0.33), dict(MossAmount=0.3, Macro=0.2)),
+    # level 2: the manor and the fields
+    'lime': ('white_plaster_rough_01', 0.45, (0.78, 0.74, 0.62), dict(Var=0.05, MossAmount=1.2, Macro=0.5)),
+    'oxide': ('clay_floor_001', 0.6, (0.62, 0.30, 0.22), dict(Var=0.0, MossAmount=0.0, RoughScale=0.55)),
+    'woodD': ('dark_wooden_planks', 0.6, (0.55, 0.5, 0.46), dict(Var=0.0, MossAmount=0.0)),
+    'straw': ('thatch_roof_angled', 0.7, (0.85, 0.78, 0.62), dict(Var=0.15, MossAmount=0.3)),
+    'brass': ('rusty_metal_02', 1.0, (0.82, 0.6, 0.28), dict(Metal=1.0, RoughScale=0.45, MossAmount=0.0, Var=0.05)),
+    'menhir': ('lichen_rock', 0.35, (0.62, 0.62, 0.65), dict(Var=0.2, MossAmount=0.6, Macro=0.6)),
+    'cloth': ('hessian_230', 1.4, (0.7, 0.6, 0.48), dict(Var=0.2, MossAmount=0.0)),
 }
 slot_mats = {}
 for slot, (aid, tiling, tint, extra) in SLOTS.items():
@@ -436,6 +447,12 @@ for slot, (aid, tiling, tint, extra) in SLOTS.items():
     sc.update(extra)
     slot_mats[slot] = instance('MI_' + slot, m_stone, dict(BaseTex=tex(aid, 'diff'), NormTex=tex(aid, 'nor'), ArmTex=tex(aid, 'arm')), sc, dict(Tint=tint + (1,)))
 slot_mats['ground'] = instance('MI_ground', m_ground)
+# level 2's ground: grass and moss, worn earth on the paths, bare rock on the hill, mud under the flooded fields
+GROUND2 = (('sparse_grass', 0.45, (0.62, 0.66, 0.55)), ('forest_ground_04', 0.4, (0.55, 0.5, 0.45)), ('rocky_trail', 0.3, (0.6, 0.6, 0.62)), ('brown_mud_02', 0.35, (0.5, 0.45, 0.4)))
+g2 = {}
+for i, (aid, tile, tint) in enumerate(GROUND2, 1):
+    g2.update({f'Base{i}': tex(aid, 'diff'), f'Norm{i}': tex(aid, 'nor'), f'Arm{i}': tex(aid, 'arm')})
+slot_mats['ground2'] = instance('MI_ground2', m_ground, g2, {f'Tile{i}': t for i, (_, t, _) in enumerate(GROUND2, 1)}, {f'Tint{i}': c + (1,) for i, (_, _, c) in enumerate(GROUND2, 1)})
 slot_mats['palmLeaf'] = instance('MI_palmLeaf', m_palm)
 slot_mats['flag'] = m_flag
 print('ART instances', len(slot_mats))
@@ -467,14 +484,17 @@ def pipelines(nanite=True):
 
 keep = pipelines()
 plain = pipelines(False)   # the flags move in the material: plain triangles for them
-listed = {}
-for f in sorted(os.listdir(GEN)):
+listed_by_level = {}
+for lv in LEVELS:
+  listed = listed_by_level[lv] = {}
+  gen_dir = os.path.join(GEN_ROOT, f'l{lv}')
+  for f in sorted(os.listdir(gen_dir)):
     if not f.lower().endswith('.glb'):
         continue
     name = os.path.splitext(f)[0]
     t = unreal.AssetImportTask()
-    t.filename = os.path.join(GEN, f)
-    t.destination_path = '/Game/Art/L1'
+    t.filename = os.path.join(gen_dir, f)
+    t.destination_path = f'/Game/Art/L{lv}'
     t.automated = True
     t.replace_existing = True
     t.save = True
@@ -587,8 +607,10 @@ for aid, meshes in catalog['models'].items():
             assert EAL.save_loaded_asset(mesh), entry['mesh']
 print('ART scan materials:', sum(1 for v in made.values() if v), 'made,', skipped, 'slots left as imported')
 
-os.makedirs(os.path.dirname(OUT), exist_ok=True)
-with open(OUT, 'w', encoding='utf8') as f:
-    extra = {'sky': m_sky.get_path_name(), 'waterTank': mi_tank.get_path_name(), 'waterSea': mi_sea.get_path_name()}
-    json.dump({'meshes': listed, 'materials': {k: v.get_path_name() for k, v in slot_mats.items()}, 'extra': extra}, f, indent=1)
-print('ART built level 1:', len(listed), 'meshes ->', OUT)
+extra = {'sky': m_sky.get_path_name(), 'waterTank': mi_tank.get_path_name(), 'waterSea': mi_sea.get_path_name(), 'waterPaddy': mi_paddy.get_path_name(), 'waterFalls': mi_falls.get_path_name()}
+for lv, listed in listed_by_level.items():
+    out = os.path.join(ART, f'l{lv}', 'gen.json')
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    with open(out, 'w', encoding='utf8') as f:
+        json.dump({'meshes': listed, 'materials': {k: v.get_path_name() for k, v in slot_mats.items()}, 'extra': extra}, f, indent=1)
+    print(f'ART built level {lv}:', len(listed), 'meshes ->', out)

@@ -5,7 +5,7 @@ The web game is the source. Its levels, combat tables and weapon paths are expor
 Both levels are in: the Sunken Kalyani and Kroda's Hill.
 The plan and the results so far are in [docs/unreal-plan.md](../docs/unreal-plan.md).
 
-Level 1 has an **art pass** on top: scanned surfaces and plants, laid stonework, the web game's characters and
+Both levels have an **art pass** on top: scanned surfaces and plants, laid stonework, the web game's characters and
 animation, particles and sound. What it is, how it is built and what is left: [docs/unreal-art.md](../docs/unreal-art.md).
 It is used whenever its files are there; `-BhasmaGrey` on the game's command line shows the grey box again.
 The art pass is not rebuilt by `build.ps1`: its steps are the table in that document, and the downloaded scans

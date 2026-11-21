@@ -5,9 +5,10 @@
  "simSeconds": 409.7,
  "frames": 3074,
  "avgFrameMs": 16.90,
- "maxFrameMs": 299.2,
+ "maxFrameMs": 388.9,
  "stepsPerFrame": 8,
  "meshes": 17,
+ "artInstances": 33847,
  "lights": 29,
  "bossFightSeen": true,
  "bot": {"done":true,"t":410,"feel":{"swings":117,"landed":116,"planNone":43,"hitWhenNone":19,"planRoll":95,"hitDespiteRoll":7,"planBlock":32,"blocked":13,"dodged":19},"deaths":2,"deathsBy":{"arrow:arrow":1,"preta:chop":1},"sec":{"0":0,"1":58,"2":157.6,"3":306.3,"bossDead":407.7},"boss":["101s WIN hp-0.02 d26 t6"],"hitsBy":{"arrow:arrow":5,"boss:combo":1,"boss:slam":1,"boss:stomp":1,"boss:sweep":1,"boss:wave":2,"brute:slam":2,"brute:sweep":1,"pishacha:claws":2,"preta:chop":2,"preta:swipe":10,"sentinel:thrust":2},"stuck":[],"lvl":3,"soma":3,"nan":0,"oob":0,"kills":27,"gameT":399.1}

@@ -397,7 +397,13 @@ void ABhController::BuildScene() {
 			for (size_t i = 0; i < Sim->enemies.size(); i++) BuildSkel(Figures[int32(i) + 1], Utf8(Sim->enemies[i]->def.rig), float(Sim->enemies[i]->def.scale));
 			if (Figures[0].Skel) { // the hero's sash: two tails of cloth from the back of the chest
 				UMaterialInterface* Cloth = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/Mat/Chars/MI_player_cloth2.MI_player_cloth2"));
-				Ribbons[0] = new FBhRibbon(Scene, Cloth, 8, 0.1, 0.11); Ribbons[1] = new FBhRibbon(Scene, Cloth, 7, 0.1, 0.09);
+				UMaterialInstanceDynamic* Sash[2] = { nullptr, nullptr };
+				for (int32 k = 0; k < 2 && Cloth; k++) { // the web game's two reds (player.js Ribbon colours)
+					Sash[k] = UMaterialInstanceDynamic::Create(Cloth, this);
+					Sash[k]->SetVectorParameterValue(TEXT("Color"), FLinearColor::FromSRGBColor(k ? FColor(0x7a, 0x12, 0x20) : FColor(0x8a, 0x16, 0x26)) * 1.6f);
+					Mats.Add(Sash[k]);
+				}
+				Ribbons[0] = new FBhRibbon(Scene, Sash[0], 8, 0.1, 0.11); Ribbons[1] = new FBhRibbon(Scene, Sash[1], 7, 0.1, 0.09);
 			}
 		} else { UE_LOG(LogTemp, Error, TEXT("Bhasma: no character animation: %s %s"), *AErr, *Utf8(RErr)); delete Anims; Anims = nullptr; }
 		if (UMaterialInterface* MM = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/Mat/M_Mandala.M_Mandala"))) {
@@ -413,7 +419,7 @@ void ABhController::BuildScene() {
 				MandalaMats.Add(M); MandalaOp.Add(0.f); Mats.Add(M);
 			};
 			for (const bh::Shrine& S : Sim->level.shrines) AddMandala(S.pos, 7.5, FColor(0xff, 0x9a, 0x4a));
-			AddMandala(bh::V3(Sim->level.arenaX, Sim->level.arenaY + 0.2, Sim->level.arenaZ), 23.0, FColor(0xff, 0x5a, 0x2a));
+			AddMandala(bh::V3(Sim->level.arenaX, Sim->level.arenaY + 0.2, Sim->level.arenaZ), 23.0, Level == 2 ? FColor(0x5a, 0x9a, 0xff) : FColor(0xff, 0x5a, 0x2a)); // the web game's colours: fire below the first boss, sky above the second
 		}
 	}
 }
@@ -726,7 +732,9 @@ void ABhController::TickAudio(float Delta) {
 	for (const bh::Fire& Fi : Lv.fires) if (Fi.on) Fire = FMath::Max(Fire, float(bh::sat(1.0 - Fi.pos.distTo(P.pos) / (6.0 + 6.0 * Fi.size))) * float(FMath::Min(1.0, 0.4 + Fi.size)));
 	int32 Boss = 0;
 	if (W.bossState > 0) { Boss = 1; for (const auto& E : W.enemies) if (E->def.boss && E->phase > 1) Boss = 2; }
-	Audio->Tick(FMath::Min(Delta, 0.1f), Lv.zone(P.pos.z), Fire, Boss, P.dead, W.state == bh::WState::Pause);
+	int32 Bed = Lv.zone(P.pos.z);
+	if (Level == 2) { static const int32 L2Bed[4] = { 0, 1, 1, 3 }; Bed = L2Bed[FMath::Clamp(Bed, 0, 3)]; } // level2.js ambience(): the stair has no dripping well
+	Audio->Tick(FMath::Min(Delta, 0.1f), Bed, Fire, Boss, P.dead, W.state == bh::WState::Pause);
 }
 
 void ABhController::HandleEvents() {
@@ -924,7 +932,12 @@ void ABhController::UpdateView(float Delta) {
 	for (int32 i = 0; i < FireGlows.Num(); i++) FireGlows[i]->SetVisibility(Lv.fires[size_t(i)].on && !Fx); // with particles the flames themselves are drawn
 	if (Fx) TickFx(Delta);
 	if (Audio) TickAudio(Delta);
-	for (int32 i = 0; i < PickupMeshes.Num(); i++) PickupMeshes[i]->SetVisibility(!Lv.pickups[size_t(i)].taken);
+	for (int32 i = 0; i < PickupMeshes.Num(); i++) {
+		const bool bHere = !Lv.pickups[size_t(i)].taken;
+		USceneComponent* Pot = Art ? Cast<USceneComponent>(Art->Find(FString::Printf(TEXT("pickup%d"), i))) : nullptr; // the art scene's pot stands on the ground instead of the glowing ball
+		if (Pot) Pot->SetVisibility(bHere);
+		PickupMeshes[i]->SetVisibility(bHere && !Pot);
+	}
 	if (GateMesh) GateMesh->SetVisibility(Lv.gateOn && !Fx);
 	StainMesh->SetVisibility(W.stain.on && !Fx);
 	if (W.stain.on) StainMesh->SetWorldLocation(ToUE(W.stain.pos) + FVector(0, 0, 30));
@@ -1150,6 +1163,10 @@ void ABhController::Finish(bool bWriteReport) {
 	if (!Sim) Fail.Add(TEXT("simulation did not start"));
 	if (PartsExpected == 0 || PartsLoaded != PartsExpected) Fail.Add(FString::Printf(TEXT("grey-box meshes loaded %d of %d"), PartsLoaded, PartsExpected));
 	if (Sim && Lights.Num() != int32(Sim->level.lights.size())) Fail.Add(TEXT("light count differs from level.json"));
+	// the art scene loads its meshes and materials by path: one that was not cooked into the package is missing here
+	if (Art && Art->Problems.Num()) Fail.Add(FString::Printf(TEXT("art scene: %d problems, first: %s"), Art->Problems.Num(), *Art->Problems[0]));
+	if (Art && Art->Instances == 0) Fail.Add(TEXT("art scene has no meshes"));
+	for (const FBhFigure& F : Figures) if (Art && Anims && !F.Skel) { Fail.Add(TEXT("a character mesh is missing")); break; }
 	for (const TCHAR* Font : { TEXT("Eczar-400.ttf"), TEXT("RozhaOne-400.ttf"), TEXT("NotoSerifKannada-800.ttf") })
 		if (!FPaths::FileExists(FPaths::ProjectContentDir() / TEXT("Bhasma/Fonts") / Font)) Fail.Add(FString(TEXT("missing font ")) + Font);
 	FString BotJson = TEXT("null");
@@ -1165,8 +1182,8 @@ void ABhController::Finish(bool bWriteReport) {
 	if (bWriteReport) {
 		FString Failures;
 		for (const FString& F : Fail) Failures += FString::Printf(TEXT("%s\"%s\""), Failures.IsEmpty() ? TEXT("") : TEXT(", "), *F.ReplaceCharWithEscapedChar());
-		const FString Json = FString::Printf(TEXT("{\n \"passed\": %s,\n \"level\": %d,\n \"failures\": [%s],\n \"simSeconds\": %.1f,\n \"frames\": %d,\n \"avgFrameMs\": %.2f,\n \"maxFrameMs\": %.1f,\n \"stepsPerFrame\": %d,\n \"meshes\": %d,\n \"lights\": %d,\n \"bossFightSeen\": %s,\n \"bot\": %s\n}\n"),
-			Fail.Num() ? TEXT("false") : TEXT("true"), Level, *Failures, SimSeconds, Frames, AvgMs, FrameMsMax, Speed, PartsLoaded, Lights.Num(), bBossSeen ? TEXT("true") : TEXT("false"), *BotJson);
+		const FString Json = FString::Printf(TEXT("{\n \"passed\": %s,\n \"level\": %d,\n \"failures\": [%s],\n \"simSeconds\": %.1f,\n \"frames\": %d,\n \"avgFrameMs\": %.2f,\n \"maxFrameMs\": %.1f,\n \"stepsPerFrame\": %d,\n \"meshes\": %d,\n \"artInstances\": %d,\n \"lights\": %d,\n \"bossFightSeen\": %s,\n \"bot\": %s\n}\n"),
+			Fail.Num() ? TEXT("false") : TEXT("true"), Level, *Failures, SimSeconds, Frames, AvgMs, FrameMsMax, Speed, PartsLoaded, Art ? Art->Instances : 0, Lights.Num(), bBossSeen ? TEXT("true") : TEXT("false"), *BotJson);
 		const FString Dir = FPaths::ProjectSavedDir() / TEXT("BhasmaReview");
 		IFileManager::Get().MakeDirectory(*Dir, true);
 		FFileHelper::SaveStringToFile(Json, *(Dir / ReportName), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);

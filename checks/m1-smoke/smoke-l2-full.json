@@ -4,10 +4,11 @@
  "failures": [],
  "simSeconds": 397.3,
  "frames": 2981,
- "avgFrameMs": 16.84,
- "maxFrameMs": 274.1,
+ "avgFrameMs": 16.93,
+ "maxFrameMs": 400.0,
  "stepsPerFrame": 8,
  "meshes": 23,
+ "artInstances": 45912,
  "lights": 35,
  "bossFightSeen": true,
  "bot": {"done":true,"t":397,"feel":{"swings":135,"landed":131,"planNone":29,"hitWhenNone":18,"planRoll":103,"hitDespiteRoll":13,"planBlock":23,"blocked":9,"dodged":27},"deaths":1,"deathsBy":{"sky:bolt":1},"sec":{"0":0,"1":69.5,"2":116.5,"3":247.1,"bossDead":395.3},"boss":["58s loss hp0.18 d24 t8","82s WIN hp-0.01 d27 t7"],"hitsBy":{"arrow:arrow":11,"brute:slam":2,"brute:sweep":1,"pishacha:claws":2,"pishacha:leap":2,"sentinel:sweep":1,"sentinel:thrust":1,"shula:lunge":3,"sky:bolt":2,"trishira:butt":1,"trishira:spin":5,"trishira:thrust":1,"trishira:triple":5},"stuck":[],"lvl":5,"soma":11,"nan":0,"oob":0,"kills":25,"gameT":391}

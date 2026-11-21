@@ -1,0 +1,24 @@
+{
+  "exposure": -1.5,
+  "simLights": { "scale": 1.0, "sourceRadius": 14, "volumetric": true },
+  "fx": { "gain": 2.6, "smoke": 1 },
+  "cvars": {
+    "r.VolumetricFog.GridPixelSize": 8,
+    "r.VolumetricFog.GridSizeZ": 128
+  },
+  "components": [
+    { "name": "moon", "class": "/Script/Engine.DirectionalLightComponent", "dir": [0.519351, 0.599251, -0.609239],
+      "props": { "Intensity": 1.1, "LightColor": "(R=170,G=195,B=255,A=255)", "LightSourceAngle": 0.8, "VolumetricScatteringIntensity": 4.0 } },
+    { "name": "skyDome", "class": "/Script/Engine.StaticMeshComponent", "scale": 2000,
+      "props": { "StaticMesh": "/Engine/EngineSky/SM_SkySphere.SM_SkySphere", "OverrideMaterials": "(\"/Game/Art/Mat/M_Sky.M_Sky\")", "CastShadow": false },
+      "mid": { "Gain": 0.06, "Tint": [0.7, 0.88, 1.2], "MoonGain": 3.0, "MoonSize": 0.016 } },
+    { "name": "sky", "class": "/Script/Engine.SkyLightComponent",
+      "props": { "bRealTimeCapture": true, "Intensity": 5.0 } },
+    { "name": "fog", "class": "/Script/Engine.ExponentialHeightFogComponent", "pos": [0, 0, 0],
+      "props": { "FogDensity": 0.012, "FogHeightFalloff": 0.08, "FogCutoffDistance": 100000, "FogInscatteringLuminance": [0.004, 0.009, 0.018], "bEnableVolumetricFog": true,
+                 "VolumetricFogScatteringDistribution": 0.6, "VolumetricFogExtinctionScale": 0.8, "VolumetricFogDistance": 9000 } },
+    { "name": "post", "class": "/Script/Engine.PostProcessComponent",
+      "props": { "bUnbound": true,
+                 "Settings": "(bOverride_BloomIntensity=True,BloomIntensity=0.55,bOverride_VignetteIntensity=True,VignetteIntensity=0.5,bOverride_FilmGrainIntensity=True,FilmGrainIntensity=0.2)" } }
+  ]
+}
