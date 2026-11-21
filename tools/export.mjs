@@ -15,7 +15,7 @@ const out = path.join(root, 'unreal/export'), manifestPath = path.join(out, 'man
 const sha = (buf) => createHash('sha256').update(buf).digest('hex');
 // The files whose content can change the export. index.html also feeds it (title and pause text), but its
 // markup changes for other reasons, so --check looks for those exported strings in it instead of hashing it.
-const SOURCES = ['anims', 'body', 'data', 'enemies', 'export', 'level', 'level2', 'levels', 'main', 'player', 'rig', 'util'].map((f) => `src/${f}.js`);
+const SOURCES = ['anims', 'audio', 'body', 'data', 'enemies', 'export', 'level', 'level2', 'levels', 'main', 'player', 'rig', 'util'].map((f) => `src/${f}.js`);
 function pageTextMissing() {
   const squash = (s) => s.replace(/\s+/g, ''); // a <br> leaves no space in the page's text
   const page = squash(fs.readFileSync(path.join(root, 'index.html'), 'utf8').replace(/<[^>]+>/g, ''));
@@ -34,7 +34,7 @@ function fmt(v, depth, pad = '') {
   const items = arr ? v.map((x) => inner + fmt(x, depth - 1, inner)) : Object.entries(v).filter(([, x]) => x !== undefined).map(([k, x]) => inner + JSON.stringify(k) + ': ' + fmt(x, depth - 1, inner));
   return items.length ? (arr ? '[\n' : '{\n') + items.join(',\n') + '\n' + pad + (arr ? ']' : '}') : arr ? '[]' : '{}';
 }
-const DEPTH = { 'level.json': 2, 'combat.json': 4, 'sweeps.json': 4, 'golden.json': 3, 'text.json': 3, 'parts.json': 1 };
+const DEPTH = { 'level.json': 2, 'combat.json': 4, 'sweeps.json': 4, 'golden.json': 3, 'text.json': 3, 'parts.json': 1, 'build.json': 2, 'anims.json': 3 };
 const TRACK_TOLERANCE = 0.002; // metres between the live rig and the exported sweep track, also between samples
 
 if (process.argv.includes('--check')) {
@@ -62,7 +62,7 @@ try {
     if (i === 0) { // clear the last export only once the game has produced a new one
       levels = st.levels;
       fs.mkdirSync(out, { recursive: true });
-      for (const f of fs.readdirSync(out)) if (/\.(glb|json)$/.test(f) || /^l\d+$/.test(f)) fs.rmSync(path.join(out, f), { recursive: true });
+      for (const f of fs.readdirSync(out)) if (/\.(glb|json|wav)$/.test(f) || /^l\d+$/.test(f)) fs.rmSync(path.join(out, f), { recursive: true });
     }
     fs.mkdirSync(path.join(out, dir), { recursive: true });
     for (const [name, rel] of [...st.shared.map((n) => [n, n]), ...st.names.map((n) => [n, `${dir}/${n}`])]) {

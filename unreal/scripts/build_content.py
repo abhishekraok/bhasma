@@ -58,6 +58,7 @@ def material(name, build):
         MEL.delete_material_expression(m, expression)
     assert MEL.get_num_material_expressions(m) == 0, name
     build(m)
+    m.set_editor_property('used_with_nanite', True)  # the importer builds Nanite meshes; unflagged, a packaged game draws them grey
     MEL.recompile_material(m)
     assert EAL.save_loaded_asset(m), name
     return m

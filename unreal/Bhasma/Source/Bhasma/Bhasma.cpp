@@ -1,6 +1,18 @@
 #include "Bhasma.h"
+#include "BhArt.h"
+#include "BhFx.h"
+#include "BhAudio.h"
+#if WITH_EDITOR
+#include "ShaderCompiler.h"
+#include "AssetCompilingManager.h"
+#endif
 #include "Sim/BhGame.h"
 #include "Sim/BhBot.h"
+#include "Sim/BhRig.h"
+#include "Components/PoseableMeshComponent.h"
+#include "Components/DecalComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "ReferenceSkeleton.h"
 #include "Modules/ModuleManager.h"
 #include "Camera/CameraComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -263,6 +275,7 @@ void ABhController::BuildScene() {
 				UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(C->GetMaterial(0), this);
 				M->SetScalarParameterValue(TEXT("VertexGamma"), float(Gamma)); C->SetMaterial(0, M); Mats.Add(M);
 			}
+			GreyParts.Add(TPair<FString, UStaticMeshComponent*>(Mesh->GetName(), C));
 			PartsLoaded++;
 		}
 		if (PartsExpected == 0) LoadError = FString::Printf(TEXT("No meshes are imported for level %d: run unreal/build.ps1"), Level);
@@ -272,7 +285,7 @@ void ABhController::BuildScene() {
 	// flat water: the sea to the west and, in level 2, the flooded fields near and far
 	for (const char* Name : { "sea", "far", "water" }) {
 		const bh::Json& S = LevelJson[Name];
-		if (!S.has("w")) continue; // absent, or a disc (level 1's tank, which the grey-box leaves dry)
+		if (!S.has("w") || FBhArt::Exists(Level)) continue; // absent, a disc (level 1's tank, which the grey-box leaves dry), or the art scene brings its own water
 		// movable on purpose: a static component ignores SetWorldLocation once registered and would stay at the origin
 		UStaticMeshComponent* Sea = AddMesh(Cube, MakeMat(FLinearColor(0.004f, 0.008f, 0.02f), FLinearColor::Black, 0.12f), true);
 		Sea->SetWorldLocation(FVector(S["pos"][size_t(0)].n() * 100, S["pos"][size_t(2)].n() * 100, S["pos"][size_t(1)].n() * 100 - 5));
@@ -286,6 +299,19 @@ void ABhController::BuildScene() {
 	double MoonLux = Level == 2 ? 1.0 : 3.0, SkyK = Level == 2 ? 1.2 : 3.0, Fog = 0.012, Rayleigh = 0.15;
 	FParse::Value(FCommandLine::Get(), TEXT("BhMoon="), MoonLux); FParse::Value(FCommandLine::Get(), TEXT("BhSky="), SkyK); FParse::Value(FCommandLine::Get(), TEXT("BhRayleigh="), Rayleigh);
 	FParse::Value(FCommandLine::Get(), TEXT("BhFog="), Fog); FParse::Value(FCommandLine::Get(), TEXT("BhFire="), FireScale);
+	if (FBhArt::Exists(Level)) { // the art pass: sky, air and meshes come from look.json and scene.json
+		Art = new FBhArt(Scene, Level);
+		FString ArtErr;
+		if (!Art->Build(ArtErr)) LoadError = ArtErr;
+		Fx = new FBhFx(Scene);
+		if (!Fx->Ok()) { delete Fx; Fx = nullptr; }
+		if (Speed == 1 && !FParse::Param(FCommandLine::Get(), TEXT("nosound"))) { // a bot run at many times speed stays silent
+			Audio = new FBhAudio(GetWorld());
+			if (!Audio->Ok()) { delete Audio; Audio = nullptr; }
+		}
+		for (const bh::Json& F : LevelJson["fires"].arr) { FBhFireView V; V.bSmoke = F["smoke"].truthy(); V.bEmberOnly = F["emberOnly"].truthy(); V.bNoParticles = F["noParticles"].truthy(); V.Rate = float(F["rate"].n(55)); FireView.Add(V); }
+		for (const bh::Json& D : LevelJson["diyas"].arr) Diyas.Add(TPair<FVector, bool>(FVector(D["pos"][size_t(0)].n(), D["pos"][size_t(1)].n(), D["pos"][size_t(2)].n()), D["lit"].truthy()));
+	} else {
 	const bh::Json& MD = LevelJson["moonDir"];
 	const FVector ToMoon(MD[size_t(0)].n(), MD[size_t(2)].n(), MD[size_t(1)].n());
 	UDirectionalLightComponent* Moon = NewObject<UDirectionalLightComponent>(Scene);
@@ -307,6 +333,7 @@ void ABhController::BuildScene() {
 	FogC->SetFogDensity(Fog); FogC->SetFogHeightFalloff(0.05f);
 	FogC->SetFogInscatteringColor(FLinearColor(0.02f, 0.045f, 0.075f));
 	FogC->SetVolumetricFog(true);
+	}
 
 	// every light of the web game, switched by the simulation
 	const bh::Level& Lv = Sim->level;
@@ -362,6 +389,89 @@ void ABhController::BuildScene() {
 	Figures.SetNum(1 + int32(Sim->enemies.size()));
 	BuildFigure(Figures[0], TEXT("player"), 1.f);
 	for (size_t i = 0; i < Sim->enemies.size(); i++) BuildFigure(Figures[int32(i) + 1], Utf8(Sim->enemies[i]->kind), float(Sim->enemies[i]->def.scale));
+	if (Art) { // the art pass shows the web game's characters, moved by its own clips
+		bh::Json A; FString AErr; std::string RErr;
+		Anims = new bh::AnimData();
+		if (LoadJson(TEXT("anims.json"), A, AErr) && Anims->load(A, &RErr)) {
+			BuildSkel(Figures[0], TEXT("player"), 1.f);
+			for (size_t i = 0; i < Sim->enemies.size(); i++) BuildSkel(Figures[int32(i) + 1], Utf8(Sim->enemies[i]->def.rig), float(Sim->enemies[i]->def.scale));
+			if (Figures[0].Skel) { // the hero's sash: two tails of cloth from the back of the chest
+				UMaterialInterface* Cloth = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/Mat/Chars/MI_player_cloth2.MI_player_cloth2"));
+				Ribbons[0] = new FBhRibbon(Scene, Cloth, 8, 0.1, 0.11); Ribbons[1] = new FBhRibbon(Scene, Cloth, 7, 0.1, 0.09);
+			}
+		} else { UE_LOG(LogTemp, Error, TEXT("Bhasma: no character animation: %s %s"), *AErr, *Utf8(RErr)); delete Anims; Anims = nullptr; }
+		if (UMaterialInterface* MM = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/Mat/M_Mandala.M_Mandala"))) {
+			const auto AddMandala = [&](const bh::V3& At, double Size, const FColor& Col) {
+				UDecalComponent* D = NewObject<UDecalComponent>(Scene);
+				D->SetMobility(EComponentMobility::Movable);
+				D->SetupAttachment(Root); D->RegisterComponent();
+				UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(MM, this);
+				M->SetVectorParameterValue(TEXT("Color"), FLinearColor::FromSRGBColor(Col)); M->SetScalarParameterValue(TEXT("Opacity"), 0.f);
+				D->SetDecalMaterial(M);
+				D->DecalSize = FVector(150.0, Size * 50.0, Size * 50.0); // depth, then half the width each way
+				D->SetWorldLocationAndRotation(ToUE(At), FRotator(-90.0, 0.0, 0.0));
+				MandalaMats.Add(M); MandalaOp.Add(0.f); Mats.Add(M);
+			};
+			for (const bh::Shrine& S : Sim->level.shrines) AddMandala(S.pos, 7.5, FColor(0xff, 0x9a, 0x4a));
+			AddMandala(bh::V3(Sim->level.arenaX, Sim->level.arenaY + 0.2, Sim->level.arenaZ), 23.0, FColor(0xff, 0x5a, 0x2a));
+		}
+	}
+}
+
+// The web game's character of this kind as a skeletal mesh, if build_art_chars.py imported one. Its bones are then
+// placed every frame from the C++ rig; the block figure stays hidden.
+void ABhController::BuildSkel(FBhFigure& F, const FString& RigKind, float Scale) {
+	USkeletalMesh* Mesh = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/Art/Chars/%s/SkeletalMeshes/char_%s.char_%s"), *RigKind, *RigKind, *RigKind));
+	if (!Mesh || !Anims || !Anims->rigs.count(std::string(TCHAR_TO_UTF8(*RigKind)))) { UE_LOG(LogTemp, Warning, TEXT("Bhasma: no character mesh for %s"), *RigKind); return; }
+	static const TCHAR* Names[bh::J_count] = { TEXT("hips"), TEXT("spine"), TEXT("chest"), TEXT("head"), TEXT("upR"), TEXT("foR"), TEXT("handR"), TEXT("upL"), TEXT("foL"), TEXT("handL"), TEXT("thR"), TEXT("shR"), TEXT("ftR"), TEXT("thL"), TEXT("shL"), TEXT("ftL") };
+	const FReferenceSkeleton& RS = Mesh->GetRefSkeleton();
+	TArray<FTransform> CS; CS.SetNum(RS.GetNum());
+	for (int32 b = 0; b < RS.GetNum(); b++) { const int32 Par = RS.GetParentIndex(b); CS[b] = Par >= 0 ? RS.GetRefBonePose()[b] * CS[Par] : RS.GetRefBonePose()[b]; }
+	for (int32 j = 0; j < bh::J_count; j++) {
+		const int32 Idx = RS.FindBoneIndex(FName(Names[j]));
+		if (Idx < 0) { UE_LOG(LogTemp, Error, TEXT("Bhasma: %s has no bone %s"), *RigKind, Names[j]); F.Bones.Reset(); F.RefRot.Reset(); return; }
+		F.Bones.Add(FName(Names[j])); F.RefRot.Add(CS[Idx].GetRotation());
+	}
+	UPoseableMeshComponent* C = NewObject<UPoseableMeshComponent>(Scene);
+	C->SetMobility(EComponentMobility::Movable);
+	C->SetupAttachment(Scene->GetRootComponent());
+	C->SetSkinnedAssetAndUpdate(Mesh);
+	C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	C->RegisterComponent();
+	for (int32 s = 0; s < C->GetNumMaterials(); s++) {
+		UMaterialInstanceDynamic* M = C->CreateDynamicMaterialInstance(s);
+		FLinearColor Glow = FLinearColor::Black;
+		if (M) { M->GetVectorParameterValue(FHashedMaterialParameterInfo(TEXT("Glow")), Glow); Mats.Add(M); }
+		F.SkelMats.Add(M); F.SkelGlow.Add(Glow);
+	}
+	F.Skel = C; F.Scale = Scale; F.Anim = new bh::Animator();
+	F.Trail = new FBhTrail(Scene, FLinearColor(1.f, 0.85f, 0.63f));
+}
+
+void ABhController::UpdateSkel(FBhFigure& F, const bh::V3& Feet, double Yaw, bool bVisible, float Flash, float Glow, float Shrink, bool bSwinging, float Delta) {
+	for (UStaticMeshComponent* C : { F.Body, F.Head, F.Weapon, F.ArmL, F.ArmR, F.Off, F.Head2, F.Head3 }) if (C) C->SetVisibility(false);
+	F.Skel->SetVisibility(bVisible);
+	if (F.Trail) {
+		if (bVisible && bSwinging) { // the blade's base and tip in the world, from the rig's own space
+			const FTransform T(FRotator(0.0, -FMath::RadiansToDegrees(Yaw), 0.0), ToUE(Feet), FVector(F.Scale * Shrink));
+			const bh::V3& B = F.Anim->out.wBase; const bh::V3& Tp = F.Anim->out.wTip;
+			F.Trail->Push(T.TransformPosition(FVector(B.x * 100.0, B.z * 100.0, B.y * 100.0)), T.TransformPosition(FVector(Tp.x * 100.0, Tp.z * 100.0, Tp.y * 100.0)));
+		}
+		if (!bVisible) F.Trail->Clear();
+		F.Trail->Tick(Delta, Art ? float(Art->FxGain) * 0.6f : 2.f);
+	}
+	if (!bVisible) return;
+	F.Skel->SetWorldLocationAndRotation(ToUE(Feet), FRotator(0.0, -FMath::RadiansToDegrees(Yaw), 0.0)); // the mesh's forward is its own +Y
+	F.Skel->SetWorldScale3D(FVector(F.Scale * Shrink));
+	const bh::RigOut& O = F.Anim->out;
+	for (int32 j = 0; j < bh::J_count; j++) {
+		const bh::JointXf& X = O.j[j];
+		// web axes (x, y up, z) to Unreal's (x, z, y up): the swap mirrors, so a turn reverses
+		const FQuat Q(-X.rot.x, -X.rot.z, -X.rot.y, X.rot.w);
+		F.Skel->SetBoneTransformByName(F.Bones[j], FTransform(Q * F.RefRot[j], FVector(X.pos.x * 100.0, X.pos.z * 100.0, X.pos.y * 100.0)), EBoneSpaces::ComponentSpace);
+	}
+	const FLinearColor Hit = FLinearColor(1.6f, 1.1f, 0.7f) * FMath::Clamp(Flash, 0.f, 1.f);
+	for (int32 s = 0; s < F.SkelMats.Num(); s++) if (F.SkelMats[s]) F.SkelMats[s]->SetVectorParameterValue(TEXT("Glow"), F.SkelGlow[s] * Glow + Hit);
 }
 
 void ABhController::BeginPlay() {
@@ -407,14 +517,28 @@ void ABhController::BeginPlay() {
 
 	Hud = SNew(SBhHud).Owner(this);
 	if (GEngine && GEngine->GameViewport) { GEngine->GameViewport->AddViewportWidgetContent(Hud.ToSharedRef(), 1); Hud->SetVisibility(EVisibility::HitTestInvisible); }
-	FParse::Value(Cmd, TEXT("BhEV="), Exposure);
+	bEvForced = FParse::Value(Cmd, TEXT("BhEV="), Exposure);
 	GAreScreenMessagesEnabled = false;
+	if (Sim && FParse::Value(Cmd, TEXT("BhasmaShots="), ShotsFile)) { // fixed views to PNG: the game stands still, in play, with every fire lit
+		bShotsWatch = FParse::Param(Cmd, TEXT("BhasmaShotsWatch"));
+		Sim->input.press(bh::A_confirm);
+		for (int32 i = 0; i < 240; i++) Sim->step(StepDt);
+		for (bh::Shrine& S : Sim->level.shrines) Sim->level.kindle(S);
+		Sim->level.setArenaFires(true);
+		if (Hud.IsValid()) Hud->SetVisibility(EVisibility::Collapsed);
+	}
 	if (!Sim && !ReportName.IsEmpty()) Finish(true);
 }
 
 void ABhController::EndPlay(const EEndPlayReason::Type Reason) {
 	if (Hud.IsValid() && GEngine && GEngine->GameViewport) GEngine->GameViewport->RemoveViewportWidgetContent(Hud.ToSharedRef());
 	Hud.Reset();
+	for (FBhFigure& F : Figures) { delete F.Anim; F.Anim = nullptr; delete F.Trail; F.Trail = nullptr; }
+	delete Anims; Anims = nullptr;
+	for (FBhRibbon*& Rb : Ribbons) { delete Rb; Rb = nullptr; }
+	delete Fx; Fx = nullptr;
+	delete Audio; Audio = nullptr;
+	delete Art; Art = nullptr;
 	delete Bot; Bot = nullptr;
 	delete Sim; Sim = nullptr;
 	delete Data; Data = nullptr;
@@ -511,7 +635,142 @@ void ABhController::Travel(int32 ToLevel, bool bGo) {
 	UGameplayStatics::OpenLevel(this, FName(TEXT("/Engine/Maps/Entry")));
 }
 
+// Fires, lamps and the small lights of the level, as the web game's level.update emits them.
+void ABhController::TickFx(float Delta) {
+	bh::World& W = *Sim; const bh::Level& Lv = W.level;
+	const float Dt = FMath::Min(Delta, 0.05f);
+	const bh::V3 Focus = W.player.pos;
+	if (Art) { Fx->AddGain = Art->FxGain; Fx->SmokeAlpha = Art->FxSmoke; }
+	if (W.state != bh::WState::Pause) {
+		for (int32 i = 0; i < FireView.Num() && i < int32(Lv.fires.size()); i++) {
+			const bh::Fire& F = Lv.fires[size_t(i)]; const FBhFireView& V = FireView[i];
+			if (!F.on || V.bNoParticles || F.pos.distSqTo(Focus) > 55.0 * 55.0) continue;
+			if (V.bEmberOnly) { if (FMath::FRand() < Dt * 2.2f) Fx->Ember(F.pos, 0.6); if (FMath::FRand() < Dt * 1.3f) Fx->Smoke(F.pos, 0.7, 0.12, 0.16); continue; }
+			Fx->Fire(F.pos, F.size, Dt, V.Rate);
+			if (V.bSmoke && FMath::FRand() < Dt * 4.f) Fx->Smoke(bh::V3(F.pos.x, F.pos.y + 1.2 * F.size, F.pos.z), 0.8 * F.size, 0.08, 0.2);
+		}
+		for (const TPair<FVector, bool>& D : Diyas) { // each lamp's small flame
+			const bh::V3 P(D.Key.X, D.Key.Y, D.Key.Z);
+			if (D.Value && P.distSqTo(Focus) < 40.0 * 40.0 && FMath::FRand() < Dt * 14.f) Fx->Dot(bh::V3(P.x, P.y + 0.04, P.z), bh::V3(0, 0.22, 0), 0.3, 0.13, 0.045, FLinearColor(1.6f, 0.85f, 0.3f), 0.9);
+		}
+		for (const bh::Shrine& S : Lv.shrines) // an unlit homa still smoulders
+			if (!S.lit && FMath::FRand() < Dt * 1.2f && S.pos.distSqTo(Focus) < 900.0) Fx->Dot(bh::V3(S.pos.x + FMath::FRandRange(-0.25f, 0.25f), S.pos.y + 0.6, S.pos.z + FMath::FRandRange(-0.25f, 0.25f)), bh::V3(0, 0.5, 0), 1.6, 0.05, 0.015, FLinearColor(1.2f, 0.4f, 0.1f) * 3.f);
+		for (const bh::Pickup& K : Lv.pickups) {
+			if (K.taken || K.pos.distSqTo(Focus) > 900.0) continue;
+			if (FMath::FRand() < Dt * 9.f) { const float A = FMath::FRandRange(0.f, 6.28f); Fx->Dot(bh::V3(K.pos.x + FMath::Cos(A) * 0.15, K.pos.y + 0.4, K.pos.z + FMath::Sin(A) * 0.15), bh::V3(0, FMath::FRandRange(0.5f, 1.f), 0), 1.1, 0.06, 0.015, FLinearColor(1.3f, 1.2f, 0.7f) * 2.f); }
+			if (FMath::FRand() < Dt * 5.f) Fx->Glow(bh::V3(K.pos.x, K.pos.y + 0.45, K.pos.z), 0.9, FLinearColor(0.8f, 0.7f, 0.35f), 0.5, 0.35);
+		}
+		for (const bh::Projectile& Pr : W.proj.list) if (Pr.wave) { // the wave of fire along the ground
+			const bh::V3 Side(-Pr.dir.z, 0, Pr.dir.x);
+			for (int32 k = -2; k <= 2; k++) Fx->Fire(Pr.pos + Side * (k * 0.75), 0.9, Dt, 40);
+		}
+	}
+	FVector Cam = FVector::ZeroVector;
+	if (APawn* P = GetPawn()) Cam = P->GetActorLocation();
+	Fx->Tick(Dt, Cam, W.player.pos);
+}
+
+// Sounds that follow from what the figures are doing: each change of state is voiced once, where it happens.
+// (Hits, blocks and the like come as events from the simulation; see HandleEvents.)
+void ABhController::TickAudio(float Delta) {
+	bh::World& W = *Sim; const bh::Level& Lv = W.level; const bh::Player& P = W.player;
+	if (int32(W.state) != SndWorld) { // title to play, pause and back
+		if (SndWorld == int32(bh::WState::Title) && W.state == bh::WState::Play) Audio->Play(TEXT("whoosh"), nullptr, 0.8f, 0.7f);
+		else if (SndWorld >= 0 && (W.state == bh::WState::Pause || SndWorld == int32(bh::WState::Pause))) Audio->Play(TEXT("ui"));
+		SndWorld = int32(W.state);
+	}
+	if (W.state == bh::WState::Play && Figures.Num()) {
+		FBhFigure& F = Figures[0];
+		const bool bNew = int32(P.state) != F.SndState || P.t < F.SndT - 1e-9;
+		if (bNew) {
+			F.bSwung = false;
+			if (P.state == bh::PState::Roll) Audio->Play(TEXT("roll"));
+			else if (P.state == bh::PState::Heal) Audio->Play(TEXT("drink"));
+			else if (P.state == bh::PState::Dead) Audio->Play(TEXT("deathtoll"));
+			else if (P.state == bh::PState::Rest) Audio->Play(TEXT("bell"), nullptr, 1.f, 1.f, 1.35f);
+		}
+		F.SndState = int32(P.state); F.SndT = P.t;
+		if (P.state == bh::PState::Attack && P.atk && !F.bSwung && P.t >= P.atk->active0 - 0.06) { F.bSwung = true; Audio->Play(P.atk->heavy ? TEXT("whoosh_heavy") : TEXT("whoosh")); }
+		if (F.Anim && (P.state == bh::PState::Move || P.state == bh::PState::BlockHit)) { // a footfall each half stride
+			const int32 Half = int32(FMath::FloorToDouble(F.Anim->ph / bh::kPi));
+			const double Sp = std::hypot(P.vel.x, P.vel.z);
+			if (Half != F.StepHalf && Sp > 0.6) {
+				const int32 Z = Lv.zone(P.pos.z);
+				Audio->Play(Z >= 3 ? TEXT("step3") : Z >= 1 ? TEXT("step1") : TEXT("step0"), nullptr, Sp > Data->run + 0.5 ? 1.f : 0.7f);
+				if (Fx) { if (Z >= 3) Fx->Splash(P.pos, 4); else if (Sp > 4) Fx->Dust(P.pos, 1, 0.6); }
+			}
+			F.StepHalf = Half;
+		}
+		for (size_t i = 0; i < W.enemies.size(); i++) {
+			const bh::Enemy& E = *W.enemies[i]; FBhFigure& G = Figures[int32(i) + 1];
+			if (!E.active || E.gone) { G.SndState = int32(E.state); G.SndT = E.t; G.bAggro = E.aggro; continue; }
+			const FString Kind = Utf8(E.def.rig);
+			const bool bNewE = int32(E.state) != G.SndState || E.t < G.SndT - 1e-9;
+			if (bNewE) {
+				G.bSwung = false; G.bShot = false; G.bWaved = false;
+				if (E.state == bh::EState::Attack) Audio->Play(*(TEXT("growl_") + Kind + TEXT("_atk")), &E.pos);
+				else if (E.state == bh::EState::Roar) Audio->Play(TEXT("roar"), &E.pos, 1.2f);
+			}
+			if (E.aggro && !G.bAggro && !E.dead) Audio->Play(*(TEXT("growl_") + Kind), &E.pos);
+			G.bAggro = E.aggro; G.SndState = int32(E.state); G.SndT = E.t;
+			if (E.state == bh::EState::Attack && E.cur) {
+				if (!G.bSwung && !E.cur->act.empty() && E.t >= E.cur->act[0].first - 0.06) { G.bSwung = true; Audio->Play(E.def.heavy ? TEXT("whoosh_enemy_heavy") : TEXT("whoosh_enemy"), &E.pos); }
+				if (!G.bShot && E.evShoot) { G.bShot = true; Audio->Play(TEXT("bow"), &E.pos); }
+				if (!G.bWaved && E.evWave) { G.bWaved = true; Audio->Play(TEXT("firewave"), &E.pos); }
+			}
+		}
+		if (W.bossDead && !bSndBossDead) Audio->Play(TEXT("conch"), nullptr, 1.f, 1.f, 2.6f);
+		bSndBossDead = W.bossDead;
+	}
+	float Fire = 0; // how near the nearest fire burns
+	for (const bh::Fire& Fi : Lv.fires) if (Fi.on) Fire = FMath::Max(Fire, float(bh::sat(1.0 - Fi.pos.distTo(P.pos) / (6.0 + 6.0 * Fi.size))) * float(FMath::Min(1.0, 0.4 + Fi.size)));
+	int32 Boss = 0;
+	if (W.bossState > 0) { Boss = 1; for (const auto& E : W.enemies) if (E->def.boss && E->phase > 1) Boss = 2; }
+	Audio->Tick(FMath::Min(Delta, 0.1f), Lv.zone(P.pos.z), Fire, Boss, P.dead, W.state == bh::WState::Pause);
+}
+
 void ABhController::HandleEvents() {
+	if (Audio) for (const bh::GameEvent& E : Sim->events) {
+		switch (E.type) {
+		case bh::GameEvent::EnemyHit: Audio->Play(E.a > 0 ? TEXT("hit_heavy") : TEXT("hit"), &E.pos); break;
+		case bh::GameEvent::PlayerHit: Audio->Play(E.a > 0 ? TEXT("hurt_heavy") : TEXT("hurt")); break;
+		case bh::GameEvent::Blocked: Audio->Play(TEXT("block"), &E.pos); break;
+		case bh::GameEvent::GuardBreak: Audio->Play(TEXT("guardbreak"), &E.pos); break;
+		case bh::GameEvent::Kindle: Audio->Play(TEXT("kindle"), &E.pos); Audio->Play(TEXT("bell"), &E.pos, 1.f, 1.f, 0.35f); break;
+		case bh::GameEvent::PickupTaken: Audio->Play(TEXT("pickup")); break;
+		case bh::GameEvent::EnemyDied: {
+			const TCHAR* Cue = TEXT("die");
+			for (const auto& En : Sim->enemies) if (En->dead && En->pos.distSqTo(E.pos) < 0.01) Cue = En->def.boss ? TEXT("die_boss") : En->def.heavy ? TEXT("die_brute") : TEXT("die");
+			Audio->Play(Cue, &E.pos);
+			break;
+		}
+		case bh::GameEvent::Ring: Audio->Play(TEXT("slam"), &E.pos); break;
+		case bh::GameEvent::Strike: Audio->Play(TEXT("thunder"), &E.pos); break;
+		case bh::GameEvent::DeniedStamina: case bh::GameEvent::DeniedSoma: Audio->Play(TEXT("deny")); break;
+		default: break;
+		}
+	}
+	if (Fx) for (const bh::GameEvent& E : Sim->events) { // what the web game's fx calls show at each of these
+		const bh::V3 Up(0, 0.3, 0);
+		switch (E.type) {
+		case bh::GameEvent::EnemyHit: Fx->Sparks(E.pos, Up, E.a > 0 ? 16 : 10, 5); Fx->Ash(E.pos, Up, 6, 2.5); break;
+		case bh::GameEvent::PlayerHit: Fx->Sparks(E.pos, Up, 8, 4, FLinearColor(1.6f, 0.25f, 0.15f)); break;
+		case bh::GameEvent::Blocked:
+			Fx->Sparks(E.pos, bh::V3(0, 0.4, 0), 14, 6);
+			if (Figures.Num() && Figures[0].Anim && E.pos.distSqTo(Sim->player.pos) < 4.0) Figures[0].Anim->blockJolt = 1;
+			break;
+		case bh::GameEvent::GuardBreak: Fx->Sparks(bh::V3(E.pos.x, E.pos.y + 1.1, E.pos.z), bh::V3(0, 0.6, 0), 22, 7); Fx->Ring(E.pos, 2.0, 30); break;
+		case bh::GameEvent::Kindle:
+			for (int32 k = 0; k < 26; k++) Fx->Ember(bh::V3(E.pos.x, E.pos.y + 0.4, E.pos.z), 1.6);
+			Fx->Glow(bh::V3(E.pos.x, E.pos.y + 0.8, E.pos.z), 3.0, FLinearColor(1.0f, 0.6f, 0.25f), 0.5, 0.8);
+			break;
+		case bh::GameEvent::PickupTaken: Fx->Motes(E.pos, 10); Fx->Glow(bh::V3(E.pos.x, E.pos.y + 0.4, E.pos.z), 1.4, FLinearColor(1.0f, 0.9f, 0.5f), 0.35, 0.8); break;
+		case bh::GameEvent::EnemyDied: Fx->Motes(E.pos, 9); break;
+		case bh::GameEvent::Ring: Fx->Ring(E.pos, E.a); break;
+		case bh::GameEvent::Strike: Fx->Sparks(E.pos, bh::V3(0, 1, 0), 24, 8, FLinearColor(0.7f, 0.9f, 2.0f)); Fx->Ring(E.pos, E.a, 30); break;
+		default: break;
+		}
+	}
 	for (const bh::GameEvent& E : Sim->events) {
 		if (E.type == bh::GameEvent::DeniedStamina) Ui.StamFlash = 1.f;
 		else if (E.type == bh::GameEvent::Strike) {
@@ -618,35 +877,66 @@ void ABhController::UpdateView(float Delta) {
 	bh::World& W = *Sim; const bh::Level& Lv = W.level;
 	// camera
 	if (ABhPawn* P = Cast<ABhPawn>(GetPawn())) {
-		const FVector Eye = ToUE(W.cam.eye), Look = ToUE(W.cam.look);
-		FRotator R = (Look - Eye).Rotation(); R.Roll = float(FMath::RadiansToDegrees(W.cam.roll));
+		const bool bFree = bShotCam && Shots.IsValidIndex(ShotIndex);
+		const FVector Eye = bFree ? Shots[ShotIndex].Eye : ToUE(W.cam.eye), Look = bFree ? Shots[ShotIndex].Look : ToUE(W.cam.look);
+		FRotator R = (Look - Eye).Rotation(); R.Roll = bFree ? 0.f : float(FMath::RadiansToDegrees(W.cam.roll));
 		P->SetActorLocationAndRotation(Eye, R);
 		SetControlRotation(R);
 		int32 SX = 16, SY = 9; GetViewportSize(SX, SY);
 		const double Aspect = SY > 0 ? double(SX) / SY : 16.0 / 9.0;
-		P->Camera->SetFieldOfView(float(FMath::RadiansToDegrees(2.0 * FMath::Atan(FMath::Tan(FMath::DegreesToRadians(W.cam.outFov) * 0.5) * Aspect))));
+		const double VFov = bFree ? double(Shots[ShotIndex].Fov) : W.cam.outFov;
+		P->Camera->SetFieldOfView(float(FMath::RadiansToDegrees(2.0 * FMath::Atan(FMath::Tan(FMath::DegreesToRadians(VFov) * 0.5) * Aspect))));
 		FPostProcessSettings& PP = P->Camera->PostProcessSettings;
 		// one fixed exposure: night and firelight should not be evened out
+		if (Art && !bEvForced) Exposure = Art->Exposure;
 		PP.bOverride_AutoExposureMinBrightness = true; PP.AutoExposureMinBrightness = float(Exposure);
 		PP.bOverride_AutoExposureMaxBrightness = true; PP.AutoExposureMaxBrightness = float(Exposure);
-		PP.bOverride_MotionBlurAmount = true; PP.MotionBlurAmount = 0;
+		PP.bOverride_MotionBlurAmount = !Art; PP.MotionBlurAmount = 0; // the art pass sets motion blur in look.json
 		PP.bOverride_ColorSaturation = true;
 		const float Sat = 1.f - float(W.desat) * 0.85f;
 		PP.ColorSaturation = FVector4(Sat, Sat, Sat, 1.f);
 	}
 	Ui.StamFlash = FMath::Max(0.f, Ui.StamFlash - Delta * 2.5f); Ui.SomaFlash = FMath::Max(0.f, Ui.SomaFlash - Delta * 2.5f);
+	// the art scene: re-read when its files change, then hide the grey-box parts it replaces
+	if (Art) {
+		Art->Tick(Delta);
+		if (Art->Builds != ArtBuilds) {
+			ArtBuilds = Art->Builds;
+			for (const TPair<FString, UStaticMeshComponent*>& G : GreyParts) G.Value->SetVisibility(!Art->bHideGreyBox && !Art->HideParts.Contains(G.Key));
+			for (UPointLightComponent* L : Lights) { L->SetSourceRadius(float(Art->SimLightRadius)); L->SetVolumetricScatteringIntensity(Art->bSimLightVolumetric ? 1.f : 0.f); }
+			Ui.Status = Art->Problems.Num() ? FString::Printf(TEXT("art: %d problems, first: %s"), Art->Problems.Num(), *Art->Problems[0]) : FString();
+		}
+	}
+	for (int32 i = 0; i < MandalaMats.Num(); i++) { // the yantra glows where a homa burns; the arena's is always faint
+		const bool bShrine = i < int32(Lv.shrines.size());
+		const float Target = bShrine ? (Lv.shrines[size_t(i)].lit ? 0.36f + FMath::Sin(FlickerT * 1.3f) * 0.07f : 0.035f) : 0.06f;
+		MandalaOp[i] += (Target - MandalaOp[i]) * FMath::Min(1.f, Delta * 2.f);
+		MandalaMats[i]->SetScalarParameterValue(TEXT("Opacity"), MandalaOp[i]);
+	}
 	// lights and fire glows
 	FlickerT += Delta;
+	const float LightK = float(Art ? Art->SimLightScale : FireScale);
 	for (int32 i = 0; i < Lights.Num(); i++) {
 		const bool On = Lv.lights[size_t(i)].on;
 		const float Flick = 0.86f + 0.14f * float(bh::noise2(FlickerT * 7.0 + i * 3.7, i * 1.3));
-		Lights[i]->SetIntensity(On ? LightBase[i] * float(FireScale) * Flick : 0.f);
+		Lights[i]->SetIntensity(On ? LightBase[i] * LightK * Flick : 0.f);
 	}
-	for (int32 i = 0; i < FireGlows.Num(); i++) FireGlows[i]->SetVisibility(Lv.fires[size_t(i)].on);
+	for (int32 i = 0; i < FireGlows.Num(); i++) FireGlows[i]->SetVisibility(Lv.fires[size_t(i)].on && !Fx); // with particles the flames themselves are drawn
+	if (Fx) TickFx(Delta);
+	if (Audio) TickAudio(Delta);
 	for (int32 i = 0; i < PickupMeshes.Num(); i++) PickupMeshes[i]->SetVisibility(!Lv.pickups[size_t(i)].taken);
-	if (GateMesh) GateMesh->SetVisibility(Lv.gateOn);
-	StainMesh->SetVisibility(W.stain.on);
+	if (GateMesh) GateMesh->SetVisibility(Lv.gateOn && !Fx);
+	StainMesh->SetVisibility(W.stain.on && !Fx);
 	if (W.stain.on) StainMesh->SetWorldLocation(ToUE(W.stain.pos) + FVector(0, 0, 30));
+	if (Fx && W.state != bh::WState::Pause) {
+		const float FxDt = FMath::Min(Delta, 0.05f);
+		if (Lv.gateOn) for (const bh::Box& B : Lv.boxes) if (B.dyn) { // the doorway shut by a curtain of smoke
+			for (int32 k = 0; k < 3; k++) if (FMath::FRand() < FxDt * 30.f)
+				Fx->Smoke(bh::V3(FMath::FRandRange(float(B.x0), float(B.x1)), Lv.arenaY + FMath::FRandRange(0.f, 3.4f), (B.z0 + B.z1) * 0.5), 1.5, 0.05, 0.75);
+		}
+		if (W.stain.on && FMath::FRand() < FxDt * 12.f) // tejas left where the player fell
+			Fx->Dot(bh::V3(W.stain.pos.x + FMath::FRandRange(-0.2f, 0.2f), W.stain.pos.y + 0.25, W.stain.pos.z + FMath::FRandRange(-0.2f, 0.2f)), bh::V3(0, FMath::FRandRange(0.3f, 0.8f), 0), 1.0, 0.09, 0.02, FLinearColor(1.5f, 1.1f, 0.5f) * 2.f);
+	}
 	// projectiles
 	int32 Arrow = 0, Mark = 0; bool bWave = false;
 	for (const bh::Projectile& Pr : W.proj.list) {
@@ -673,25 +963,50 @@ void ABhController::UpdateView(float Delta) {
 	StrikeAge += Delta;
 	StrikeMesh->SetVisibility(StrikeAge < 0.22f);
 	StrikeLight->SetIntensity(StrikeAge < 0.22f ? 150.f * float(FireScale) * (1.f - StrikeAge / 0.22f) : 0.f);
-	WaveMesh->SetVisibility(bWave); WaveLight->SetIntensity(bWave ? 50.f * float(FireScale) : 0.f);
+	WaveMesh->SetVisibility(bWave && !Fx); WaveLight->SetIntensity(bWave ? 50.f * LightK : 0.f);
 	// area-attack rings
 	for (int32 i = 0; i < RingMeshes.Num(); i++) {
 		RingAge[i] += Delta;
-		const bool On = RingAge[i] < 0.35f;
+		const bool On = RingAge[i] < 0.35f && !Fx; // with particles a ring of dust shows the blow
 		RingMeshes[i]->SetVisibility(On);
 		if (On) { const float R = RingRadius[i] * FMath::Clamp(RingAge[i] / 0.2f, 0.15f, 1.f) * 2.f; RingMeshes[i]->SetWorldScale3D(FVector(R, R, 0.02f)); }
 	}
 	// figures
 	const bh::Player& Pl = W.player;
-	UpdateFigure(Figures[0], Pl.rig, Pl.pos, true, float(Pl.flash), 0.f, 1.f);
+	if (Figures[0].Skel) {
+		Figures[0].Anim->player(W, *Anims, Data->run, Data->sprint, LastSimDt);
+		const bool bSwing = Pl.state == bh::PState::Attack && Pl.atk && Pl.t >= Pl.atk->active0 - 0.05 && Pl.t <= Pl.atk->active1 + 0.07;
+		UpdateSkel(Figures[0], Pl.pos, Pl.yaw, true, float(Pl.flash), 1.f, 1.f, bSwing, Delta);
+		if (Ribbons[0]) {
+			const double Cy = FMath::Cos(Pl.yaw), Sy = FMath::Sin(Pl.yaw);
+			const bh::V3 Back(-Sy, 0, -Cy), Side(Cy, 0, -Sy);
+			const bh::V3& Lc = Figures[0].Anim->out.chestPos; // in the rig's own space: turn it by the yaw
+			const bh::V3 Chest(Pl.pos.x + Lc.x * Cy + Lc.z * Sy, Pl.pos.y + Lc.y, Pl.pos.z - Lc.x * Sy + Lc.z * Cy);
+			for (int32 i = 0; i < 2; i++) {
+				bh::V3 Anchor = Chest + Back * 0.13 + Side * (i ? 0.07 : -0.05); Anchor.y += i ? 0.02 : 0.08;
+				Ribbons[i]->Tick(FMath::Min(LastSimDt, 0.033), Anchor, Back, Side, W.time + i * 2, Pl.groundY);
+			}
+		}
+	} else UpdateFigure(Figures[0], Pl.rig, Pl.pos, true, float(Pl.flash), 0.f, 1.f);
 	for (size_t i = 0; i < W.enemies.size(); i++) {
 		const bh::Enemy& E = *W.enemies[i];
+		FBhFigure& F = Figures[int32(i) + 1];
+		if (F.Skel) {
+			const bool bShow = E.active && !E.gone;
+			if (bShow) F.Anim->enemy(E, W, *Anims, LastSimDt);
+			if (!E.dead) F.bCrumbled = false;
+			else if (!F.bCrumbled && E.shrink < 0.999 && Fx) { F.bCrumbled = true; Fx->Crumble(E.pos, E.height); } // the body turns to ash and embers
+			// a body that has crumbled sinks as it shrinks
+			const bool bSwing = E.state == bh::EState::Attack && E.cur && !E.cur->act.empty() && E.t >= E.cur->act[0].first - 0.06 && E.t <= E.cur->act.back().second + 0.08;
+			UpdateSkel(F, bh::V3(E.pos.x, E.pos.y - (1.0 - E.shrink) * 0.3, E.pos.z), E.yaw, bShow, float(E.flash), float(F.Anim->eyeGlow), float(FMath::Max(0.02, E.shrink)), bSwing, Delta);
+			continue;
+		}
 		float Glow = 0.5f;
 		if (E.dead) Glow = 0.1f;
 		else if (E.state == bh::EState::Attack && E.cur && !E.cur->act.empty() && E.t < E.cur->act[0].first) Glow = 1.f + 2.2f * float(bh::sat(E.t / E.cur->act[0].first));
 		else if (E.state == bh::EState::Alert) Glow = 2.f;
 		else if (E.state == bh::EState::Idle || E.state == bh::EState::Sit) Glow = 0.3f;
-		UpdateFigure(Figures[int32(i) + 1], E.rig, E.pos, E.active && !E.gone, float(E.flash), Glow, float(E.shrink));
+		UpdateFigure(F, E.rig, E.pos, E.active && !E.gone, float(E.flash), Glow, float(E.shrink));
 	}
 	UpdateUi();
 }
@@ -699,6 +1014,7 @@ void ABhController::UpdateView(float Delta) {
 void ABhController::PlayerTick(float Delta) {
 	Super::PlayerTick(Delta);
 	if (!Sim || bFinished || bTravelling) return;
+	if (!ShotsFile.IsEmpty()) { TickShots(Delta); return; }
 	// test hook for the smoke run: leave for another level as the start menu would, once
 	int32 TravelTo = 0;
 	if (!GTravelTested && FParse::Value(FCommandLine::Get(), TEXT("BhasmaTravelTo="), TravelTo) && TravelTo != Level) { GTravelTested = true; Travel(TravelTo, true); return; }
@@ -723,6 +1039,7 @@ void ABhController::PlayerTick(float Delta) {
 	}
 	PendingMouseX += MouseX; PendingMouseY += MouseY;
 	if (!Bot || Speed == 1) { Acc += FMath::Min(double(Delta), 0.05); Steps = int32(FMath::FloorToDouble(Acc / StepDt + 1e-6)); Acc -= Steps * StepDt; }
+	LastSimDt = Sim->state == bh::WState::Pause ? 0.0 : Steps * StepDt;
 	for (int32 i = 0; i < Steps && !bFinished; i++) {
 		if (Bot) Bot->tick(StepDt);
 		else { Sim->input.lookDX = PadX + PendingMouseX; Sim->input.lookDY = PadY + PendingMouseY; PendingMouseX = PendingMouseY = 0; }
@@ -753,7 +1070,75 @@ void ABhController::PlayerTick(float Delta) {
 		IFileManager::Get().MakeDirectory(*Dir, true);
 		FScreenshotRequest::RequestScreenshot(Dir / (ReportName.IsEmpty() ? FString(TEXT("shot")) : FPaths::GetBaseFilename(ReportName)) + TEXT(".png"), true, false);
 	}
+	// -BhasmaShotEvery=<seconds>: a picture each so many seconds of game time, for looking at the game in motion
+	static double Every = -1, NextShot = 0; static int32 ShotN = 0;
+	if (Every < 0) { Every = 0; FParse::Value(FCommandLine::Get(), TEXT("BhasmaShotEvery="), Every); }
+	if (Every > 0 && SimSeconds >= NextShot) {
+		NextShot += Every;
+		const FString Dir = FPaths::ProjectSavedDir() / TEXT("BhasmaReview/action");
+		IFileManager::Get().MakeDirectory(*Dir, true);
+		FScreenshotRequest::RequestScreenshot(Dir / FString::Printf(TEXT("a%03d.png"), ShotN++), false, false);
+	}
 	if (ExitAt >= 0 && SimSeconds >= ExitAt) Finish(!ReportName.IsEmpty());
+}
+
+// -BhasmaShots=<file>: {"out": folder, "settle": seconds, "shots": [{"name", "eye": [x,y,z], "look": [x,y,z], "fov": vertical degrees}
+// or {"name", "player": [x, z, yaw]}]}. Positions are web metres.
+void ABhController::LoadShots() {
+	Shots.Reset();
+	FString Text; bh::Json J; std::string Err;
+	ShotsStamp = IFileManager::Get().GetTimeStamp(*ShotsFile);
+	if (!FFileHelper::LoadFileToString(Text, *ShotsFile) || !bh::Json::parse(std::string(TCHAR_TO_UTF8(*Text)), J, &Err)) { UE_LOG(LogTemp, Error, TEXT("Bhasma: cannot read shots %s: %s"), *ShotsFile, *Utf8(Err)); return; }
+	ShotsOut = J.has("out") ? Utf8(J["out"].s()) : FPaths::ProjectSavedDir() / TEXT("BhasmaReview/shots");
+	IFileManager::Get().MakeDirectory(*ShotsOut, true);
+	const float Settle = float(J["settle"].n(3.0));
+	for (const bh::Json& S : J["shots"].arr) {
+		FBhShot X;
+		X.Name = Utf8(S["name"].s()); X.Settle = float(S["settle"].n(Settle)); X.Fov = float(S["fov"].n(55.0));
+		if (S.has("player")) { X.bPlayer = true; X.Px = S["player"][size_t(0)].n(); X.Pz = S["player"][size_t(1)].n(); X.Pyaw = S["player"][size_t(2)].n(); }
+		if (S.has("eye")) { X.bFree = true; X.Eye = ToUE(bh::V3(S["eye"][size_t(0)].n(), S["eye"][size_t(1)].n(), S["eye"][size_t(2)].n())); X.Look = ToUE(bh::V3(S["look"][size_t(0)].n(), S["look"][size_t(1)].n(), S["look"][size_t(2)].n())); }
+		Shots.Add(X);
+	}
+}
+
+void ABhController::TickShots(float Delta) {
+	Frames++; FrameMsSum += Delta * 1000.0;
+	if (ShotIndex < 0) { LoadShots(); ShotIndex = 0; ShotStage = 0; }
+	if (ShotStage == 3 || !Shots.IsValidIndex(ShotIndex)) { // all done: quit, or wait for the list to change
+		bShotCam = false;
+		UpdateView(Delta);
+		if (!bShotsWatch) { FPlatformMisc::RequestExitWithStatus(false, Shots.Num() ? 0 : 1); bFinished = true; return; }
+		if ((ShotT += Delta) > 0.5f) { ShotT = 0; if (IFileManager::Get().GetTimeStamp(*ShotsFile) != ShotsStamp) { ShotIndex = -1; ShotStage = 0; } }
+		return;
+	}
+	const FBhShot& S = Shots[ShotIndex];
+	if (ShotStage == 0) {
+		bShotCam = S.bFree;
+		if (S.bPlayer) { Sim->tp(S.Px, S.Pz, S.Pyaw); Sim->input = bh::Input(); for (int32 i = 0; i < 45; i++) Sim->step(StepDt); }
+		ShotT = 0; ShotBusyT = 0; ShotStage = 1;
+		LastSimDt = 0.75; // the figures settle into their poses at once
+	}
+	UpdateView(Delta);
+	LastSimDt = 0;
+	ShotT += Delta;
+	// wait for shaders and meshes still being built (uncooked runs), then let the lighting settle
+#if WITH_EDITOR
+	const bool bBusy = (GShaderCompilingManager && GShaderCompilingManager->IsCompiling()) || FAssetCompilingManager::Get().GetNumRemainingAssets() > 0;
+#else
+	const bool bBusy = false; // a packaged game has everything built
+#endif
+	if (bBusy) ShotBusyT = ShotT;
+	if (ShotStage == 1 && ShotT - ShotBusyT >= S.Settle) {
+		FScreenshotRequest::RequestScreenshot(ShotsOut / S.Name + TEXT(".png"), false, false);
+		ShotStage = 2; ShotT = 0;
+	} else if (ShotStage == 2 && ShotT > 0.4f) {
+		ShotIndex++; ShotStage = 0;
+		if (!Shots.IsValidIndex(ShotIndex)) {
+			const FString Problems = Art ? FString::Join(Art->Problems, TEXT("\n")) : FString();
+			FFileHelper::SaveStringToFile(FString::Printf(TEXT("shots %d\navgFrameMs %.2f\nart components %d, mesh kinds %d, instances %d\n%s\n"), Shots.Num(), Frames ? FrameMsSum / Frames : 0.0, Art ? Art->Components : 0, Art ? Art->MeshKinds : 0, Art ? Art->Instances : 0, *Problems), *(ShotsOut / TEXT("done.txt")));
+			ShotStage = 3; ShotT = 0;
+		}
+	}
 }
 
 // Ends an automated run: writes the JSON report the smoke script reads, then quits with 0 or 1.

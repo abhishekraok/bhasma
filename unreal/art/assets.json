@@ -1,0 +1,39 @@
+{
+  "note": "CC0 assets fetched by unreal/art/fetch_assets.py from polyhaven.com into unreal/art-src/polyhaven/ (git-ignored). The exact files, sizes and checksums are in assets.lock.json.",
+  "textures": {
+    "res": "4k",
+    "maps": ["Diffuse", "nor_dx", "arm", "Displacement"],
+    "ids": [
+      "burned_ground_01", "forest_leaves_03", "forest_ground_04", "brown_mud_leaves_01", "dry_decay_leaves", "mud_forest", "roots",
+      "red_laterite_soil_stones", "red_mud_stones", "rocky_terrain_03", "leaves_forest_ground",
+      "granite_wall", "rabdentse_ruins_wall", "mossy_stone_wall", "old_stone_wall", "stone_block_wall", "medieval_blocks_05", "castle_wall_slates",
+      "rock_pitted_mossy", "coral_fort_wall_02", "mossy_sandstone", "large_sandstone_blocks", "red_sandstone_wall",
+      "monastery_stone_floor", "stone_tiles_02", "mossy_cobblestone", "seaworn_stone_tiles", "old_mosaic_floor", "granite_tile_02",
+      "clay_roof_tiles_02", "ceramic_roof_01", "medieval_wood", "weathered_brown_planks", "dark_wooden_planks",
+      "bark_brown_02", "palm_tree_bark", "japanese_camphor_bark",
+      "rock_face", "mossy_rock", "dark_rock", "cliff_side", "lichen_rock",
+      "worn_mossy_plasterwall", "red_plaster_weathered", "rusty_metal_02", "metal_plate",
+      "coast_sand_01", "damp_sand", "rock_boulder_dry", "rock_06", "wood_planks_dirt"
+    ]
+  },
+  "models": {
+    "res": "2k",
+    "res4k": ["boulder_01", "rock_moss_set_01", "rock_moss_set_02", "stone_fire_pit", "brass_diya_lantern", "bull_head", "dead_tree_trunk", "tree_stump_01"],
+    "ids": [
+      "island_tree_01", "island_tree_02", "island_tree_03", "jacaranda_tree", "tree_small_02", "searsia_burchellii", "searsia_lucida",
+      "dead_tree_trunk", "dead_tree_trunk_02", "tree_stump_01", "tree_stump_02",
+      "fern_02", "calathea_orbifolia_01", "anthurium_botany_01", "pachira_aquatica_01", "shrub_01", "shrub_02", "shrub_03", "shrub_04",
+      "nettle_plant", "weed_plant_02", "grass_medium_01", "grass_medium_02", "grass_bermuda_01", "moss_01", "periwinkle_plant",
+      "boulder_01", "rock_07", "rock_09", "rock_face_01", "rock_face_02", "rock_moss_set_01", "rock_moss_set_02", "stone_01",
+      "namaqualand_boulder_02", "namaqualand_boulder_04", "namaqualand_stones_01", "mountainside",
+      "bark_debris_01", "dry_branches_medium_01", "root_cluster_01", "root_cluster_02", "single_root", "pine_roots",
+      "brass_diya_lantern", "brass_pot_01", "brass_pot_02", "brass_vase_01", "brass_vase_03", "brass_pan_01", "brass_goblets", "brass_candleholders",
+      "ceramic_pot", "antique_ceramic_vase_01", "planter_pot_clay", "bull_head", "lion_head", "carved_wooden_elephant", "stone_fire_pit",
+      "wicker_basket_01", "wooden_bucket_01", "wooden_bowl_01", "treasure_chest"
+    ]
+  },
+  "hdris": {
+    "res": "4k",
+    "ids": ["qwantani_moonrise_puresky", "kloppenheim_02_puresky", "qwantani_night_puresky"]
+  }
+}

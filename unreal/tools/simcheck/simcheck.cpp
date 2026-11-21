@@ -1,5 +1,6 @@
 // Standalone checks of the simulation core, with no Unreal involved:
 //   simcheck <export dir> <out dir> [--level <n>] [--golden] [--flow] [--bot <runs>] [--skills novice,average,good] [--seed <n>]
+//            [--grid x0 x1 z0 z1 step]
 // --flow plays the boss fight from the last fire and checks the end of the level: the end screen comes up, and
 // confirming it leaves for the next level, or returns to play after the last level.
 // --golden compares the C++ level functions with the web game's recorded answers (unreal/export/l<n>/golden.json).
@@ -10,10 +11,12 @@
 #ifndef SIMCHECK_LEVEL_ONLY
 #include "../../Bhasma/Source/Bhasma/Sim/BhGame.h"
 #include "../../Bhasma/Source/Bhasma/Sim/BhBot.h"
+#include "../../Bhasma/Source/Bhasma/Sim/BhRig.h"
 #endif
 #include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <fstream>
 
 using namespace bh;
 
@@ -65,6 +68,30 @@ static bool golden(const std::string& dir, const std::string& outDir, int level)
 	return pass;
 }
 
+// --grid x0 x1 z0 z1 step: the level functions sampled on a grid, for the art pass (terrain mesh, where to scatter).
+// Writes l<n>-grid.bin (float32 per point: height, terrain, walk distance; rows of constant z) and l<n>-grid.json.
+static bool grid(const std::string& dir, const std::string& outDir, int level, double x0, double x1, double z0, double z1, double step) {
+	Json jl; std::string err;
+	if (!loadJson(levelDir(dir, level) + "/level.json", jl)) return false;
+	Level lv;
+	if (!lv.load(jl, &err)) { std::printf("%s\n", err.c_str()); return false; }
+	const int nx = int(std::floor((x1 - x0) / step + 0.5)) + 1, nz = int(std::floor((z1 - z0) / step + 0.5)) + 1;
+	std::string bin; bin.resize(size_t(nx) * size_t(nz) * 3 * sizeof(float));
+	float* out = reinterpret_cast<float*>(&bin[0]);
+	for (int j = 0; j < nz; j++) for (int i = 0; i < nx; i++) {
+		const double x = x0 + i * step, z = z0 + j * step;
+		*out++ = float(lv.height(x, z)); *out++ = float(lv.terrain(x, z)); *out++ = float(lv.walkSd(x, z));
+	}
+	const std::string base = outDir + "/" + tagOf(level) + "-grid";
+	std::ofstream f(base + ".bin", std::ios::binary);
+	if (!f) { std::printf("cannot write %s.bin\n", base.c_str()); return false; }
+	f.write(bin.data(), std::streamsize(bin.size())); f.close();
+	writeTextFile(base + ".json", "{\"level\": " + std::to_string(level) + ", \"x0\": " + num(x0) + ", \"z0\": " + num(z0) + ", \"step\": " + num(step) + ", \"nx\": " + std::to_string(nx) + ", \"nz\": " + std::to_string(nz)
+		+ ", \"fields\": [\"height\", \"terrain\", \"walkSd\"]}\n");
+	std::printf("grid: level %d, %d x %d points every %g m -> %s.bin\n", level, nx, nz, step, base.c_str());
+	return true;
+}
+
 #ifndef SIMCHECK_LEVEL_ONLY
 static bool botRuns(const std::string& dir, const std::string& outDir, int level, int runs, const std::string& skills, uint32_t seed0) {
 	Json jl, jc, js, jt;
@@ -99,6 +126,18 @@ static bool botRuns(const std::string& dir, const std::string& outDir, int level
 #endif
 
 #ifndef SIMCHECK_LEVEL_ONLY
+// --rig: the C++ rig against joint places recorded from the web game's rig (anims.json), for every kind of character
+static bool rigCheck(const std::string& dir) {
+	Json ja; std::string err, worst;
+	if (!loadJson(dir + "/anims.json", ja)) return false;
+	AnimData A;
+	if (!A.load(ja, &err)) { std::printf("%s\n", err.c_str()); return false; }
+	const double e = A.selfTest(&worst);
+	const bool ok = !A.tests.empty() && e <= 1e-3;
+	std::printf("rig: %zu poses of %zu kinds, worst joint off by %.6f m (%s): %s\n", A.tests.size(), A.rigs.size(), e, worst.c_str(), ok ? "ok" : "WRONG");
+	return ok;
+}
+
 static bool flow(const std::string& dir, int level) {
 	Json jl, jc, js, jt; std::string err;
 	if (!loadJson(levelDir(dir, level) + "/level.json", jl) || !loadJson(dir + "/combat.json", jc) || !loadJson(dir + "/sweeps.json", js) || !loadJson(dir + "/text.json", jt)) return false;
@@ -128,9 +167,11 @@ static bool flow(const std::string& dir, int level) {
 int main(int argc, char** argv) {
 	if (argc < 3) { std::printf("usage: simcheck <export dir> <out dir> [--level n] [--golden] [--flow] [--bot <runs>] [--skills a,b] [--seed n]\n"); return 2; }
 	const std::string dir = argv[1], outDir = argv[2];
-	bool ok = true; int runs = 0, level = 1; std::string skills = "novice,average,good"; uint32_t seed = 20261119u; bool doGolden = false, doFlow = false;
+	bool ok = true; int runs = 0, level = 1; std::string skills = "novice,average,good"; uint32_t seed = 20261119u; bool doGolden = false, doFlow = false, doGrid = false;
+	double g[5] = { 0, 0, 0, 0, 1 };
 	for (int i = 3; i < argc; i++) {
 		if (!std::strcmp(argv[i], "--golden")) doGolden = true;
+		else if (!std::strcmp(argv[i], "--grid") && i + 5 < argc) { doGrid = true; for (int k = 0; k < 5; k++) g[k] = std::atof(argv[++i]); }
 		else if (!std::strcmp(argv[i], "--flow")) doFlow = true;
 		else if (!std::strcmp(argv[i], "--level") && i + 1 < argc) level = std::atoi(argv[++i]);
 		else if (!std::strcmp(argv[i], "--bot") && i + 1 < argc) runs = std::atoi(argv[++i]);
@@ -138,7 +179,9 @@ int main(int argc, char** argv) {
 		else if (!std::strcmp(argv[i], "--seed") && i + 1 < argc) seed = uint32_t(std::strtoul(argv[++i], nullptr, 10));
 	}
 	if (doGolden) ok = golden(dir, outDir, level) && ok;
+	if (doGrid) ok = grid(dir, outDir, level, g[0], g[1], g[2], g[3], g[4]) && ok;
 #ifndef SIMCHECK_LEVEL_ONLY
+	for (int i = 3; i < argc; i++) if (!std::strcmp(argv[i], "--rig")) ok = rigCheck(dir) && ok;
 	if (doFlow) ok = flow(dir, level) && ok;
 	if (runs > 0) ok = botRuns(dir, outDir, level, runs, skills, seed) && ok;
 #endif

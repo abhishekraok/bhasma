@@ -4,6 +4,7 @@ dist/
 feedback/
 # Generated grey-box meshes: rebuilt by `npm run export`
 unreal/export/**/*.glb
+unreal/export/**/*.wav
 # Unreal: generated project folders, imported content, packages and local builds
 unreal/Bhasma/Binaries/
 unreal/Bhasma/Intermediate/
@@ -16,5 +17,7 @@ unreal/build/
 unreal/smoke-runs/
 unreal/tools/simcheck/build/
 unreal/Bhasma/Build/
+# Art pass: downloaded CC0 assets (listed in unreal/art/assets.json, fetched by script) and generated meshes
+unreal/art-src/
 # Smoke screenshots are rewritten by every run; the JSON reports beside them are tracked
 checks/m1-smoke/*.png

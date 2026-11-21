@@ -1,5 +1,7 @@
 # Bhasma in Unreal 5.8: plan
 
+**2026-11-21: the owner finds the web version better than the grey-box Unreal build, and asked for one level built as well as Unreal allows before deciding whether to pause.** That work is in [unreal-art.md](unreal-art.md). The grey-box build is committed in `4d51efd` (both levels, matching the web game at `b9eed88`); web changes after `b9eed88` are not being brought across.
+
 Written 2026-11-19; the second level was added on 2026-11-20. M0 (web-side export and bot baseline), M1 (grey-box playable in Unreal) and level 2 are done. `unreal\play.cmd` starts the Unreal build; [unreal/README.md](../unreal/README.md) says how to build it.
 
 ## Level 2 result

@@ -18,7 +18,24 @@ class UDirectionalLightComponent;
 class USkyLightComponent;
 class UExponentialHeightFogComponent;
 class SWidget;
-namespace bh { struct GameData; struct World; struct Bot; struct V3; }
+class FBhArt;
+class FBhFx;
+class FBhTrail;
+class FBhRibbon;
+class FBhAudio;
+class UPoseableMeshComponent;
+struct FBhFireView { bool bSmoke = false, bEmberOnly = false, bNoParticles = false; float Rate = 55.f; };
+namespace bh { struct GameData; struct World; struct Bot; struct V3; struct AnimData; struct Animator; }
+
+// One fixed view of -BhasmaShots=: either a free camera (eye and look, web metres) or the game's own camera
+// with the player put at a place.
+struct FBhShot {
+	FString Name;
+	FVector Eye = FVector::ZeroVector, Look = FVector::ZeroVector;
+	float Fov = 55.f, Settle = 3.f;
+	bool bPlayer = false, bFree = false; // both: the player is put there (enemies near him wake) and the camera stands where the shot says
+	double Px = 0, Pz = 0, Pyaw = 0;
+};
 
 UCLASS()
 class BHASMA_API ABhGameMode : public AGameModeBase {
@@ -53,6 +70,21 @@ struct FBhFigure {
 	FLinearColor Base = FLinearColor::Gray;
 	float Thick = 0.05f;
 	bool bShield = false, bClaws = false;
+	// art pass: the web game's own character as a skeletal mesh, posed joint by joint from the C++ rig
+	UPoseableMeshComponent* Skel = nullptr;
+	bh::Animator* Anim = nullptr;
+	TArray<FName> Bones;        // the sixteen joints, in the rig's order
+	TArray<FQuat> RefRot;       // each joint's rest rotation in the mesh's own space
+	TArray<UMaterialInstanceDynamic*> SkelMats;
+	TArray<FLinearColor> SkelGlow;
+	float Scale = 1.f;
+	FBhTrail* Trail = nullptr;  // the streak its weapon leaves while it can hurt
+	bool bCrumbled = false;     // the burst of ash for its death has been shown
+	// sound: what this figure was doing when last heard, so each change is voiced once
+	int32 SndState = -1;
+	double SndT = 0;
+	bool bSwung = false, bShot = false, bWaved = false, bAggro = false;
+	int32 StepHalf = 0;
 };
 
 UCLASS()
@@ -89,6 +121,37 @@ private:
 	float StrikeAge = 9, MenuTestT = 0;
 	TArray<FBhFigure> Figures; // [0] is the player, then the enemies in spawn order
 	int32 PartsLoaded = 0, PartsExpected = 0;
+
+	// art pass: the data-driven scene of a level that has one (BhArt.h), and the grey-box parts it may hide
+	FBhArt* Art = nullptr;
+	TArray<TPair<FString, UStaticMeshComponent*>> GreyParts;
+	int32 ArtBuilds = -1;
+	bool bEvForced = false;
+	TArray<UMaterialInstanceDynamic*> MandalaMats; // the yantra under each homa, then the arena's: glows once kindled
+	TArray<float> MandalaOp;
+	FBhRibbon* Ribbons[2] = { nullptr, nullptr };   // the hero's sash tails
+	FBhAudio* Audio = nullptr;       // the web game's cues, beds and music
+	void TickAudio(float Delta);
+	int32 SndWorld = -1;
+	bool bSndBossDead = false;
+	FBhFx* Fx = nullptr;             // particles: fire, embers, smoke, sparks
+	TArray<FBhFireView> FireView;    // how each fire of the level burns
+	TArray<TPair<FVector, bool>> Diyas; // oil lamps: place (web metres) and whether lit
+	void TickFx(float Delta);
+	bh::AnimData* Anims = nullptr;   // the web game's clips and rig sizes (anims.json)
+	double LastSimDt = 0;            // game time that passed in the last frame, for the figures' animation
+	void BuildSkel(FBhFigure& F, const FString& RigKind, float Scale);
+	void UpdateSkel(FBhFigure& F, const bh::V3& Feet, double Yaw, bool bVisible, float Flash, float Glow, float Shrink, bool bSwinging, float Delta);
+
+	// -BhasmaShots=<file>: renders a list of fixed views to PNG, then quits (or waits for the file to change)
+	FString ShotsFile, ShotsOut;
+	TArray<FBhShot> Shots;
+	FDateTime ShotsStamp;
+	int32 ShotIndex = -1, ShotStage = 0;
+	float ShotT = 0, ShotBusyT = 0;
+	bool bShotsWatch = false, bShotCam = false;
+	void LoadShots();
+	void TickShots(float Delta);
 
 	// run options (command line) and bookkeeping for the automated runs
 	FString BotSkill, ReportName;

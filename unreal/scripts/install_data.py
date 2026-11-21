@@ -29,12 +29,17 @@ def main():
         sys.exit(f'Missing {manifest}: run `npm run export`.')
     levels = json.loads(manifest.read_text(encoding='utf8'))['levels']
     # the tables every level shares, then each level's own data
-    for name in ['combat.json', 'sweeps.json', 'text.json'] + [f'l{n}/level.json' for n in levels]:
+    for name in ['combat.json', 'sweeps.json', 'text.json', 'anims.json'] + [f'l{n}/level.json' for n in levels]:
         source = EXPORT / name
         if not source.is_file():
             sys.exit(f'Missing {source}: run `npm run export`.')
         (OUT / name).parent.mkdir(exist_ok=True)
         shutil.copyfile(source, OUT / name)
+    # art pass: each level's look (lights, fog, colour), tracked in unreal/art; the game reads it beside the generated scene
+    for look in sorted((ROOT / 'unreal/art').glob('l*/look.json')):
+        target = OUT / 'art' / look.parent.name / 'look.json'
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(look, target)
     stale = OUT / 'level.json'  # where the single level lived before there were two
     if stale.exists():
         stale.unlink()

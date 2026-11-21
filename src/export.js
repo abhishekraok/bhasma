@@ -10,10 +10,11 @@ import { MOON_DIR } from './level.js';
 import { ATTACKS, ROLL, BACK, WALK, RUN, SPRINT } from './player.js';
 import { EDEF } from './enemies.js';
 import { PC, EC, EB, GUARD, sample } from './anims.js';
-import { Rig, BASE, KINDS, newPose } from './rig.js';
+import { Rig, BASE, KINDS, PKEYS, newPose } from './rig.js';
 import { BIG } from './data.js';
 import { LEVELS } from './levels.js';
-import { rng } from './util.js';
+import { rng, EASE } from './util.js';
+import { GameAudio } from './audio.js';
 
 const r4 = (x) => Math.round(x * 1e4) / 1e4, r6 = (x) => Math.round(x * 1e6) / 1e6;
 const v3 = (p) => [r4(p.x), r4(p.y), r4(p.z)];
@@ -273,6 +274,187 @@ function glb(part) {
   mesh.name = part.name;
   return new Promise((ok, bad) => new GLTFExporter().parse(mesh, ok, bad, { binary: true }));
 }
+// ---- the level's build, as a list of props and the primitives each one is made of ----
+// For the Unreal art pass, which replaces props with modelled pieces at the same places. The level is built a
+// second time into a throwaway scene with its kit wrapped: same seed, so the same trees in the same spots.
+function buildLog(world) {
+  const Cls = world.LV.Level, P = Cls.prototype, props = [], prims = [];
+  let cur = -1;
+  const plain = (a) => a === null || ['number', 'string', 'boolean'].includes(typeof a);
+  const num = (v) => typeof v === 'number' ? +v.toFixed(5) : v;
+  const wrap = (name, fn) => function (...args) {
+    const prev = cur; props.push({ name, args: args.filter(plain).map(num), parent: prev }); cur = props.length - 1;
+    try { return fn.apply(this, args); } finally { cur = prev; }
+  };
+  const PRIMS = ['box', 'cyl', 'blob', 'log', 'hip', 'frustum', 'circle', 'wall', 'addFire'];
+  const METHODS = ['_dhuni', '_lampTower', '_flag', '_diya', '_pickup', '_decal', '_veil', '_grass', '_silhouette', '_water', '_sea', '_sky'];
+  const saved = {};
+  for (let o = P; o && o !== Object.prototype; o = Object.getPrototypeOf(o)) for (const k of ['_kit', ...METHODS]) if (Object.prototype.hasOwnProperty.call(o, k) && !saved[k]) saved[k] = [o, o[k]];
+  try {
+    const [kitOwner, kit0] = saved._kit;
+    kitOwner._kit = function (B, r) {
+      const kit = kit0.call(this, B, r), add = B.add.bind(B);
+      B.add = (key, geo, m, color, vary, uvS) => {
+        const p = {};
+        for (const [k, v] of Object.entries(geo.parameters || {})) p[k] = Array.isArray(v) ? v.map((q) => q && q.isVector2 ? [num(q.x), num(q.y)] : q) : num(v);
+        prims.push({ prop: cur, key, type: geo.type, p, m: Array.from(m.elements, num), color: typeof color === 'number' ? color : new THREE.Color(color).getHex() });
+        return add(key, geo, m, color, vary, uvS);
+      };
+      for (const k of Object.keys(kit)) if (typeof kit[k] === 'function' && !PRIMS.includes(k)) kit[k] = wrap(k, kit[k]);
+      return kit;
+    };
+    for (const k of METHODS) if (saved[k]) saved[k][0][k] = wrap(k, saved[k][1]);
+    const stub = new Proxy(function () {}, { get: (t, k) => k === 'then' ? undefined : stub, apply: () => ({}) }); // fx: every call does nothing
+    new Cls(new THREE.Scene(), stub, world.renderer, world.level.q);
+  } finally {
+    for (const k of Object.keys(saved)) saved[k][0][k] = saved[k][1];
+  }
+  return { note: 'props: name, args (numbers and strings only), parent prop or -1. prims: prop index or -1 for a loose one, batch key, three.js geometry type and parameters, column-major 4x4 matrix, colour.', props, prims };
+}
+
+// ---- characters: each kind as one skinned mesh on the game's sixteen joints, and the clips that pose them ----
+const JOINTS = ['hips', 'spine', 'chest', 'head', 'upR', 'foR', 'handR', 'upL', 'foL', 'handL', 'thR', 'shR', 'ftR', 'thL', 'shL', 'ftL'];
+function charRoot(kind) { // rest pose, scale 1; the rigid parts (head, weapon, shield, jewellery) are bound whole to the joint they hang from
+  const rig = new Rig(kind);
+  rig.root.scale.setScalar(1); rig.root.updateMatrixWorld(true);
+  const bones = rig.skin.skeleton.bones;
+  bones.forEach((b, i) => { b.name = JOINTS[i]; });
+  for (const [k, m] of Object.entries(rig.M)) m.name = k;
+  if (rig.eyeMat) rig.eyeMat.name = 'eye';
+  const KEEP = ['position', 'normal', 'uv', 'skinIndex', 'skinWeight'], byMat = new Map();
+  const push = (mat, g) => {
+    if (!mat.name) mat.name = 'c' + (mat.color ? mat.color.getHexString() : '000000');
+    for (const n of Object.keys(g.attributes)) if (!KEEP.includes(n)) g.deleteAttribute(n);
+    if (!g.attributes.normal) g.computeVertexNormals();
+    if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+    g.clearGroups();
+    if (!byMat.has(mat)) byMat.set(mat, []);
+    byMat.get(mat).push(g);
+  };
+  // the skin, one piece per material
+  const sg = rig.skin.geometry, sm = [].concat(rig.skin.material);
+  const groups = sg.groups.length ? sg.groups : [{ start: 0, count: sg.index ? sg.index.count : sg.attributes.position.count, materialIndex: 0 }];
+  for (const grp of groups) {
+    const g = new THREE.BufferGeometry();
+    for (const name of KEEP) {
+      const a = sg.attributes[name]; if (!a) continue;
+      const out = new (name === 'skinIndex' ? Uint16Array : Float32Array)(grp.count * a.itemSize);
+      for (let i = 0; i < grp.count; i++) { const v = sg.index ? sg.index.array[grp.start + i] : grp.start + i; for (let k = 0; k < a.itemSize; k++) out[i * a.itemSize + k] = a.array[v * a.itemSize + k]; }
+      g.setAttribute(name, new THREE.BufferAttribute(out, a.itemSize));
+    }
+    push(sm[grp.materialIndex], g);
+  }
+  // the rigid parts
+  const rigid = [];
+  rig.body.traverseVisible((o) => { if (o.isMesh && o !== rig.skin) rigid.push(o); });
+  for (const o of rigid) {
+    let bone = 0;
+    for (let p = o; p; p = p.parent) { const i = bones.indexOf(p); if (i >= 0) { bone = i; break; } }
+    const mats = [].concat(o.material), src = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    src.applyMatrix4(o.matrixWorld);
+    const n = src.attributes.position.count;
+    const parts = src.groups.length && mats.length > 1 ? src.groups : [{ start: 0, count: n, materialIndex: 0 }];
+    for (const grp of parts) {
+      const g = new THREE.BufferGeometry();
+      for (const name of ['position', 'normal', 'uv']) { const a = src.attributes[name]; if (a) g.setAttribute(name, new THREE.BufferAttribute(a.array.slice(grp.start * a.itemSize, (grp.start + grp.count) * a.itemSize), a.itemSize)); }
+      const si = new Uint16Array(grp.count * 4), sw = new Float32Array(grp.count * 4);
+      for (let i = 0; i < grp.count; i++) { si[i * 4] = bone; sw[i * 4] = 1; }
+      g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
+      push(mats[grp.materialIndex] || mats[0], g);
+    }
+    o.parent.remove(o);
+  }
+  const matList = [...byMat.keys()], merged = mergeGeometries(matList.map((m) => mergeGeometries(byMat.get(m), false)), true);
+  const skin = new THREE.SkinnedMesh(merged, matList);
+  skin.name = 'skin_' + kind;
+  rig.root.remove(rig.skin); rig.root.add(skin);
+  skin.bind(rig.skin.skeleton, new THREE.Matrix4());
+  rig.root.name = kind; rig.body.name = 'body';
+  return rig.root;
+}
+function charGlb(kind) {
+  return new Promise((res, rej) => new GLTFExporter().parse(charRoot(kind), res, rej, { binary: true }));
+}
+function animData() {
+  const easeName = (f) => Object.keys(EASE).find((k) => EASE[k] === f) || 'io';
+  const pose = (p) => PKEYS.map((k) => r4(p[k]));
+  const one = (c) => c.keys ? { dur: r4(c.dur), loop: !!c.loop, keys: c.keys.map((k) => ({ t: r4(k.t), e: easeName(k.e), p: pose(k.p) })) } : { pose: pose(c) };
+  const table = (T) => Object.fromEntries(Object.entries(T).map(([k, c]) => [k, one(c)]));
+  const rigs = {}, tests = [];
+  for (const kind of Object.keys(KINDS)) {
+    const g = new Rig(kind);
+    rigs[kind] = { scale: g.scale, hunch: g.hunch, hipH: r4(g.hipH), thighL: r4(g.thighL), shinL: r4(g.shinL), ankleH: g.ankleH, armU: r4(g.armU), armF: r4(g.armF),
+      shW: r4(0.21 * KINDS[kind].shoulder), shH: 0.26, hipW: r4(0.095 * KINDS[kind].torso), wLen: r4(g.wLen), wBaseOff: r4(g.wBaseOff), height: r4(g.height) };
+    // a few poses with every joint's place, so the C++ port of the rig can be checked against this one
+    const clips = kind === 'player' ? PC : EC[kind] || {};
+    const names = Object.keys(clips).filter((k) => clips[k].keys).slice(0, 4);
+    const P = newPose();
+    for (const [name, c] of [['base', null], ...names.map((n) => [n, clips[n]])]) {
+      for (const f of c ? [0.2, 0.5, 0.85] : [0]) {
+        if (c) sample(c, c.dur * f, P); else Object.assign(P, kind === 'player' ? BASE : EB[kind] || BASE);
+        g.root.position.set(0, 0, 0); g.root.rotation.y = 0; g.apply(P);
+        const w = new THREE.Vector3(), q = new THREE.Quaternion();
+        tests.push({ kind, clip: name, t: c ? r4(c.dur * f) : 0, joints: g.skin.skeleton.bones.map((b) => { b.getWorldPosition(w); b.getWorldQuaternion(q); return [w.x, w.y, w.z, q.x, q.y, q.z, q.w].map((v) => +v.toFixed(5)); }),
+          wTip: g.wTip.toArray().map((v) => +v.toFixed(5)), handL: g.handL.toArray().map((v) => +v.toFixed(5)) });
+      }
+    }
+  }
+  return { note: 'poses are arrays in the order of keys; clips hold keyframes (time, ease, pose); tests are joint places from the live rig (x, y, z, quaternion), root at the origin facing +z',
+    keys: PKEYS, joints: JOINTS, ease: Object.keys(EASE), base: pose(BASE), guard: pose(GUARD), player: table(PC), enemyBase: table(EB), enemy: Object.fromEntries(Object.entries(EC).map(([k, T]) => [k, table(T)])), rigs, tests };
+}
+
+// ---- sound: every cue, bed and piece of music, rendered to WAV by the game's own synthesiser (audio.js) ----
+const RATE = 44100;
+async function renderAudio(seconds, play, opt = {}) {
+  let ctx; const Real = window.AudioContext, a = new GameAudio();
+  window.AudioContext = function () { ctx = new OfflineAudioContext(2, Math.ceil(seconds * RATE), RATE); Object.defineProperty(ctx, 'state', { get: () => 'running' }); return ctx; };
+  try { a.init(); } finally { window.AudioContext = Real; }
+  a._ok = () => true; // no throttling: one call, one sound
+  a.bell = opt.bell ? a.bell : () => {}; // kindle rings the bell on a timer; the bell is its own file
+  if (!opt.wind) a.wind.g.disconnect();
+  for (const bus of opt.mute || []) a[bus].gain.value = 0;
+  if (opt.st) { // beds and music: step the synthesiser as the game does, every 50 ms of rendered time
+    a.update(0.05, opt.st);
+    for (let t = 0.05; t < seconds - 0.01; t += 0.05) ctx.suspend(t).then(() => { a.update(0.05, opt.st); ctx.resume(); });
+  } else play(a);
+  return ctx.startRendering();
+}
+function wav(buf, mono, loop) {
+  const L = buf.getChannelData(0), R = buf.numberOfChannels > 1 ? buf.getChannelData(1) : L;
+  let n = buf.length;
+  if (!loop) { while (n > 1 && Math.abs(L[n - 1]) < 2e-4 && Math.abs(R[n - 1]) < 2e-4) n--; n = Math.min(buf.length, n + 441); } // cut the silence after a cue
+  const ch = mono ? 1 : 2, v = new DataView(new ArrayBuffer(44 + n * ch * 2)), str = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  str(0, 'RIFF'); v.setUint32(4, 36 + n * ch * 2, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, ch, true);
+  v.setUint32(24, RATE, true); v.setUint32(28, RATE * ch * 2, true); v.setUint16(32, ch * 2, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, n * ch * 2, true);
+  const edge = loop ? Math.floor(RATE * 0.03) : 0, put = (o, s) => v.setInt16(o, Math.max(-32768, Math.min(32767, Math.round(s * 32767))), true);
+  for (let i = 0; i < n; i++) {
+    const k = edge ? Math.min(1, i / edge, (n - 1 - i) / edge) : 1; // a loop starts and ends at silence, so its seam does not click
+    if (mono) put(44 + i * 2, (L[i] + R[i]) * 0.5 * k); else { put(44 + i * 4, L[i] * k); put(46 + i * 4, R[i] * k); }
+  }
+  return v.buffer;
+}
+function audioJobs() {
+  const J = {}, cue = (name, fn, n = 1, sec = 5, opt = {}) => { for (let i = 0; i < n; i++) J[`snd_${name}${n > 1 ? '_' + i : ''}.wav`] = async () => wav(await renderAudio(sec, fn, opt), true, false); };
+  cue('whoosh', (a) => a.whoosh(1), 2, 1); cue('whoosh_heavy', (a) => a.whoosh(1.5), 1, 1); cue('whoosh_enemy', (a) => a.whoosh(1.2, true), 2, 1); cue('whoosh_enemy_heavy', (a) => a.whoosh(1.9, true), 1, 1);
+  cue('hit', (a) => a.hit(false, false), 3, 2); cue('hit_heavy', (a) => a.hit(true, false), 2, 4); cue('hit_big', (a) => a.hit(true, true), 1, 4);
+  cue('block', (a) => a.block(1), 3, 4); cue('guardbreak', (a) => a.guardBreak(), 1, 5); cue('hurt', (a) => a.hurt(false), 2, 3); cue('hurt_heavy', (a) => a.hurt(true), 1, 3);
+  cue('crit', (a) => a.crit(), 1, 5); cue('roll', (a) => a.roll(), 2, 1);
+  for (const z of [0, 1, 3]) cue('step' + z, (a) => a.step(z, 1), 4, 1);
+  cue('deny', (a) => a.deny(), 1, 1); cue('drink', (a) => a.drink(), 1, 5);
+  for (const k of ['preta', 'archer', 'sentinel', 'pishacha', 'brute', 'boss', 'shula', 'trishira']) { cue('growl_' + k, (a) => a.growl(k), 1, 4); cue('growl_' + k + '_atk', (a) => a.growl(k, true), 1, 4); }
+  cue('die', (a) => a.enemyDie('preta'), 1, 5); cue('die_brute', (a) => a.enemyDie('brute'), 1, 5); cue('die_boss', (a) => a.enemyDie('boss'), 1, 5);
+  cue('bow', (a) => a.bow(), 1, 2); cue('slam', (a) => a.slam(2), 1, 5); cue('roar', (a) => a.roar(), 1, 6); cue('firewave', (a) => a.fireWave(), 1, 4); cue('thunder', (a) => a.thunder(), 1, 6);
+  cue('charge', (a) => a.charge(), 1, 4); cue('bell', (a) => a.bell(), 1, 7, { bell: true }); cue('kindle', (a) => a.kindle(), 1, 5); cue('conch', (a) => a.conch(), 1, 8); cue('deathtoll', (a) => a.deathToll(), 1, 8);
+  cue('pickup', (a) => a.pickup(), 1, 4); cue('ui', (a) => a.ui(), 1, 1);
+  const bed = (name, sec, st, opt, mono) => { J[`snd_${name}.wav`] = async () => wav(await renderAudio(sec, null, Object.assign({ st }, opt)), mono, true); };
+  for (const z of [0, 1, 2, 3]) bed('amb_z' + z, 32, { zone: z, fireNear: 0, boss: 0, dead: false }, { wind: true, mute: ['mus'] }, true);
+  bed('fire', 14, { zone: 3, fireNear: 1, boss: 0, dead: false }, { mute: ['mus'] }, true);
+  bed('music_explore', 96, { zone: 3, fireNear: 0, boss: 0, dead: false }, { mute: ['amb'] }, false);
+  bed('music_boss1', 61, { zone: 3, fireNear: 0, boss: 1, dead: false }, { mute: ['amb'] }, false);
+  bed('music_boss2', 50, { zone: 3, fireNear: 0, boss: 2, dead: false }, { mute: ['amb'] }, false);
+  return J;
+}
+
 function base64(buf) {
   const u = new Uint8Array(buf); let s = '';
   for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
@@ -287,12 +469,22 @@ export function install(world) {
     const json = { // this level's own files
       'level.json': levelData(world), 'golden.json': goldenData(world),
       'parts.json': parts.map(({ geo, ...p }) => Object.assign(p, { file: p.name + '.glb' })),
+      'build.json': buildLog(world),
     };
-    const shared = world.LV.id === 1 ? { 'combat.json': combatData(world), 'sweeps.json': sweeps, 'text.json': textData() } : {};
+    const first = world.LV.id === 1; // what every level shares is written from the first level's page
+    const shared = first ? { 'combat.json': combatData(world), 'sweeps.json': sweeps, 'text.json': textData(), 'anims.json': animData() } : {};
+    const chars = first ? Object.keys(KINDS).map((k) => 'char_' + k + '.glb') : [];
+    const sounds = first ? audioJobs() : {};
     X.selfTest = selfTest(world, sweeps); // last: it moves the player and some enemies
     X.level = world.LV.id; X.levels = LEVELS.map((l) => l.id);
-    X.names = Object.keys(json).concat(parts.map((p) => p.name + '.glb')); X.shared = Object.keys(shared);
-    X.get = async (name) => { const j = json[name] || shared[name]; return j ? { text: JSON.stringify(j) } : { base64: base64(await glb(parts.find((p) => p.name + '.glb' === name))) }; };
+    X.names = Object.keys(json).concat(parts.map((p) => p.name + '.glb')); X.shared = Object.keys(shared).concat(chars, Object.keys(sounds));
+    X.get = async (name) => {
+      const j = json[name] || shared[name];
+      if (j) return { text: JSON.stringify(j) };
+      if (sounds[name]) return { base64: base64(await sounds[name]()) };
+      if (chars.includes(name)) return { base64: base64(await charGlb(name.slice(5, -4))) };
+      return { base64: base64(await glb(parts.find((p) => p.name + '.glb' === name))) };
+    };
     X.ready = true;
   } catch (e) { X.error = String(e && e.stack || e); console.error(e); }
 }

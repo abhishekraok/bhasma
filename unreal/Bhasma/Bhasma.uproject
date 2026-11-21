@@ -9,6 +9,7 @@
   "Plugins": [
     { "Name": "PythonScriptPlugin", "Enabled": true },
     { "Name": "EditorScriptingUtilities", "Enabled": true },
-    { "Name": "Interchange", "Enabled": true }
+    { "Name": "Interchange", "Enabled": true },
+    { "Name": "ProceduralMeshComponent", "Enabled": true }
   ]
 }
