@@ -18,6 +18,7 @@
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "GameFramework/GameUserSettings.h"
+#include "Kismet/GameplayStatics.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Misc/CommandLine.h"
@@ -43,6 +44,11 @@ IMPLEMENT_PRIMARY_GAME_MODULE(FDefaultGameModuleImpl, Bhasma, "Bhasma");
 namespace {
 const FLinearColor Cream(0.89f, 0.85f, 0.73f, 1), Gold(0.70f, 0.51f, 0.26f, 1);
 const double StepDt = 1.0 / 60.0;
+// Another level is another load of the map, as it is another page load in the web game. These say what the
+// next load should run: which level, and whether to go straight in without the start menu.
+int32 GNextLevel = 0;
+bool GNextGo = false;
+bool GTravelTested = false; // -BhasmaTravelTo= has done its one move
 
 // web metres (x, y up, z) -> Unreal centimetres (x, z, y up)
 FVector ToUE(const bh::V3& P) { return FVector(P.x * 100.0, P.z * 100.0, P.y * 100.0); }
@@ -156,7 +162,8 @@ public:
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center) [ Text([=]() { return Ui().bTitle ? Ui().TitleEn : Ui().bPause ? Ui().PauseEn.ToUpper() : Ui().EndEn.ToUpper(); }, Display, 64, Cream) ]
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center) [ Text([=]() { return Ui().bTitle ? Ui().TitleSub : FString(); }, Body, 22, Cream) ]
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 22, 0, 0) [ Text([=]() { return Ui().bTitle ? Ui().TitleLore : Ui().bEnd ? Ui().EndLore : FString(); }, Body, 17, Cream) ]
-					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 18, 0, 0) [ Text([=]() { return Ui().bEnd ? Ui().EndStats : FString(); }, Display, 24, Gold) ]
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 18, 0, 0) [ Text([=]() { return Ui().bEnd ? Ui().EndStats : Ui().bTitle ? Ui().LevelLine : FString(); }, Display, 24, Gold, nullptr, false) ]
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 6, 0, 0) [ Text([=]() { return Ui().bTitle ? Ui().LevelKeys : FString(); }, Body, 15, Cream, nullptr, false) ]
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 26, 0, 0) [ Text([=]() { return Ui().StartLine; }, Body, 19, Cream) ] ] ]
 			// status line for automated runs and load errors
 			+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(10, 6) [ SNew(STextBlock).Font(FSlateFontInfo(Body, 11)).ColorAndOpacity(FLinearColor(1, 1, 1, 0.7f)).Text_Lambda([=]() { return FText::FromString(Ui().Status); }) ]
@@ -181,7 +188,7 @@ ABhPawn::ABhPawn() {
 // ============================ controller ============================
 bool ABhController::LoadData() {
 	bh::Json L, C, S, T;
-	if (!LoadJson(TEXT("level.json"), L, LoadError) || !LoadJson(TEXT("combat.json"), C, LoadError) || !LoadJson(TEXT("sweeps.json"), S, LoadError) || !LoadJson(TEXT("text.json"), T, LoadError)) return false;
+	if (!LoadJson(*FString::Printf(TEXT("l%d/level.json"), Level), L, LoadError) || !LoadJson(TEXT("combat.json"), C, LoadError) || !LoadJson(TEXT("sweeps.json"), S, LoadError) || !LoadJson(TEXT("text.json"), T, LoadError)) return false;
 	Data = new bh::GameData();
 	std::string Err;
 	if (!Data->load(L, C, S, T, &Err)) { LoadError = Utf8(Err); return false; }
@@ -214,12 +221,13 @@ void ABhController::BuildFigure(FBhFigure& F, const FString& Kind, float Scale) 
 	const std::string Weapon = Look["weapon"].s(), Shield = Look["shield"].s();
 	F.bClaws = Weapon == "claws";
 	F.bShield = Shield == "dhal" || Shield == "tall";
-	F.Thick = (Weapon == "gada" ? 0.16f : Weapon == "cleaver" ? 0.14f : Weapon == "bow" ? 0.03f : 0.05f) * Scale;
+	F.Thick = (Weapon == "gada" ? 0.16f : Weapon == "cleaver" ? 0.14f : Weapon == "bow" ? 0.03f : Weapon == "trishula" ? 0.07f : 0.05f) * Scale;
 	F.Skin = MakeMat(F.Base);
 	F.HeadMat = MakeMat(Skin);
 	UMaterialInstanceDynamic* Metal = MakeMat(Steel, FLinearColor::Black, 0.35f);
 	F.Body = AddMesh(Cylinder, F.Skin, true);
 	F.Head = AddMesh(Sphere, F.HeadMat, true);
+	if (Kind == TEXT("trishira")) { F.Head2 = AddMesh(Sphere, F.HeadMat, true); F.Head3 = AddMesh(Sphere, F.HeadMat, true); }
 	F.Weapon = AddMesh(Cube, Metal, true);
 	F.ArmL = AddMesh(Cube, F.HeadMat, true);
 	F.ArmR = AddMesh(Cube, F.HeadMat, true);
@@ -243,7 +251,8 @@ void ABhController::BuildScene() {
 	// grey-box meshes, as listed by build_content.py
 	bh::Json Assets, LevelJson; FString Err;
 	if (LoadJson(TEXT("assets.json"), Assets, Err)) {
-		for (const bh::Json& P : Assets["parts"].arr) {
+		const std::string LevelKey = std::to_string(Level);
+		for (const bh::Json& P : Assets["levels"][LevelKey.c_str()].arr) {
 			PartsExpected++;
 			UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *Utf8(P["asset"].s()));
 			if (!Mesh) { UE_LOG(LogTemp, Error, TEXT("Bhasma: missing mesh %s"), *Utf8(P["asset"].s())); continue; }
@@ -256,12 +265,14 @@ void ABhController::BuildScene() {
 			}
 			PartsLoaded++;
 		}
+		if (PartsExpected == 0) LoadError = FString::Printf(TEXT("No meshes are imported for level %d: run unreal/build.ps1"), Level);
 	} else LoadError = Err;
-	LoadJson(TEXT("level.json"), LevelJson, Err);
+	LoadJson(*FString::Printf(TEXT("l%d/level.json"), Level), LevelJson, Err);
 
-	// sea, to the west
-	{
-		const bh::Json& S = LevelJson["sea"];
+	// flat water: the sea to the west and, in level 2, the flooded fields near and far
+	for (const char* Name : { "sea", "far", "water" }) {
+		const bh::Json& S = LevelJson[Name];
+		if (!S.has("w")) continue; // absent, or a disc (level 1's tank, which the grey-box leaves dry)
 		// movable on purpose: a static component ignores SetWorldLocation once registered and would stay at the origin
 		UStaticMeshComponent* Sea = AddMesh(Cube, MakeMat(FLinearColor(0.004f, 0.008f, 0.02f), FLinearColor::Black, 0.12f), true);
 		Sea->SetWorldLocation(FVector(S["pos"][size_t(0)].n() * 100, S["pos"][size_t(2)].n() * 100, S["pos"][size_t(1)].n() * 100 - 5));
@@ -270,7 +281,9 @@ void ABhController::BuildScene() {
 	}
 
 	// moon, sky and fog (look values can be overridden on the command line while tuning)
-	double MoonLux = 3.0, SkyK = 3.0, Fog = 0.012, Rayleigh = 0.15;
+	// Level 2 is open fields and a bare summit under the whole sky, where level 1's values read as day;
+	// level 1 is mostly under trees and inside walls. Both were set by eye.
+	double MoonLux = Level == 2 ? 1.0 : 3.0, SkyK = Level == 2 ? 1.2 : 3.0, Fog = 0.012, Rayleigh = 0.15;
 	FParse::Value(FCommandLine::Get(), TEXT("BhMoon="), MoonLux); FParse::Value(FCommandLine::Get(), TEXT("BhSky="), SkyK); FParse::Value(FCommandLine::Get(), TEXT("BhRayleigh="), Rayleigh);
 	FParse::Value(FCommandLine::Get(), TEXT("BhFog="), Fog); FParse::Value(FCommandLine::Get(), TEXT("BhFire="), FireScale);
 	const bh::Json& MD = LevelJson["moonDir"];
@@ -336,6 +349,13 @@ void ABhController::BuildScene() {
 	WaveLight->SetMobility(EComponentMobility::Movable); WaveLight->SetupAttachment(Root); WaveLight->RegisterComponent();
 	WaveLight->SetIntensityUnits(ELightUnits::Candelas); WaveLight->SetLightColor(FLinearColor(1.f, 0.42f, 0.13f)); WaveLight->SetAttenuationRadius(1600);
 	for (int32 i = 0; i < 12; i++) { UStaticMeshComponent* A = AddMesh(Cube, MakeMat(FLinearColor(0.15f, 0.09f, 0.05f), FLinearColor(1.5f, 0.5f, 0.1f)), true); A->SetVisibility(false); ArrowMeshes.Add(A); }
+	// bolts from the sky: a pale disc where one will land, then a column of light
+	for (int32 i = 0; i < 4; i++) { UStaticMeshComponent* M = AddMesh(Cylinder, MakeMat(FLinearColor(0.02f, 0.04f, 0.1f), FLinearColor(3.f, 6.f, 16.f)), true); M->SetVisibility(false); M->SetCastShadow(false); BoltMarks.Add(M); }
+	StrikeMesh = AddMesh(Cube, MakeMat(FLinearColor(0.1f, 0.15f, 0.3f), FLinearColor(60.f, 90.f, 180.f)), true);
+	StrikeMesh->SetVisibility(false); StrikeMesh->SetCastShadow(false);
+	StrikeLight = NewObject<UPointLightComponent>(Scene);
+	StrikeLight->SetMobility(EComponentMobility::Movable); StrikeLight->SetupAttachment(Root); StrikeLight->RegisterComponent();
+	StrikeLight->SetIntensityUnits(ELightUnits::Candelas); StrikeLight->SetLightColor(FLinearColor(0.66f, 0.82f, 1.f)); StrikeLight->SetAttenuationRadius(4000); StrikeLight->SetIntensity(0);
 	for (int32 i = 0; i < 6; i++) { UStaticMeshComponent* R = AddMesh(Cylinder, MakeMat(FLinearColor(0.1f, 0.03f, 0.f), FLinearColor(25.f, 9.f, 2.f)), true); R->SetVisibility(false); R->SetCastShadow(false); RingMeshes.Add(R); RingAge.Add(9.f); RingRadius.Add(1.f); }
 
 	// figures: the player, then every enemy
@@ -353,9 +373,17 @@ void ABhController::BeginPlay() {
 	FParse::Value(Cmd, TEXT("BhasmaMaxSeconds="), MaxSeconds);
 	FParse::Value(Cmd, TEXT("BhasmaShotAt="), ShotAt);
 	FParse::Value(Cmd, TEXT("BhasmaExitAt="), ExitAt);
-	FString From; FParse::Value(Cmd, TEXT("BhasmaFrom="), From); bFromWell = From == TEXT("well");
+	FString From; FParse::Value(Cmd, TEXT("BhasmaFrom="), From); bFromWell = !From.IsEmpty(); // -BhasmaFrom=well: start at the level's last fire
 	int32 Seed = 20261119; FParse::Value(Cmd, TEXT("BhasmaSeed="), Seed);
 	Speed = FMath::Clamp(Speed, 1, 64);
+	// which level: the one the last map load asked for, else -BhasmaLevel=, else the first
+	FParse::Value(Cmd, TEXT("BhasmaLevel="), Level);
+	const bool bGo = GNextLevel != 0 && GNextGo;
+	if (GNextLevel != 0) Level = GNextLevel;
+	GNextLevel = 0; GNextGo = false;
+	if (!FPaths::FileExists(ContentFile(*FString::Printf(TEXT("l%d/level.json"), Level)))) Level = 1; // an unknown level is the first, as in the web game
+	Chosen = Level;
+	bDemo = FParse::Param(Cmd, TEXT("BhasmaDemo"));
 
 	if (UGameUserSettings* G = UGameUserSettings::GetGameUserSettings()) { G->SetFrameRateLimit(60); G->ApplyNonResolutionSettings(); }
 	if (ULocalPlayer* LP = GetLocalPlayer()) LP->AspectRatioAxisConstraint = AspectRatio_MaintainXFOV;
@@ -364,14 +392,15 @@ void ABhController::BeginPlay() {
 	if (LoadData()) {
 		Sim = new bh::World(*Data, uint32(Seed));
 		BuildScene();
-		if (!BotSkill.IsEmpty()) { Bot = new bh::Bot(*Sim, std::string(TCHAR_TO_UTF8(*BotSkill)), uint32(Seed) * 31u + 7u); Bot->fromWell = bFromWell; }
+		if (!BotSkill.IsEmpty()) { Bot = new bh::Bot(*Sim, std::string(TCHAR_TO_UTF8(*BotSkill)), uint32(Seed) * 31u + 7u); Bot->fromWell = bFromWell; if (bDemo) Bot->titleHold = 3; } // a demo lets the title be seen
+		if (bGo) Sim->input.press(bh::A_confirm); // arriving from the start menu or from the level before: no title
 		if (FParse::Param(Cmd, TEXT("BhasmaSkip"))) { // straight into play, as the web game's ?skip
 			Sim->input.press(bh::A_confirm);
 			for (int32 i = 0; i < 240; i++) Sim->step(StepDt);
 			double TpX = 0, TpZ = 0;
 			if (FParse::Value(Cmd, TEXT("BhasmaTpX="), TpX) && FParse::Value(Cmd, TEXT("BhasmaTpZ="), TpZ)) Sim->tp(TpX, TpZ, bh::kPi);
 		}
-		Ui.TitleKn = Utf8(Data->titleText.kn); Ui.TitleEn = Utf8(Data->titleText.en); Ui.TitleSub = Utf8(Data->titleSub); Ui.TitleLore = Utf8(Data->titleLore);
+		Ui.TitleKn = Utf8(Data->titleText.kn); Ui.TitleEn = Utf8(Data->titleText.en);
 		Ui.PauseKn = Utf8(Data->pauseText.kn); Ui.PauseEn = Utf8(Data->pauseText.en); Ui.EndKn = Utf8(Data->endText.kn); Ui.EndEn = Utf8(Data->endText.en); Ui.EndLore = Utf8(Data->endLore);
 	}
 	if (!LoadError.IsEmpty()) { UE_LOG(LogTemp, Error, TEXT("Bhasma: %s"), *LoadError); Ui.Status = LoadError; }
@@ -456,9 +485,43 @@ void ABhController::GatherInput(float Delta, double& PadLookX, double& PadLookY,
 	In.moveX = mx; In.moveY = my; In.sprint = Sprint; In.block = Block;
 }
 
+// The start menu: left and right choose a level; confirming one that is not loaded loads it.
+// It works on the input GatherInput has just mapped, as main.js does on the title, and takes every press out
+// of the simulation's input so that each is acted on once: here.
+void ABhController::PickLevel() {
+	bh::Input& In = Sim->input;
+	if (bStartQueued) return; // this level was confirmed; the next simulation step starts it
+	const unsigned Pressed = In.pressed; In.pressed = 0;
+	const int32 Dir = (Pressed & bh::A_targetRight) || (In.moveX > 0.6 && !bSelHeld) ? 1 : (Pressed & bh::A_targetLeft) || (In.moveX < -0.6 && !bSelHeld) ? -1 : 0;
+	bSelHeld = FMath::Abs(In.moveX) > 0.4;
+	const std::vector<bh::LevelName>& Ls = Data->levels;
+	int32 At = 0;
+	for (int32 i = 0; i < int32(Ls.size()); i++) if (Ls[size_t(i)].id == Chosen) At = i;
+	if (Dir != 0 && !Ls.empty()) Chosen = Ls[size_t(FMath::Clamp(At + Dir, 0, int32(Ls.size()) - 1))].id;
+	if (Pressed & (bh::A_confirm | bh::A_interact | bh::A_light | bh::A_pause)) {
+		if (Chosen == Level) { In.press(bh::A_confirm); bStartQueued = true; }
+		else Travel(Chosen, true);
+	}
+}
+
+void ABhController::Travel(int32 ToLevel, bool bGo) {
+	if (bTravelling) return;
+	bTravelling = true; GNextLevel = ToLevel; GNextGo = bGo;
+	Ui.Fade = 1.f;
+	UGameplayStatics::OpenLevel(this, FName(TEXT("/Engine/Maps/Entry")));
+}
+
 void ABhController::HandleEvents() {
 	for (const bh::GameEvent& E : Sim->events) {
 		if (E.type == bh::GameEvent::DeniedStamina) Ui.StamFlash = 1.f;
+		else if (E.type == bh::GameEvent::Strike) {
+			StrikeAge = 0;
+			StrikeMesh->SetWorldLocation(ToUE(E.pos) + FVector(0, 0, 900)); StrikeMesh->SetWorldScale3D(FVector(0.3f, 0.3f, 18.f));
+			StrikeLight->SetWorldLocation(ToUE(E.pos) + FVector(0, 0, 250));
+			int32 Best = 0; for (int32 i = 1; i < RingAge.Num(); i++) if (RingAge[i] > RingAge[Best]) Best = i;
+			RingAge[Best] = 0; RingRadius[Best] = float(E.a);
+			RingMeshes[Best]->SetWorldLocation(ToUE(E.pos) + FVector(0, 0, 4));
+		}
 		else if (E.type == bh::GameEvent::DeniedSoma) Ui.SomaFlash = 1.f;
 		else if (E.type == bh::GameEvent::Rumble && !Bot) PlayDynamicForceFeedback(float(FMath::Max(E.a, E.b)), float(E.c / 1000.0), true, true, true, true);
 		else if (E.type == bh::GameEvent::Ring) {
@@ -470,7 +533,7 @@ void ABhController::HandleEvents() {
 }
 
 void ABhController::UpdateFigure(FBhFigure& F, const bh::V3* Rig, const bh::V3& Feet, bool bVisible, float Flash, float Glow, float Shrink) {
-	for (UStaticMeshComponent* C : { F.Body, F.Head, F.Weapon, F.ArmL, F.ArmR, F.Off }) C->SetVisibility(bVisible);
+	for (UStaticMeshComponent* C : { F.Body, F.Head, F.Weapon, F.ArmL, F.ArmR, F.Off, F.Head2, F.Head3 }) if (C) C->SetVisibility(bVisible);
 	if (!bVisible) return;
 	const bh::V3 Chest = Rig[bh::TP_chest], Head = Rig[bh::TP_head];
 	const double R = FMath::Max(0.1, (Head - Chest).len() * 0.62) * Shrink; // torso radius from the rig's own proportions
@@ -479,6 +542,12 @@ void ABhController::UpdateFigure(FBhFigure& F, const bh::V3* Rig, const bh::V3& 
 	F.Body->SetWorldLocationAndRotation((P0 + P1) * 0.5, FRotationMatrix::MakeFromZ(D.GetSafeNormal(1e-4, FVector::UpVector)).Rotator());
 	F.Body->SetWorldScale3D(FVector(R * 2.0, R * 2.0, FMath::Max(D.Size(), 5.0) / 100.0));
 	F.Head->SetWorldLocation(ToUE(Head)); F.Head->SetWorldScale3D(FVector(R * 1.4));
+	if (F.Head2 && F.Head3) { // two more heads, one at each shoulder
+		FVector Side = ToUE(Rig[bh::TP_handR]) - ToUE(Rig[bh::TP_handL]); Side.Z = 0;
+		Side = Side.GetSafeNormal(1e-4, FVector::RightVector) * (R * 125.0);
+		F.Head2->SetWorldLocation(ToUE(Head) + Side - FVector(0, 0, R * 25.0)); F.Head2->SetWorldScale3D(FVector(R * 1.15));
+		F.Head3->SetWorldLocation(ToUE(Head) - Side - FVector(0, 0, R * 25.0)); F.Head3->SetWorldScale3D(FVector(R * 1.15));
+	}
 	Segment(F.Weapon, Rig[bh::TP_wBase], Rig[bh::TP_wTip], F.bClaws ? 0.03f : F.Thick, F.bClaws ? 0.03f : F.Thick * 0.4f);
 	Segment(F.ArmR, Chest, Rig[bh::TP_handR], float(R * 0.5));
 	Segment(F.ArmL, Chest, Rig[bh::TP_handL], float(R * 0.5));
@@ -513,7 +582,24 @@ void ABhController::UpdateUi() {
 	Ui.BigKn = Utf8(H.bigKn); Ui.BigEn = Utf8(H.bigEn); Ui.BigA = float(H.bigT);
 	Ui.bBoss = H.bossOn; Ui.BossName = Utf8(H.bossName); Ui.BossHp = float(H.bossHp);
 	Ui.Fade = float(W.fade);
-	Ui.StartLine = Ui.bTitle ? (bPad ? TEXT("Press [A] to rise") : TEXT("Press [Enter] to rise")) : Ui.bPause ? (bPad ? TEXT("Press [Menu] to return") : TEXT("Press [Esc] to return")) : Ui.bEnd ? (bPad ? TEXT("Thank you for playing the first level. Press [A] to keep wandering.") : TEXT("Thank you for playing the first level. Press [Enter] to keep wandering.")) : TEXT("");
+	const TCHAR* Ok = bPad ? TEXT("[A]") : TEXT("[Enter]");
+	Ui.StartLine.Reset(); Ui.LevelLine.Reset(); Ui.LevelKeys.Reset();
+	if (Ui.bTitle) {
+		Ui.StartLine = FString::Printf(TEXT("Press %s to rise"), Ok);
+		// the start menu: every level, the chosen one in brackets, and that level's name and lore above
+		for (const bh::LevelName& L : Data->levels) {
+			const FString One = Utf8(L.num) + TEXT("  ") + Utf8(L.kn);
+			Ui.LevelLine += (Ui.LevelLine.IsEmpty() ? TEXT("") : TEXT("          ")) + (L.id == Chosen ? TEXT("[ ") + One + TEXT(" ]") : One);
+			if (L.id == Chosen) { Ui.TitleSub = Utf8(L.name); Ui.TitleLore = Clean(L.lore); }
+		}
+		if (Data->levels.size() > 1) Ui.LevelKeys = bPad ? TEXT("D-pad left and right to choose a level") : TEXT("[A] and [D] to choose a level");
+	} else if (Ui.bPause) Ui.StartLine = bPad ? TEXT("Press [Menu] to return") : TEXT("Press [Esc] to return");
+	else if (Ui.bEnd) {
+		FString Next;
+		for (const bh::LevelName& L : Data->levels) if (L.id == Data->nextLevel) Next = Utf8(L.name);
+		Ui.StartLine = Next.IsEmpty() ? FString::Printf(TEXT("Thank you for playing. Press %s to keep wandering."), Ok) : FString::Printf(TEXT("Press %s to go on to %s."), Ok, *Next);
+	}
+	if (bTravelling) Ui.Fade = 1.f;
 	Ui.EndStats.Reset();
 	for (const auto& S : H.endStats) Ui.EndStats += FString::Printf(TEXT("%s%s  %s"), Ui.EndStats.IsEmpty() ? TEXT("") : TEXT("      "), *Utf8(S.second), *Utf8(S.first));
 	Ui.bLock = false;
@@ -524,7 +610,8 @@ void ABhController::UpdateUi() {
 			Ui.LockPos = Px / FMath::Max(Scale, 0.01f); Ui.bLock = true;
 		}
 	}
-	if (Bot) Ui.Status = FString::Printf(TEXT("bot %s x%d   %.0f s   deaths %d   kills %d"), *BotSkill, Speed, SimSeconds, Bot->deaths, W.kills);
+	if (Bot && bDemo) Ui.Status = FString::Printf(TEXT("Demo \u00B7 the bot is playing (%s)"), *BotSkill);
+	else if (Bot) Ui.Status = FString::Printf(TEXT("level %d   bot %s x%d   %.0f s   deaths %d   kills %d"), Level, *BotSkill, Speed, SimSeconds, Bot->deaths, W.kills);
 }
 
 void ABhController::UpdateView(float Delta) {
@@ -561,9 +648,16 @@ void ABhController::UpdateView(float Delta) {
 	StainMesh->SetVisibility(W.stain.on);
 	if (W.stain.on) StainMesh->SetWorldLocation(ToUE(W.stain.pos) + FVector(0, 0, 30));
 	// projectiles
-	int32 Arrow = 0; bool bWave = false;
+	int32 Arrow = 0, Mark = 0; bool bWave = false;
 	for (const bh::Projectile& Pr : W.proj.list) {
-		if (Pr.wave) {
+		if (Pr.bolt) { // the mark tightens as the strike nears
+			if (Mark < BoltMarks.Num()) {
+				const float R = float(Pr.r * (0.55 + 0.45 * FMath::Min(1.0, Pr.life / 0.6))) * 2.f;
+				BoltMarks[Mark]->SetVisibility(true);
+				BoltMarks[Mark]->SetWorldLocation(ToUE(Pr.pos) + FVector(0, 0, 5)); BoltMarks[Mark]->SetWorldScale3D(FVector(R, R, 0.02f));
+				Mark++;
+			}
+		} else if (Pr.wave) {
 			bWave = true;
 			const bh::V3 Side(-Pr.dir.z, 0, Pr.dir.x);
 			Segment(WaveMesh, Pr.pos + Side * -1.7 + bh::V3(0, 0.5, 0), Pr.pos + Side * 1.7 + bh::V3(0, 0.5, 0), 0.5f, 1.0f);
@@ -575,6 +669,10 @@ void ABhController::UpdateView(float Delta) {
 		}
 	}
 	for (int32 i = Arrow; i < ArrowMeshes.Num(); i++) ArrowMeshes[i]->SetVisibility(false);
+	for (int32 i = Mark; i < BoltMarks.Num(); i++) BoltMarks[i]->SetVisibility(false);
+	StrikeAge += Delta;
+	StrikeMesh->SetVisibility(StrikeAge < 0.22f);
+	StrikeLight->SetIntensity(StrikeAge < 0.22f ? 150.f * float(FireScale) * (1.f - StrikeAge / 0.22f) : 0.f);
 	WaveMesh->SetVisibility(bWave); WaveLight->SetIntensity(bWave ? 50.f * float(FireScale) : 0.f);
 	// area-attack rings
 	for (int32 i = 0; i < RingMeshes.Num(); i++) {
@@ -600,13 +698,29 @@ void ABhController::UpdateView(float Delta) {
 
 void ABhController::PlayerTick(float Delta) {
 	Super::PlayerTick(Delta);
-	if (!Sim || bFinished) return;
+	if (!Sim || bFinished || bTravelling) return;
+	// test hook for the smoke run: leave for another level as the start menu would, once
+	int32 TravelTo = 0;
+	if (!GTravelTested && FParse::Value(FCommandLine::Get(), TEXT("BhasmaTravelTo="), TravelTo) && TravelTo != Level) { GTravelTested = true; Travel(TravelTo, true); return; }
 	Frames++; FrameMsSum += Delta * 1000.0; FrameMsMax = FMath::Max(FrameMsMax, double(Delta) * 1000.0);
 
 	double PadX = 0, PadY = 0, MouseX = 0, MouseY = 0;
 	int32 Steps = 0;
 	if (Bot) Steps = Speed;
-	else GatherInput(Delta, PadX, PadY, MouseX, MouseY);
+	else {
+		GatherInput(Delta, PadX, PadY, MouseX, MouseY);
+		if (Sim->state == bh::WState::Title) {
+			// test hook for the smoke run: work the start menu as a player would, one press a second, until that level is chosen and confirmed
+			int32 Want = 0;
+			if (!GTravelTested && FParse::Value(FCommandLine::Get(), TEXT("BhasmaMenuTest="), Want) && (MenuTestT += Delta) > 1.f) {
+				MenuTestT = 0;
+				Sim->input.press(Chosen == Want ? bh::A_confirm : Chosen < Want ? bh::A_targetRight : bh::A_targetLeft);
+				if (Chosen == Want) GTravelTested = true;
+			}
+			PickLevel();
+			if (bTravelling) { UpdateUi(); return; }
+		}
+	}
 	PendingMouseX += MouseX; PendingMouseY += MouseY;
 	if (!Bot || Speed == 1) { Acc += FMath::Min(double(Delta), 0.05); Steps = int32(FMath::FloorToDouble(Acc / StepDt + 1e-6)); Acc -= Steps * StepDt; }
 	for (int32 i = 0; i < Steps && !bFinished; i++) {
@@ -616,9 +730,16 @@ void ABhController::PlayerTick(float Delta) {
 		SimSeconds += StepDt;
 		if (Sim->bossState > 0) bBossSeen = true;
 		HandleEvents();
-		if (Bot && (Bot->done || (MaxSeconds > 0 && SimSeconds >= MaxSeconds))) { UpdateView(Delta); Finish(!ReportName.IsEmpty()); return; }
+		if (Bot && (Bot->done || (MaxSeconds > 0 && SimSeconds >= MaxSeconds))) {
+			if (bDemo && ReportName.IsEmpty()) { // the demo is over: the controls go back to the player, as in the web game
+				delete Bot; Bot = nullptr; Speed = 1; Acc = 0; Sim->input = bh::Input(); Ui.Status.Reset();
+				break;
+			}
+			UpdateView(Delta); Finish(!ReportName.IsEmpty()); return;
+		}
 	}
 	UpdateView(Delta);
+	if (Sim->state == bh::WState::Leaving) { Travel(Data->nextLevel, true); return; } // the end screen was confirmed: on to the next level
 	const bool bPaused = Sim->state == bh::WState::Pause;
 	if (!Bot && bPaused != bShowMouseCursor) {
 		bShowMouseCursor = bPaused;
@@ -659,8 +780,8 @@ void ABhController::Finish(bool bWriteReport) {
 	if (bWriteReport) {
 		FString Failures;
 		for (const FString& F : Fail) Failures += FString::Printf(TEXT("%s\"%s\""), Failures.IsEmpty() ? TEXT("") : TEXT(", "), *F.ReplaceCharWithEscapedChar());
-		const FString Json = FString::Printf(TEXT("{\n \"passed\": %s,\n \"failures\": [%s],\n \"simSeconds\": %.1f,\n \"frames\": %d,\n \"avgFrameMs\": %.2f,\n \"maxFrameMs\": %.1f,\n \"stepsPerFrame\": %d,\n \"meshes\": %d,\n \"lights\": %d,\n \"bossFightSeen\": %s,\n \"bot\": %s\n}\n"),
-			Fail.Num() ? TEXT("false") : TEXT("true"), *Failures, SimSeconds, Frames, AvgMs, FrameMsMax, Speed, PartsLoaded, Lights.Num(), bBossSeen ? TEXT("true") : TEXT("false"), *BotJson);
+		const FString Json = FString::Printf(TEXT("{\n \"passed\": %s,\n \"level\": %d,\n \"failures\": [%s],\n \"simSeconds\": %.1f,\n \"frames\": %d,\n \"avgFrameMs\": %.2f,\n \"maxFrameMs\": %.1f,\n \"stepsPerFrame\": %d,\n \"meshes\": %d,\n \"lights\": %d,\n \"bossFightSeen\": %s,\n \"bot\": %s\n}\n"),
+			Fail.Num() ? TEXT("false") : TEXT("true"), Level, *Failures, SimSeconds, Frames, AvgMs, FrameMsMax, Speed, PartsLoaded, Lights.Num(), bBossSeen ? TEXT("true") : TEXT("false"), *BotJson);
 		const FString Dir = FPaths::ProjectSavedDir() / TEXT("BhasmaReview");
 		IFileManager::Get().MakeDirectory(*Dir, true);
 		FFileHelper::SaveStringToFile(Json, *(Dir / ReportName), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);

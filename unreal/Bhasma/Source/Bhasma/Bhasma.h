@@ -43,10 +43,12 @@ struct FBhUi {
 	FVector2D LockPos = FVector2D::ZeroVector;
 	FString Prompt, Hint, AreaKn, AreaEn, BigKn, BigEn, BossName, EndStats, Status;
 	FString TitleKn, TitleEn, TitleSub, TitleLore, PauseKn, PauseEn, EndKn, EndEn, EndLore, StartLine;
+	FString LevelLine, LevelKeys; // the start menu's list of levels and how to choose one
 };
 
 struct FBhFigure {
 	UStaticMeshComponent *Body = nullptr, *Head = nullptr, *Weapon = nullptr, *ArmL = nullptr, *ArmR = nullptr, *Off = nullptr;
+	UStaticMeshComponent *Head2 = nullptr, *Head3 = nullptr; // the three-headed boss
 	UMaterialInstanceDynamic *Skin = nullptr, *HeadMat = nullptr;
 	FLinearColor Base = FLinearColor::Gray;
 	float Thick = 0.05f;
@@ -81,15 +83,19 @@ private:
 	TArray<float> LightBase;
 	TArray<UStaticMeshComponent*> FireGlows, PickupMeshes, ArrowMeshes, RingMeshes;
 	TArray<float> RingAge, RingRadius;
-	UStaticMeshComponent *GateMesh = nullptr, *StainMesh = nullptr, *WaveMesh = nullptr;
-	UPointLightComponent* WaveLight = nullptr;
+	UStaticMeshComponent *GateMesh = nullptr, *StainMesh = nullptr, *WaveMesh = nullptr, *StrikeMesh = nullptr;
+	UPointLightComponent *WaveLight = nullptr, *StrikeLight = nullptr;
+	TArray<UStaticMeshComponent*> BoltMarks; // where a bolt from the sky is about to land
+	float StrikeAge = 9, MenuTestT = 0;
 	TArray<FBhFigure> Figures; // [0] is the player, then the enemies in spawn order
 	int32 PartsLoaded = 0, PartsExpected = 0;
 
 	// run options (command line) and bookkeeping for the automated runs
 	FString BotSkill, ReportName;
-	bool bFromWell = false, bPad = false, bFinished = false;
+	bool bFromWell = false, bPad = false, bFinished = false, bTravelling = false, bSelHeld = false, bStartQueued = false;
+	bool bDemo = false; // -BhasmaDemo: the bot plays for show, then hands the controls back
 	int32 Speed = 1, Frames = 0;
+	int32 Level = 1, Chosen = 1; // the level this map load is running, and the one picked on the start menu
 	double Exposure = -1.5, PendingMouseX = 0, PendingMouseY = 0, Acc = 0, SimSeconds = 0, MaxSeconds = 0, ShotAt = -1, ExitAt = -1, FrameMsSum = 0, FrameMsMax = 0, BHeld = 0, FireScale = 0.6, FlickerT = 0;
 	bool bBWasDown = false, bShotDone = false, bStickFlick = false, bBossSeen = false;
 
@@ -100,6 +106,8 @@ private:
 	UMaterialInstanceDynamic* MakeMat(const FLinearColor& Color, const FLinearColor& Glow = FLinearColor::Black, float Rough = 0.85f);
 	void GatherInput(float Delta, double& PadLookX, double& PadLookY, double& MouseLookX, double& MouseLookY);
 	void HandleEvents();
+	void PickLevel();
+	void Travel(int32 ToLevel, bool bGo);
 	void UpdateView(float Delta);
 	void UpdateFigure(FBhFigure& F, const bh::V3* Rig, const bh::V3& Feet, bool bVisible, float Flash, float Glow, float Shrink);
 	void UpdateUi();

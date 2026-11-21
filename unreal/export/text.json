@@ -4,20 +4,6 @@
   "display": "Rozha One",
   "body": "Eczar 400/600"
  },
- "areas": [
-  [
-   "ರುದ್ರಭೂಮಿ",
-   "The Burning Ground"
-  ],
-  [
-   "ದೇಗುಲದ ಅಂಗಳ",
-   "Forecourt of the Fallen Temple"
-  ],
-  [
-   "ಕಲ್ಯಾಣಿ",
-   "The Sunken Kalyani"
-  ]
- ],
  "big": {
   "kindled": [
    "ಹೋಮಾಗ್ನಿ ಪ್ರಜ್ವಲಿಸಿತು",
@@ -32,52 +18,28 @@
    "Rakshasa Slain"
   ]
  },
- "bossKn": "ಧೂಮ್ರಾಕ್ಷ",
- "hints": [
-  {
-   "x": 0,
-   "z": 0.5,
-   "r": 4.4,
-   "t": "Kindle the homa fire with {interact}.<br>Fire remembers you. Fall, and you rise where it burns."
-  },
-  {
-   "x": 1.2,
-   "z": -12.5,
-   "r": 3.6,
-   "t": "{light} Light attack, chained up to three &nbsp;·&nbsp; {heavy} Heavy attack<br>Every swing spends stamina. One who has not seen you can be struck down hard."
-  },
-  {
-   "x": 0.5,
-   "z": -23.5,
-   "r": 3.6,
-   "t": "{dodge} Roll through a blow &nbsp;·&nbsp; {block} Raise your shield<br>{sprint} to sprint"
-  },
-  {
-   "x": -1.5,
-   "z": -37,
-   "r": 3.4,
-   "t": "{lock} Lock on to a foe &nbsp;·&nbsp; {heal} Drink tirtha to mend"
-  },
-  {
-   "x": 0,
-   "z": -48.6,
-   "r": 3.2,
-   "t": "A raised shield turns light blows.<br>Break it with {heavy}, or step around it."
-  }
- ],
  "title": {
   "kn": "ಭಸ್ಮ",
-  "h1": "BHASMA",
-  "sub": "The Sunken Kalyani",
-  "lore": "Tulunadu, between the Ghats and the sea. Khara's host has put out the fires below Kroda's hill, and something with smoke for eyes squats in the sage's tirtha.You burned on this ground once already. The ash remembers."
+  "h1": "BHASMA"
  },
  "pause": {
   "kn": "ವಿರಾಮ",
   "h2": "Paused"
  },
- "end": {
-  "kn": "ಅಧರ್ಮ ನಾಶ",
-  "h2": "The Smoke-Eyed is unmade",
-  "lore": "The tirtha runs clear again, and a lamp burns on Kroda's hill. Khara and Ratta still walk the Ghats; they are not yours to kill."
- }
+ "levels": [
+  {
+   "id": 1,
+   "num": "I",
+   "kn": "ಕಲ್ಯಾಣಿ",
+   "name": "The Sunken Kalyani",
+   "lore": "Tulunadu, between the Ghats and the sea. Khara's host has put out the fires below Kroda's hill, and something with smoke for eyes squats in the sage's tirtha.<br>You burned on this ground once already. The ash remembers."
+  },
+  {
+   "id": 2,
+   "num": "II",
+   "kn": "ಕ್ರೋಡಗಿರಿ",
+   "name": "Kroda's Hill",
+   "lore": "The tirtha runs clear, but the lamp on Kroda's hill is not the sage's. Above the drowned fields a stair climbs to his penance ground, and what keeps it now has three heads and one spear.<br>Climb. The ash has not finished with you."
+  }
+ ]
 }

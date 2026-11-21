@@ -1,0 +1,14 @@
+{
+ "passed": true,
+ "level": 2,
+ "failures": [],
+ "simSeconds": 6.0,
+ "frames": 359,
+ "avgFrameMs": 17.25,
+ "maxFrameMs": 217.2,
+ "stepsPerFrame": 1,
+ "meshes": 23,
+ "lights": 35,
+ "bossFightSeen": false,
+ "bot": null
+}

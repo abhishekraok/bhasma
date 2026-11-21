@@ -3,8 +3,9 @@
     UnrealEditor-Cmd <uproject> -run=pythonscript -script=<absolute path>/build_content.py -unattended -nosplash
 
 Run it after `npm run export` and after the editor module is built. It writes Content/Bhasma/assets.json, the
-list of meshes the game loads; judge the step by that file, not by the editor's exit code.
+list of meshes the game loads for each level; judge the step by that file, not by the editor's exit code.
 Every connect and import is asserted: editor Python otherwise fails without a word.
+Meshes go to /Game/Scene/L<level>/<part>; unreal/build.ps1 empties /Game/Scene first, so nothing stale is cooked.
 """
 import json
 import os
@@ -17,7 +18,9 @@ AT = unreal.AssetToolsHelpers.get_asset_tools()
 MEL = unreal.MaterialEditingLibrary
 EAL = unreal.EditorAssetLibrary
 MATERIALS = '/Game/BhMaterials'
-parts = json.load(open(os.path.join(EXPORT, 'parts.json'), encoding='utf8'))
+LEVELS = json.load(open(os.path.join(EXPORT, 'manifest.json'), encoding='utf8'))['levels']
+# every part of every level, each remembering its level
+parts = [dict(p, level=n) for n in LEVELS for p in json.load(open(os.path.join(EXPORT, f'l{n}', 'parts.json'), encoding='utf8'))]
 if os.path.exists(OUT):
     os.remove(OUT)
 
@@ -114,11 +117,11 @@ def pipelines():
 keep = pipelines()
 tasks = []
 for part in parts:
-    source = os.path.join(EXPORT, part['file'])
+    source = os.path.join(EXPORT, f"l{part['level']}", part['file'])
     assert os.path.isfile(source), f'Missing {source}: run `npm run export`'
     t = unreal.AssetImportTask()
     t.filename = source
-    t.destination_path = '/Game/Scene/' + part['name']
+    t.destination_path = f"/Game/Scene/L{part['level']}/{part['name']}"
     t.automated = True
     t.replace_existing = True
     t.save = True
@@ -126,10 +129,10 @@ for part in parts:
     tasks.append(t)
 AT.import_asset_tasks(tasks)
 
-listed = []
+listed = {str(n): [] for n in LEVELS}
 for part, t in zip(parts, tasks):
     meshes = [p for p in t.imported_object_paths if isinstance(unreal.load_asset(p), unreal.StaticMesh)]
-    assert len(meshes) == 1, f"{part['name']}: expected one static mesh, got {list(t.imported_object_paths)}"
+    assert len(meshes) == 1, f"level {part['level']} {part['name']}: expected one static mesh, got {list(t.imported_object_paths)}"
     mesh = unreal.load_asset(meshes[0])
     slots = list(mesh.static_materials)
     assert slots, part['name']
@@ -138,11 +141,11 @@ for part, t in zip(parts, tasks):
     mesh.set_editor_property('static_materials', slots)
     assert EAL.save_loaded_asset(mesh), part['name']
     bounds = mesh.get_bounding_box()
-    listed.append({'name': part['name'], 'kind': part['kind'], 'zone': part['zone'], 'asset': mesh.get_path_name(), 'triangles': part['triangles'],
-                   'boundsCm': [[bounds.min.x, bounds.min.y, bounds.min.z], [bounds.max.x, bounds.max.y, bounds.max.z]]})
-    print('MESH', part['name'], mesh.get_path_name(), bounds.min, bounds.max)
+    listed[str(part['level'])].append({'name': part['name'], 'kind': part['kind'], 'zone': part['zone'], 'asset': mesh.get_path_name(), 'triangles': part['triangles'],
+                                       'boundsCm': [[bounds.min.x, bounds.min.y, bounds.min.z], [bounds.max.x, bounds.max.y, bounds.max.z]]})
+    print('MESH', part['level'], part['name'], mesh.get_path_name(), bounds.min, bounds.max)
 
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 with open(OUT, 'w', encoding='utf8') as f:
-    json.dump({'parts': listed, 'materials': [m.get_path_name() for m in (vertex, backdrop, solid)]}, f, indent=1)
-print('CONTENT built', len(listed), 'meshes ->', OUT)
+    json.dump({'levels': listed, 'materials': [m.get_path_name() for m in (vertex, backdrop, solid)]}, f, indent=1)
+print('CONTENT built', len(parts), 'meshes ->', OUT)

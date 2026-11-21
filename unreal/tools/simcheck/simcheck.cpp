@@ -1,7 +1,10 @@
 // Standalone checks of the simulation core, with no Unreal involved:
-//   simcheck <export dir> <out dir> [--golden] [--bot <runs>] [--skills novice,average,good] [--seed <n>]
-// --golden compares the C++ level functions with the web game's recorded answers (unreal/export/golden.json).
+//   simcheck <export dir> <out dir> [--level <n>] [--golden] [--flow] [--bot <runs>] [--skills novice,average,good] [--seed <n>]
+// --flow plays the boss fight from the last fire and checks the end of the level: the end screen comes up, and
+// confirming it leaves for the next level, or returns to play after the last level.
+// --golden compares the C++ level functions with the web game's recorded answers (unreal/export/l<n>/golden.json).
 // --bot plays the level with the ported bot and writes one record per run in the web baseline's format.
+// Level 1 writes m1-golden.json and m1-bot.json into the out dir, level n writes l<n>-golden.json and l<n>-bot.json.
 #include "../../Bhasma/Source/Bhasma/Sim/BhCore.h"
 #include "../../Bhasma/Source/Bhasma/Sim/BhLevel.h"
 #ifndef SIMCHECK_LEVEL_ONLY
@@ -22,12 +25,15 @@ static bool loadJson(const std::string& path, Json& out) {
 }
 static std::string num(double v) { char b[64]; std::snprintf(b, sizeof b, "%.9g", v); return b; }
 
-static bool golden(const std::string& dir, const std::string& outDir) {
+static std::string tagOf(int level) { return level == 1 ? "m1" : "l" + std::to_string(level); }
+static std::string levelDir(const std::string& dir, int level) { return dir + "/l" + std::to_string(level); }
+
+static bool golden(const std::string& dir, const std::string& outDir, int level) {
 	Json jl, jg; std::string err;
-	if (!loadJson(dir + "/level.json", jl) || !loadJson(dir + "/golden.json", jg)) return false;
+	if (!loadJson(levelDir(dir, level) + "/level.json", jl) || !loadJson(levelDir(dir, level) + "/golden.json", jg)) return false;
 	Level lv;
 	if (!lv.load(jl, &err)) { std::printf("%s\n", err.c_str()); return false; }
-	double eHeight = 0, eTerrain = 0, eWalk = 0, eResolve = 0, eRay = 0; int zoneBad = 0, camBad = 0;
+	double eHeight = 0, eTerrain = 0, eWalk = 0, eResolve = 0, eRay = 0; int zoneBad = 0, camBad = 0, arrowBad = 0;
 	for (const Json& r : jg["height"]["rows"].arr) {
 		const double x = r[size_t(0)].n(), z = r[size_t(1)].n();
 		eHeight = maxd(eHeight, std::fabs(lv.height(x, z) - r[size_t(2)].n()));
@@ -42,25 +48,27 @@ static bool golden(const std::string& dir, const std::string& outDir) {
 		eResolve = maxd(eResolve, maxd(std::fabs(x - r[size_t(4)].n()), std::fabs(z - r[size_t(5)].n())));
 	}
 	lv.gateOn = false;
-	for (const Json& r : jg["camOK"]["rows"].arr)
+	for (const Json& r : jg["camOK"]["rows"].arr) {
 		if (lv.camOK(r[size_t(0)].n(), r[size_t(1)].n(), r[size_t(2)].n()) != (r[size_t(3)].n() != 0)) camBad++;
+		if (lv.arrowStop(r[size_t(0)].n(), r[size_t(1)].n(), r[size_t(2)].n()) != (r[size_t(4)].n() != 0)) arrowBad++;
+	}
 	for (const Json& r : jg["camRay"]["rows"].arr)
 		eRay = maxd(eRay, std::fabs(lv.camRay(V3(r[size_t(0)].n(), r[size_t(1)].n(), r[size_t(2)].n()), V3(r[size_t(3)].n(), r[size_t(4)].n(), r[size_t(5)].n())) - r[size_t(6)].n()));
 	const double tol = 1e-4;
-	const bool pass = eHeight <= tol && eTerrain <= tol && eWalk <= tol && eResolve <= tol && eRay <= tol && zoneBad == 0 && camBad == 0;
+	const bool pass = eHeight <= tol && eTerrain <= tol && eWalk <= tol && eResolve <= tol && eRay <= tol && zoneBad == 0 && camBad == 0 && arrowBad == 0;
 	const size_t points = jg["height"]["rows"].size() + jg["resolve"]["rows"].size() + jg["camOK"]["rows"].size() + jg["camRay"]["rows"].size();
-	const std::string out = std::string("{\n \"passed\": ") + (pass ? "true" : "false") + ",\n \"points\": " + std::to_string(points) + ",\n \"toleranceMetres\": " + num(tol)
+	const std::string out = std::string("{\n \"passed\": ") + (pass ? "true" : "false") + ",\n \"level\": " + std::to_string(level) + ",\n \"points\": " + std::to_string(points) + ",\n \"toleranceMetres\": " + num(tol)
 		+ ",\n \"maxError\": {\"height\": " + num(eHeight) + ", \"terrain\": " + num(eTerrain) + ", \"walkDistance\": " + num(eWalk) + ", \"pushOut\": " + num(eResolve) + ", \"cameraRay\": " + num(eRay)
-		+ "},\n \"mismatches\": {\"zone\": " + std::to_string(zoneBad) + ", \"cameraClear\": " + std::to_string(camBad) + "}\n}\n";
+		+ "},\n \"mismatches\": {\"zone\": " + std::to_string(zoneBad) + ", \"cameraClear\": " + std::to_string(camBad) + ", \"arrowStop\": " + std::to_string(arrowBad) + "}\n}\n";
 	std::printf("%s", out.c_str());
-	writeTextFile(outDir + "/m1-golden.json", out);
+	writeTextFile(outDir + "/" + tagOf(level) + "-golden.json", out);
 	return pass;
 }
 
 #ifndef SIMCHECK_LEVEL_ONLY
-static bool botRuns(const std::string& dir, const std::string& outDir, int runs, const std::string& skills, uint32_t seed0) {
+static bool botRuns(const std::string& dir, const std::string& outDir, int level, int runs, const std::string& skills, uint32_t seed0) {
 	Json jl, jc, js, jt;
-	if (!loadJson(dir + "/level.json", jl) || !loadJson(dir + "/combat.json", jc) || !loadJson(dir + "/sweeps.json", js) || !loadJson(dir + "/text.json", jt)) return false;
+	if (!loadJson(levelDir(dir, level) + "/level.json", jl) || !loadJson(dir + "/combat.json", jc) || !loadJson(dir + "/sweeps.json", js) || !loadJson(dir + "/text.json", jt)) return false;
 	std::string err;
 	GameData data;
 	if (!data.load(jl, jc, js, jt, &err)) { std::printf("%s\n", err.c_str()); return false; }
@@ -82,26 +90,57 @@ static bool botRuns(const std::string& dir, const std::string& outDir, int runs,
 		out += "\n  ]";
 	}
 	out += "\n }\n}\n";
-	writeTextFile(outDir + "/m1-bot.json", out);
+	const std::string file = outDir + "/" + tagOf(level) + "-bot.json";
+	writeTextFile(file, out);
 	const double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
-	std::printf("bot: %d runs per skill written to %s/m1-bot.json in %.1f s%s\n", runs, outDir.c_str(), secs, ok ? "" : " (stuck, NaN or out-of-bounds seen)");
+	std::printf("bot: level %d, %d runs per skill written to %s in %.1f s%s\n", level, runs, file.c_str(), secs, ok ? "" : " (stuck, NaN or out-of-bounds seen)");
 	return ok;
 }
 #endif
 
+#ifndef SIMCHECK_LEVEL_ONLY
+static bool flow(const std::string& dir, int level) {
+	Json jl, jc, js, jt; std::string err;
+	if (!loadJson(levelDir(dir, level) + "/level.json", jl) || !loadJson(dir + "/combat.json", jc) || !loadJson(dir + "/sweeps.json", js) || !loadJson(dir + "/text.json", jt)) return false;
+	GameData data;
+	if (!data.load(jl, jc, js, jt, &err)) { std::printf("%s\n", err.c_str()); return false; }
+	const double dt = 1.0 / 60;
+	for (uint32_t seed = 1; seed <= 20; seed++) { // the first run in which the bot wins
+		World w(data, seed);
+		Bot bot(w, "good", seed * 31u);
+		bot.fromWell = true;
+		while (!bot.done) { bot.tick(dt); w.step(dt); }
+		if (!bot.cleared()) continue;
+		w.input = Input();
+		for (int i = 0; i < 60 * 12 && w.state != WState::End; i++) w.step(dt); // the end screen comes 11 s after the boss falls
+		if (w.state != WState::End) { std::printf("flow: level %d: no end screen after the boss fell\n", level); return false; }
+		w.input.press(A_confirm); w.step(dt);
+		const WState want = data.nextLevel ? WState::Leaving : WState::Play;
+		const bool ok = w.state == want;
+		std::printf("flow: level %d: end screen, then %s: %s\n", level, data.nextLevel ? "leaves for the next level" : "back to play (the last level)", ok ? "ok" : "WRONG");
+		return ok;
+	}
+	std::printf("flow: level %d: the bot did not beat the boss in 20 tries\n", level);
+	return false;
+}
+#endif
+
 int main(int argc, char** argv) {
-	if (argc < 3) { std::printf("usage: simcheck <export dir> <out dir> [--golden] [--bot <runs>] [--skills a,b] [--seed n]\n"); return 2; }
+	if (argc < 3) { std::printf("usage: simcheck <export dir> <out dir> [--level n] [--golden] [--flow] [--bot <runs>] [--skills a,b] [--seed n]\n"); return 2; }
 	const std::string dir = argv[1], outDir = argv[2];
-	bool ok = true; int runs = 0; std::string skills = "novice,average,good"; uint32_t seed = 20261119u; bool doGolden = false;
+	bool ok = true; int runs = 0, level = 1; std::string skills = "novice,average,good"; uint32_t seed = 20261119u; bool doGolden = false, doFlow = false;
 	for (int i = 3; i < argc; i++) {
 		if (!std::strcmp(argv[i], "--golden")) doGolden = true;
+		else if (!std::strcmp(argv[i], "--flow")) doFlow = true;
+		else if (!std::strcmp(argv[i], "--level") && i + 1 < argc) level = std::atoi(argv[++i]);
 		else if (!std::strcmp(argv[i], "--bot") && i + 1 < argc) runs = std::atoi(argv[++i]);
 		else if (!std::strcmp(argv[i], "--skills") && i + 1 < argc) skills = argv[++i];
 		else if (!std::strcmp(argv[i], "--seed") && i + 1 < argc) seed = uint32_t(std::strtoul(argv[++i], nullptr, 10));
 	}
-	if (doGolden) ok = golden(dir, outDir) && ok;
+	if (doGolden) ok = golden(dir, outDir, level) && ok;
 #ifndef SIMCHECK_LEVEL_ONLY
-	if (runs > 0) ok = botRuns(dir, outDir, runs, skills, seed) && ok;
+	if (doFlow) ok = flow(dir, level) && ok;
+	if (runs > 0) ok = botRuns(dir, outDir, level, runs, skills, seed) && ok;
 #endif
 	return ok ? 0 : 1;
 }

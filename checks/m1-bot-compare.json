@@ -128,7 +128,8 @@
    "cppStuckRuns": 1,
    "webStuckRuns": 3,
    "cppNaN": 0,
-   "cppOutOfBounds": 0
+   "cppOutOfBounds": 0,
+   "stuckP": 1
   },
   "average": {
    "webRuns": 200,
@@ -254,7 +255,8 @@
    "cppStuckRuns": 2,
    "webStuckRuns": 2,
    "cppNaN": 0,
-   "cppOutOfBounds": 0
+   "cppOutOfBounds": 0,
+   "stuckP": 1
   },
   "good": {
    "webRuns": 200,
@@ -380,7 +382,8 @@
    "cppStuckRuns": 0,
    "webStuckRuns": 1,
    "cppNaN": 0,
-   "cppOutOfBounds": 0
+   "cppOutOfBounds": 0,
+   "stuckP": 1
   }
  }
 }

@@ -1,10 +1,11 @@
 {
  "passed": true,
+ "level": 1,
  "failures": [],
  "simSeconds": 409.7,
  "frames": 3074,
- "avgFrameMs": 16.96,
- "maxFrameMs": 311.6,
+ "avgFrameMs": 16.81,
+ "maxFrameMs": 237.3,
  "stepsPerFrame": 8,
  "meshes": 17,
  "lights": 29,

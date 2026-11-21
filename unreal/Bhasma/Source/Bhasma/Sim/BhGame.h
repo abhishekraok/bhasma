@@ -37,8 +37,10 @@ struct EnemyAttack {
 	std::string id, hands;
 	double dur = 0, dmg = 0, stam = 0, range = 0, minRange = 0, track = 0, track2a = 0, track2b = 0, cdLo = 0, cdHi = 0, w = 0, kb = 0;
 	double shootAt = 0, wave = 0, leap0 = 0, leap1 = 0, air0 = 0, air1 = 0;
-	bool hasMin = false, hasTrack2 = false, hasKb = false, hasStam = false, hasLeap = false, hasAir = false, hasAoe = false, heavyHit = false, closeOnly = false;
+	double track3a = 0, track3b = 0, spin0 = 0, spin1 = 0, spinAngle = 0; // a third tracking window; a turn on the spot between spin0 and spin1
+	bool hasMin = false, hasTrack2 = false, hasTrack3 = false, hasSpin = false, hasKb = false, hasStam = false, hasLeap = false, hasAir = false, hasAoe = false, heavyHit = false, closeOnly = false;
 	int phase = 0;
+	std::vector<double> bolts; // times at which a bolt from the sky is called down on the player
 	std::vector<std::pair<double, double>> act; // windows in which the weapon hurts
 	std::vector<Lunge> lunge;
 	Aoe aoe;
@@ -55,8 +57,13 @@ struct EnemyDef {
 struct HintDef { double x = 0, z = 0, r = 0; std::string text; };
 struct TextPair { std::string kn, en; };
 
+struct LevelName { int id = 0; std::string num, kn, name, lore; }; // one entry of the start menu
+
+// Everything one level needs: its own level.json plus the tables every level shares.
 struct GameData {
 	Level level; // as exported; every World starts from a copy
+	std::vector<LevelName> levels; // all levels, in order
+	int nextLevel = 0;             // the level after this one, or 0
 	double pRadius = 0, pHeight = 0, pMaxHp = 0, pMaxStam = 0, walk = 0, run = 0, sprint = 0;
 	int pSomaMax = 0;
 	RollDef roll, back;
@@ -66,9 +73,10 @@ struct GameData {
 	const Track *pBase = nullptr, *pGuard = nullptr, *pRoll = nullptr, *pBack = nullptr, *pHeal = nullptr, *pStag = nullptr, *pGBreak = nullptr, *pKd = nullptr, *pDeath = nullptr, *pRest = nullptr, *pKindle = nullptr, *pWake = nullptr;
 	std::vector<TextPair> areas;
 	TextPair bigKindled, bigDeath, bigSlain, titleText, pauseText, endText;
-	std::string bossKn, titleSub, titleLore, endLore;
+	std::string bossKn, phase2Hint, endLore;
 	std::vector<HintDef> hints;
 
+	// level: l<N>/level.json; the other three are shared by every level
 	bool load(const Json& level, const Json& combat, const Json& sweeps, const Json& text, std::string* err);
 };
 
@@ -148,14 +156,14 @@ struct Enemy {
 	std::string kind;
 	V3 pos, vel, knock;
 	double yaw = 0, radius = 0, height = 0, hp = 0, poise = 0, guardHp = 0, poiseT = 0, t = 0, ts = 1, cd = 0, pickT = 0, stuckT = 0, sideT = 0, sideDir = 1, strafe = 1, strafeT = 0;
-	double alertSoon = 0, leapDist = 0, dmgTaken = 1, blockJolt = 0;
+	double alertSoon = 0, leapDist = 0, dmgTaken = 1, blockJolt = 0, dmgK = 1; // dmgK: the level's damage multiplier (1 for a boss)
 	EState state = EState::Idle;
 	bool dead = false, gone = false, aggro = false, active = false, hasToken = false, airborne = false, stunned = false, invulnerable = false, awake = false, hasAlertSoon = false, hadPrev = false, strafing = false;
 	int phase = 1, atkSeq = 0;
 	const EnemyAttack* cur = nullptr;
 	const EnemyAttack* next = nullptr;
 	std::string lastId;
-	std::vector<char> hitDone;
+	std::vector<char> hitDone, evBolt;
 	bool evShoot = false, evWave = false, evAoe = false;
 	V3 prevBase, prevTip, prevL0, prevL1;
 	// for the view
@@ -170,6 +178,7 @@ struct Enemy {
 	virtual HitRes takeHit(const HitInfo& h);
 	virtual void onPoiseBreak();
 	virtual void updateExtra(double dt, double dist, double toP) {}
+	virtual void bolt(int i) {}
 	virtual void update(double dt);
 	virtual const Track* extraTrack() const { return nullptr; }
 	void setState(EState s) { state = s; t = 0; }
@@ -198,12 +207,21 @@ struct Boss : Enemy {
 	const Track* extraTrack() const override;
 };
 
+// Trishiras, the boss of level 2: stands with his back to the stair until the player steps onto the penance ground.
+struct Trishira : Boss {
+	using Boss::Boss;
+	void updateExtra(double dt, double dist, double toP) override;
+	void bolt(int i) override; // marks the ground where the player stands; the sky strikes it a breath later
+};
+
 // ---------------- projectiles ----------------
+// An arrow, a wave of fire along the ground (wave), or a mark on the ground that the sky strikes when its
+// life runs out (bolt: radius r).
 struct Projectile {
-	bool wave = false, hit = false;
+	bool wave = false, bolt = false, hit = false;
 	int id = 0;
 	V3 pos, prev, vel, dir;
-	double life = 0, dmg = 0;
+	double life = 0, dmg = 0, r = 0;
 	Enemy* owner = nullptr;
 };
 struct Projectiles {
@@ -213,6 +231,7 @@ struct Projectiles {
 	explicit Projectiles(World& world) : w(world) {}
 	void arrow(const V3& from, const V3& dir, double speed, double dmg, Enemy* owner);
 	void waveFrom(const V3& from, double yaw, double y);
+	void boltAt(double x, double y, double z, double delay, double r, double dmg);
 	void update(double dt);
 };
 
@@ -245,12 +264,13 @@ struct Hud {
 
 // Things that happened this step which a view may want to show or rumble for. Cleared at the start of each step.
 struct GameEvent {
-	enum Type { Ring, EnemyHit, PlayerHit, Blocked, GuardBreak, Rumble, Kindle, PickupTaken, EnemyDied, DeniedStamina, DeniedSoma } type;
+	enum Type { Ring, EnemyHit, PlayerHit, Blocked, GuardBreak, Rumble, Kindle, PickupTaken, EnemyDied, DeniedStamina, DeniedSoma, Strike } type; // Strike: a bolt lands at pos
 	V3 pos;
 	double a = 0, b = 0, c = 0;
 };
 
-enum class WState { Title, Play, Pause, End };
+// Leaving: the end screen was confirmed and there is a next level; the view loads it (the web game reloads the page).
+enum class WState { Title, Play, Pause, End, Leaving };
 struct Timer { double t = 0; std::function<void()> fn; };
 struct Stain { V3 pos; double amount = 0; bool on = false; };
 

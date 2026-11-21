@@ -3,7 +3,7 @@ dist/
 # Player notes: screenshots and voice recordings stay local
 feedback/
 # Generated grey-box meshes: rebuilt by `npm run export`
-unreal/export/*.glb
+unreal/export/**/*.glb
 # Unreal: generated project folders, imported content, packages and local builds
 unreal/Bhasma/Binaries/
 unreal/Bhasma/Intermediate/

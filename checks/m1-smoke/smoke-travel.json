@@ -1,0 +1,14 @@
+{
+ "passed": true,
+ "level": 2,
+ "failures": [],
+ "simSeconds": 25.0,
+ "frames": 1499,
+ "avgFrameMs": 16.93,
+ "maxFrameMs": 400.0,
+ "stepsPerFrame": 1,
+ "meshes": 23,
+ "lights": 35,
+ "bossFightSeen": true,
+ "bot": {"done":false,"t":25,"feel":{"swings":6,"landed":6,"planNone":0,"hitWhenNone":0,"planRoll":9,"hitDespiteRoll":0,"planBlock":0,"blocked":0,"dodged":5},"deaths":0,"deathsBy":{},"sec":{"0":0,"2":3,"3":4.4},"boss":[],"hitsBy":{},"stuck":[],"lvl":3,"soma":0,"nan":0,"oob":0,"kills":0,"gameT":25}
+}

@@ -1,5 +1,6 @@
-// The level as the simulation sees it: 2D walkable shapes minus obstacles, plus a height function.
-// A port of the collision and height half of src/level.js; the data comes from unreal/export/level.json.
+// A level as the simulation sees it: 2D walkable shapes minus obstacles, plus a height function.
+// A port of the collision and height half of src/level.js (level 1) and src/level2.js (level 2); the data
+// comes from unreal/export/l<N>/level.json. The height functions are written out per level and chosen by `id`.
 #pragma once
 #include "BhCore.h"
 
@@ -18,7 +19,14 @@ struct Fire { V3 pos; double size = 1; bool on = false, arena = false; int light
 struct LightSrc { V3 pos; std::string color; double intensity = 0, dist = 0; bool on = false, cast = false; };
 struct SpawnDef { std::string kind; double x = 0, z = 0, yaw = 0; bool kneel = false, hasAggroR = false, hasGroup = false, hasLeash = false; double aggroR = 0, leash = 0; int group = 0; };
 
+struct Arrive { int level = 1, somaMax = 3; double maxHp = 100, maxStam = 100, dmgMul = 1; }; // what the player starts a level with
+
 struct Level {
+	int id = 1;
+	std::string bossKind = "boss";
+	double tierHp = 1, tierDmg = 1; // enemies other than the boss: health and damage multipliers
+	Arrive arrive;
+	double orbitX = 0, orbitZ = 2.5; // what the title camera circles
 	std::vector<Shape> shapes;
 	std::vector<Circle> circles;
 	std::vector<Box> boxes;
@@ -42,10 +50,10 @@ struct Level {
 	bool camOK(double x, double y, double z) const;
 	double camRay(const V3& a, const V3& b) const; // furthest clear fraction along a->b
 
+	bool arrowStop(double x, double y, double z) const; // true where a wall would stop an arrow
+
 	// height
 	double terrain(double x, double z) const;
-	double seaK(double x, double z) const;
-	double stepY(double z) const;
 	double height(double x, double z) const;
 	int zone(double z) const;
 
@@ -53,6 +61,18 @@ struct Level {
 	void setArenaFires(bool on);
 
 private:
+	// level 1
+	double seaK(double x, double z) const;
+	double stepY(double z) const;
+	double terrain1(double x, double z) const;
+	double height1(double x, double z) const;
+	// level 2
+	double bundK(double x, double z) const;
+	double stairY(double z) const;
+	double profile(double z) const;
+	double terrain2(double x, double z) const;
+	double height2(double x, double z) const;
+	double roofY(double x, double z) const; // roofs the camera must stay under (level2.js `ceil`)
 	void clampInto(const Shape& s, double& x, double& z, double r) const;
 	void obstacles(double& x, double& z, double r) const;
 	mutable double nx = 0, nz = 0;

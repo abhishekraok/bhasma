@@ -1,0 +1,389 @@
+{
+ "web": "checks\\bot-baseline-l2.json",
+ "cpp": "checks\\l2-bot.json",
+ "passed": true,
+ "failures": [],
+ "skills": {
+  "novice": {
+   "webRuns": 100,
+   "cppRuns": 200,
+   "cleared": {
+    "web": 0.99,
+    "cpp": 0.995
+   },
+   "measures": {
+    "deaths": {
+     "web": [
+      0,
+      1,
+      4
+     ],
+     "cpp": [
+      0,
+      1,
+      4
+     ],
+     "p": 0.227,
+     "ok": true
+    },
+    "clearTime": {
+     "web": [
+      226.6,
+      299.5,
+      471.4
+     ],
+     "cpp": [
+      234.1,
+      334,
+      484.1
+     ],
+     "p": 0.2076,
+     "ok": true
+    },
+    "reachManor": {
+     "web": [
+      50.1,
+      56.6,
+      81.5
+     ],
+     "cpp": [
+      50.6,
+      57.7,
+      83.7
+     ],
+     "p": 0.9128,
+     "ok": true
+    },
+    "reachStair": {
+     "web": [
+      76.2,
+      84.8,
+      109.6
+     ],
+     "cpp": [
+      74.3,
+      85.4,
+      145.2
+     ],
+     "p": 0.6114,
+     "ok": true
+    },
+    "reachSummit": {
+     "web": [
+      152.9,
+      177.4,
+      263.6
+     ],
+     "cpp": [
+      154.2,
+      182.5,
+      285.3
+     ],
+     "p": 0.1073,
+     "ok": true
+    },
+    "bossAttempts": {
+     "web": [
+      1,
+      2,
+      4
+     ],
+     "cpp": [
+      1,
+      2,
+      4
+     ],
+     "p": 0.7291,
+     "ok": true
+    },
+    "hitsTaken": {
+     "web": [
+      22,
+      36,
+      62
+     ],
+     "cpp": [
+      22,
+      41,
+      65
+     ],
+     "p": 0.2448,
+     "ok": true
+    },
+    "kills": {
+     "web": [
+      19,
+      20,
+      27
+     ],
+     "cpp": [
+      19,
+      20,
+      30
+     ],
+     "p": 0.132,
+     "ok": true
+    }
+   },
+   "cppStuckRuns": 6,
+   "webStuckRuns": 3,
+   "cppNaN": 0,
+   "cppOutOfBounds": 0,
+   "stuckP": 1
+  },
+  "average": {
+   "webRuns": 100,
+   "cppRuns": 200,
+   "cleared": {
+    "web": 0.98,
+    "cpp": 0.985
+   },
+   "measures": {
+    "deaths": {
+     "web": [
+      0,
+      1,
+      4
+     ],
+     "cpp": [
+      0,
+      1,
+      3
+     ],
+     "p": 0.4479,
+     "ok": true
+    },
+    "clearTime": {
+     "web": [
+      265.6,
+      366.4,
+      593.3
+     ],
+     "cpp": [
+      270.9,
+      387.6,
+      628.6
+     ],
+     "p": 0.6611,
+     "ok": true
+    },
+    "reachManor": {
+     "web": [
+      52.6,
+      64,
+      84.7
+     ],
+     "cpp": [
+      52.3,
+      66,
+      92.8
+     ],
+     "p": 0.1287,
+     "ok": true
+    },
+    "reachStair": {
+     "web": [
+      79.5,
+      98.9,
+      168.3
+     ],
+     "cpp": [
+      83.5,
+      105.9,
+      185.5
+     ],
+     "p": 0.009,
+     "ok": true
+    },
+    "reachSummit": {
+     "web": [
+      165.7,
+      219,
+      359.4
+     ],
+     "cpp": [
+      173,
+      221.9,
+      356.8
+     ],
+     "p": 0.1838,
+     "ok": true
+    },
+    "bossAttempts": {
+     "web": [
+      1,
+      2,
+      4
+     ],
+     "cpp": [
+      1,
+      1,
+      4
+     ],
+     "p": 0.8294,
+     "ok": true
+    },
+    "hitsTaken": {
+     "web": [
+      19,
+      34,
+      63
+     ],
+     "cpp": [
+      19,
+      34,
+      55
+     ],
+     "p": 0.7193,
+     "ok": true
+    },
+    "kills": {
+     "web": [
+      19,
+      21,
+      33
+     ],
+     "cpp": [
+      19,
+      22,
+      30
+     ],
+     "p": 0.5359,
+     "ok": true
+    }
+   },
+   "cppStuckRuns": 6,
+   "webStuckRuns": 5,
+   "cppNaN": 0,
+   "cppOutOfBounds": 0,
+   "stuckP": 1
+  },
+  "good": {
+   "webRuns": 100,
+   "cppRuns": 200,
+   "cleared": {
+    "web": 0.93,
+    "cpp": 0.965
+   },
+   "measures": {
+    "deaths": {
+     "web": [
+      0,
+      0,
+      1
+     ],
+     "cpp": [
+      0,
+      0,
+      2
+     ],
+     "p": 0.1694,
+     "ok": true
+    },
+    "clearTime": {
+     "web": [
+      292.4,
+      376.1,
+      530.7
+     ],
+     "cpp": [
+      300.3,
+      392.8,
+      554.5
+     ],
+     "p": 0.2209,
+     "ok": true
+    },
+    "reachManor": {
+     "web": [
+      57,
+      74.1,
+      101
+     ],
+     "cpp": [
+      55.8,
+      77.8,
+      112.2
+     ],
+     "p": 0.1529,
+     "ok": true
+    },
+    "reachStair": {
+     "web": [
+      94.9,
+      123,
+      218
+     ],
+     "cpp": [
+      95.9,
+      124.4,
+      218.8
+     ],
+     "p": 0.3197,
+     "ok": true
+    },
+    "reachSummit": {
+     "web": [
+      188.4,
+      254.5,
+      369.2
+     ],
+     "cpp": [
+      196.1,
+      256.4,
+      389.5
+     ],
+     "p": 0.5697,
+     "ok": true
+    },
+    "bossAttempts": {
+     "web": [
+      1,
+      1,
+      2
+     ],
+     "cpp": [
+      1,
+      1,
+      2
+     ],
+     "p": 0.1247,
+     "ok": true
+    },
+    "hitsTaken": {
+     "web": [
+      14,
+      22,
+      36
+     ],
+     "cpp": [
+      13,
+      25,
+      38
+     ],
+     "p": 0.068,
+     "ok": true
+    },
+    "kills": {
+     "web": [
+      19,
+      24,
+      28
+     ],
+     "cpp": [
+      20,
+      24,
+      29
+     ],
+     "p": 0.7533,
+     "ok": true
+    }
+   },
+   "cppStuckRuns": 11,
+   "webStuckRuns": 3,
+   "cppNaN": 0,
+   "cppOutOfBounds": 0,
+   "stuckP": 0.1666
+  }
+ }
+}

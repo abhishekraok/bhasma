@@ -1,12 +1,14 @@
 // Plays the level with the playtest bot (src/bot.js) many times per skill and records the results, as the
 // baseline an Unreal port has to match. Enemy AI is unseeded, so the baseline is a spread, not one number.
-//   npm run bot-baseline -- --runs 20 --parallel 6 --out checks/bot-baseline.json
+//   npm run bot-baseline -- --runs 20 --parallel 6 [--level 2] [--out checks/bot-baseline.json]
+// Level 1 writes checks/bot-baseline.json, level N checks/bot-baseline-lN.json.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execSync } from 'node:child_process';
 import { open, root, arg } from './browser.mjs';
 
-const runs = +arg('--runs', 20), parallel = +arg('--parallel', 6), outPath = path.resolve(root, arg('--out', 'checks/bot-baseline.json'));
+const level = +arg('--level', 1);
+const runs = +arg('--runs', 20), parallel = +arg('--parallel', 6), outPath = path.resolve(root, arg('--out', level === 1 ? 'checks/bot-baseline.json' : `checks/bot-baseline-l${level}.json`));
 const skills = arg('--skills', 'novice,average,good').split(',');
 const b = await open();
 const jobs = skills.flatMap((skill) => Array.from({ length: runs }, () => skill));
@@ -14,7 +16,7 @@ const results = Object.fromEntries(skills.map((s) => [s, []]));
 let failed = 0, left = jobs.length;
 
 async function one(skill) {
-  const page = await b.page('?bot', true);
+  const page = await b.page(`?level=${level}&bot`, true);
   try {
     await page.waitForFunction(() => window.__g && window.__g.bot && window.__g.bot.ready, null, { timeout: 120000 });
     await page.evaluate((s) => window.__g.runBot({ skill: s }), skill);
@@ -40,7 +42,7 @@ for (const s of skills) {
     // [min, median, max]
     deaths: range(R.map((r) => r.deaths)),
     clearTime: range(cleared.map((r) => r.sec.bossDead)),
-    reachForecourt: range(R.map((r) => r.sec[1])), reachWell: range(R.map((r) => r.sec[2])), reachSanctum: range(R.map((r) => r.sec[3])),
+    reachZone1: range(R.map((r) => r.sec[1])), reachZone2: range(R.map((r) => r.sec[2])), reachZone3: range(R.map((r) => r.sec[3])), // level 1: forecourt, kalyani, sanctum
     bossAttempts: range(R.map((r) => r.boss.length)),
     hitsTaken: range(R.map((r) => sum(r.hitsBy))),
     hitsPerSwing: range(R.map((r) => r.feel.swings ? +(r.feel.landed / r.feel.swings).toFixed(2) : null)), // a swing can hit two foes
@@ -50,6 +52,6 @@ for (const s of skills) {
 }
 let commit = null; try { commit = execSync('git rev-parse --short HEAD', { cwd: root }).toString().trim(); } catch {}
 fs.mkdirSync(path.dirname(outPath), { recursive: true });
-fs.writeFileSync(outPath, JSON.stringify({ commit, runsPerSkill: runs, failedRuns: failed, summary, runs: results }, null, 1) + '\n');
+fs.writeFileSync(outPath, JSON.stringify({ commit, level, runsPerSkill: runs, failedRuns: failed, summary, runs: results }, null, 1) + '\n');
 console.log(JSON.stringify(summary, null, 1));
 process.exit(failed ? 1 : 0);

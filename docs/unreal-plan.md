@@ -1,6 +1,57 @@
 # Bhasma in Unreal 5.8: plan
 
-Written 2026-11-19. M0 (web-side export and bot baseline) and M1 (grey-box playable in Unreal) are done. `unreal\play.cmd` starts the Unreal build; [unreal/README.md](../unreal/README.md) says how to build it.
+Written 2026-11-19; the second level was added on 2026-11-20. M0 (web-side export and bot baseline), M1 (grey-box playable in Unreal) and level 2 are done. `unreal\play.cmd` starts the Unreal build; [unreal/README.md](../unreal/README.md) says how to build it.
+
+## Level 2 result
+
+![The start of level 2 in the web game and in the packaged Unreal build](img/l2-web-unreal.jpg)
+
+The Unreal build has both levels of the web game as it stood at commit `b9eed88`. The start menu lists them, and beating the first boss leads on to the second level.
+
+| Check | Result |
+|---|---|
+| (a) C++ level functions against the web game's answers, 12,600 points per level | **Pass, both levels.** Worst error 0.0005 mm. Zones, camera clearance under the manor's roofs and the walls that stop arrows give identical answers |
+| (b) Bot on level 2, 200 C++ runs against 100 web runs per skill | **Pass.** All 24 measures inside the web's band. Weakest: reaching the hill stair at average skill, median 106 s against 99 s (p = 0.009). Level 1's results are unchanged bit for bit |
+| (c) Packaged build, smoke test | **Pass**, six runs: each level cleared by the bot at 8 times speed, each boss fought for 45 s in real time at 17 ms a frame, and two runs that start on level 1 and must end on level 2, one of them pressing its way through the start menu |
+| (d) End of a level, in the simulation | **Pass.** Level 1's end screen leads on to level 2; level 2's returns to play |
+| Played by a person on a controller | **Not yet**, either level |
+| Up to date with the web game | **Only as of `b9eed88`.** The web session has uncommitted work (a finisher attack with new attack chains, wider fields on level 2) that is not in this build |
+
+Bot on level 2, 10th percentile / median / 90th percentile (`checks/l2-bot-compare.json`):
+
+| Skill | Clear time, s: web | C++ | Deaths: web | C++ | Hits taken: web | C++ | Runs cleared: web | C++ |
+|---|---|---|---|---|---|---|---|---|
+| novice | 227 / 300 / 471 | 234 / 334 / 484 | 0 / 1 / 4 | 0 / 1 / 4 | 22 / 36 / 62 | 22 / 41 / 65 | 99% | 99.5% |
+| average | 266 / 366 / 593 | 271 / 388 / 629 | 0 / 1 / 4 | 0 / 1 / 3 | 19 / 34 / 63 | 19 / 34 / 55 | 98% | 98.5% |
+| good | 292 / 376 / 531 | 300 / 393 / 555 | 0 / 0 / 1 | 0 / 0 / 2 | 14 / 22 / 36 | 13 / 25 / 38 | 93% | 96.5% |
+
+What was added:
+
+- **Export, per level.** `unreal/export/l1/` and `l2/` each hold a level's data, the web game's reference answers and its meshes; combat tables, weapon paths and shared text stay at the top. A level's own words (area names, hints, end text) are in its `level.json`. Thresholds such as where the boss wakes are found by probing the game, not copied.
+- **The game (C++).** Level 2's ground: flooded fields, the manor's terrace, the stair and the stream bed beside it; roofs the camera stays under; walls that stop arrows. Enemies of level 2 have 115% health and deal 112% damage. The spearman. Triśiras: a third tracking window, a full spin, and bolts from the sky that mark the ground before they strike. The player arrives as a cleared first level leaves them: two offerings made, four flasks. The bot's route for level 2.
+- **Unreal.** A level list on the start menu; moving between levels reloads the map, as the web game reloads the page; 23 meshes for level 2; flat dark sheets for the water of the fields; a three-headed stand-in; a disc and a column of light for each bolt.
+- `unreal\play.cmd -Level 2`. `-Demo` now shows the title for three seconds and hands the controls back when the bot is done, as the web game's `?demo` does.
+
+Found on the way:
+
+- **The web bot gets stuck on level 2 in about 4% of runs** (11 of 300), always around the tulasi bead in the fields: walking to it, near (-8, -23), or failing to pick it up. The C++ bot does the same, at the same spot, in 3% (92 of 3,000 runs).
+- **The stuck check changed because of that.** The old rule, at most 3% of runs, failed for the "good" bot: 11 of 200 against the web's 3 of 100. The rule is now: fail when C++ is above 3% and above the web's rate beyond chance (p < 0.01). Level 1 passes either rule.
+- **The "good" bot does not clear level 2 in 7% of web runs** (9% of 1,000 C++ runs). Novice and average fail in 1% and 2% of web runs (1% and 4% in C++). I did not look into why the better bot fails more often.
+- In this session `npm run export` had to run in a clean checkout of the last commit, because the main folder held the web session's uncommitted edits. `unreal/build.ps1` accepts such an export and says so.
+
+An independent review (Codex, read-only) found level 2's ground, rules and bot faithful to the JavaScript. Its seven findings were in the tooling and the start menu:
+
+- A press on the start menu could start a different level from the one shown, when a frame ran no simulation step. The menu now takes each press once, from the same mapped input as the game.
+- A level file without a boss or without fires could crash the bot; a stale mesh list could start a level with no meshes. Both are refused with a message now.
+- An export that failed its own tests still left a manifest, so the freshness check passed. It leaves none now.
+- An unknown level number was an error; it is level 1 now, as in the web game.
+- The demo quit two seconds after the boss fell; it hands the controls back now.
+- The build needed a level 2 web baseline that was not there yet; the comparison now says which command makes it.
+- Left as it is: the web bot's options to start the boss fight with extra offerings or flasks are not ported. No check uses them.
+
+Not tested, by a run or by hand: the end screen's hand-over to level 2 inside Unreal (its two halves are: the simulation's side, check (d), and the reload, check (c)); the demo handing the controls back; the menu with A and D or a stick (the test presses the keys the game maps to "next target").
+
+Limits of level 2, on top of M1's: the look is set by eye again (moon and sky at about a third of level 1's values, or the open fields read as day); the fog colours the web game uses per zone are exported and not used; water does not reflect; the level list cannot be clicked.
 
 ## M1 result
 
@@ -170,6 +221,7 @@ Durations are my estimates.
 |---|---|---|---|
 | M0 | Export and baseline, web side | **Done 2026-11-19**: repo, `data.js`, `export.js`, `unreal/export/`, bot baseline for three skills | done |
 | M1 | **Grey-box playable** | **Done 2026-11-19** except the owner's own playthrough on a controller: see [M1 result](#m1-result) | done |
+| | Level 2 (not in the plan: the web game gained it on 2026-11-20) | **Done 2026-11-20** at grey-box quality: see [Level 2 result](#level-2-result) | done |
 | M2 | Animated characters | Mannequin with baked web clips (Mixamo if the bake retargets badly, one-day limit); retime map; contact sheets | 1 week |
 | M3 | Light and effects: the 4090 pass | Hardware ray-traced Lumen (Unreal's global illumination), moon and fog, shadowed fires, particles, sanctum water, Nanite grass, audio; 4K frame-time report | 1 week |
 | M4 | Art, zone by zone | Surfaces, then hero pieces, then player and boss, then the other enemies. Collision never changes, so check 2 stays green | Open-ended |
@@ -203,6 +255,7 @@ Bot baseline: `checks/bot-baseline.json`, first 50 runs per skill, then re-run d
 ## Open decisions for the owner
 
 1. **Play M1 and say whether it feels like the web game.** `unreal\play.cmd`, with a controller. This is the last item of M1 and the input to everything after.
+1. **When to bring the web session's next commit across.** Its finisher attack and wider fields change the rules of both levels, so both web baselines must be run again (about 45 minutes each) before the Unreal build can be checked against it.
 1. **The running attack**: it cannot start in the web game (see M1 result). Fix it on the web, and re-export?
 2. **Look**: stylised (keep the faceted shapes, relit; M3 is nearly the end) or realistic (M4; months or money). Suggest deciding after seeing M3.
 3. **Animation source for M2**: bake the web clips (suggested first), Mixamo, or a paid Fab pack.

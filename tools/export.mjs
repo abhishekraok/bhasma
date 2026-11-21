@@ -1,5 +1,6 @@
-// Writes unreal/export/ from the running web game (src/export.js does the gathering).
-//   npm run export         rebuild every file
+// Writes unreal/export/ from the running web game (src/export.js does the gathering): the shared tables at the
+// top, one folder per level (l1/, l2/) beneath.
+//   npm run export         rebuild every file, from the files on disk as they are (uncommitted edits included)
 //   npm run export:check   exit 1 if any source changed since the last export
 //   node tools/export.mjs --check --index   the same, against what git has staged or committed instead of the
 //                          files on disk (for building while another session has uncommitted edits in src/)
@@ -12,14 +13,14 @@ import { checkGolden } from './collision-ref.mjs';
 
 const out = path.join(root, 'unreal/export'), manifestPath = path.join(out, 'manifest.json');
 const sha = (buf) => createHash('sha256').update(buf).digest('hex');
-// The files whose content can change the export. index.html also feeds it (title, pause and end text), but its
+// The files whose content can change the export. index.html also feeds it (title and pause text), but its
 // markup changes for other reasons, so --check looks for those exported strings in it instead of hashing it.
-const SOURCES = ['anims', 'data', 'enemies', 'export', 'level', 'main', 'player', 'rig', 'util'].map((f) => `src/${f}.js`);
+const SOURCES = ['anims', 'body', 'data', 'enemies', 'export', 'level', 'level2', 'levels', 'main', 'player', 'rig', 'util'].map((f) => `src/${f}.js`);
 function pageTextMissing() {
   const squash = (s) => s.replace(/\s+/g, ''); // a <br> leaves no space in the page's text
   const page = squash(fs.readFileSync(path.join(root, 'index.html'), 'utf8').replace(/<[^>]+>/g, ''));
   const text = JSON.parse(fs.readFileSync(path.join(out, 'text.json'), 'utf8'));
-  return [text.title, text.pause, text.end].flatMap((o) => Object.values(o)).filter((s) => s && !page.includes(squash(s)));
+  return [text.title, text.pause].flatMap((o) => Object.values(o || {})).filter((s) => s && !page.includes(squash(s)));
 }
 // line endings are normalised so a checkout with different autocrlf settings hashes the same
 function sourceHashes(fromIndex = false) {
@@ -49,29 +50,41 @@ if (process.argv.includes('--check')) {
 const b = await open();
 let code = 0;
 try {
-  const page = await b.page('?skip&export');
-  await page.waitForFunction(() => window.__export && (window.__export.ready || window.__export.error), null, { timeout: 180000 });
-  const st = await page.evaluate(() => ({ error: window.__export.error, names: window.__export.names, selfTest: window.__export.selfTest }));
-  if (st.error || page.errors.length) throw new Error(st.error || page.errors.join('\n'));
-  fs.mkdirSync(out, { recursive: true });
-  for (const f of fs.readdirSync(out)) if (/\.(glb|json)$/.test(f)) fs.rmSync(path.join(out, f));
-  const files = {};
-  for (const name of st.names) {
-    const d = await page.evaluate((n) => window.__export.get(n), name);
-    const buf = d.text ? Buffer.from(fmt(JSON.parse(d.text), DEPTH[name] ?? 2) + '\n') : Buffer.from(d.base64, 'base64');
-    fs.writeFileSync(path.join(out, name), buf);
-    files[name] = { bytes: buf.length, sha256: sha(buf) };
-    console.log(String(buf.length).padStart(10), name);
+  const files = {}, selfTest = {};
+  let levels = [1]; // the first page says which levels there are
+  for (let i = 0; i < levels.length; i++) {
+    const id = levels[i], dir = `l${id}`;
+    const page = await b.page(`?level=${id}&skip&export`);
+    await page.waitForFunction(() => window.__export && (window.__export.ready || window.__export.error), null, { timeout: 180000 });
+    const st = await page.evaluate(() => { const X = window.__export; return { error: X.error, level: X.level, levels: X.levels, names: X.names, shared: X.shared, selfTest: X.selfTest }; });
+    if (st.error || page.errors.length) throw new Error(st.error || page.errors.join('\n'));
+    if (st.level !== id) throw new Error(`asked for level ${id}, the page loaded level ${st.level}`);
+    if (i === 0) { // clear the last export only once the game has produced a new one
+      levels = st.levels;
+      fs.mkdirSync(out, { recursive: true });
+      for (const f of fs.readdirSync(out)) if (/\.(glb|json)$/.test(f) || /^l\d+$/.test(f)) fs.rmSync(path.join(out, f), { recursive: true });
+    }
+    fs.mkdirSync(path.join(out, dir), { recursive: true });
+    for (const [name, rel] of [...st.shared.map((n) => [n, n]), ...st.names.map((n) => [n, `${dir}/${n}`])]) {
+      const d = await page.evaluate((n) => window.__export.get(n), name);
+      const buf = d.text ? Buffer.from(fmt(JSON.parse(d.text), DEPTH[name] ?? 2) + '\n') : Buffer.from(d.base64, 'base64');
+      fs.writeFileSync(path.join(out, rel), buf);
+      files[rel] = { bytes: buf.length, sha256: sha(buf) };
+      console.log(String(buf.length).padStart(10), rel);
+    }
+    selfTest[dir] = st.selfTest;
+    await page.close();
+    const worst = Math.max(...Object.values(st.selfTest).map((t) => t.maxErr));
+    console.log(`level ${id} sweep self-test:`, JSON.stringify(st.selfTest));
+    if (!(worst <= TRACK_TOLERANCE) || Object.values(st.selfTest).some((t) => t.frames < 10)) { console.error(`Level ${id}: sweep tracks do not match the live rig.`); code = 1; }
+    // collision recomputed from level.json alone must reproduce the game's answers in golden.json
+    const read = (f) => JSON.parse(fs.readFileSync(path.join(out, dir, f), 'utf8'));
+    const g = checkGolden(read('level.json'), read('golden.json'));
+    console.log(`level ${id} collision from level.json vs game: walk-distance off by`, g.walkSd.toExponential(1), 'm, push-out by', g.resolve.toExponential(1), 'm');
+    if (!(g.walkSd <= 1e-5 && g.resolve <= 1e-5)) { console.error(`Level ${id}: level.json does not reproduce the game's collision.`); code = 1; }
   }
-  fs.writeFileSync(manifestPath, fmt({ sources: sourceHashes(), selfTest: st.selfTest, files }, 2) + '\n');
-  const worst = Math.max(...Object.values(st.selfTest).map((t) => t.maxErr));
-  console.log('sweep self-test:', JSON.stringify(st.selfTest));
-  if (!(worst <= TRACK_TOLERANCE) || Object.values(st.selfTest).some((t) => t.frames < 10)) { console.error('Sweep tracks do not match the live rig.'); code = 1; }
-  // collision recomputed from level.json alone must reproduce the game's answers in golden.json
-  const read = (f) => JSON.parse(fs.readFileSync(path.join(out, f), 'utf8'));
-  const g = checkGolden(read('level.json'), read('golden.json'));
-  console.log('collision from level.json vs game: walk-distance off by', g.walkSd.toExponential(1), 'm, push-out by', g.resolve.toExponential(1), 'm');
-  if (!(g.walkSd <= 1e-5 && g.resolve <= 1e-5)) { console.error('level.json does not reproduce the game\'s collision.'); code = 1; }
+  // No manifest for an export that failed its own tests: `--check` then keeps saying there is no export.
+  if (code === 0) fs.writeFileSync(manifestPath, fmt({ sources: sourceHashes(), levels, selfTest, files }, 2) + '\n');
 } catch (e) { console.error(e.message || e); code = 1; }
 await b.close();
 process.exit(code);

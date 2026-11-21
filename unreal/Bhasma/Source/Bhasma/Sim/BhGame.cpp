@@ -78,6 +78,7 @@ bool GameData::load(const Json& jl, const Json& jc, const Json& js, const Json& 
 		d.poise = e["poise"].n(); d.tejas = e["tejas"].n(); d.circle0 = e["circle"][size_t(0)].n(); d.circle1 = e["circle"][size_t(1)].n(); d.hitR = e["hitR"].n();
 		d.guard = e["guard"].n(); d.height = e["height"].n(); d.scale = e["scale"].n(1);
 		d.bounce = e["bounce"].truthy(); d.stationary = e["stationary"].truthy(); d.heavy = e["heavy"].truthy(); d.boss = e["boss"].truthy();
+		if (!d.boss && level.tierHp != 1) d.hp = std::floor(d.hp * level.tierHp + 0.5); // a later level's foes are tougher (enemies.js: Math.round)
 		if (!rigs.count(d.rig)) { if (err) *err = "no tracks for rig " + d.rig; return false; }
 		d.tracks = &rigs[d.rig];
 		d.trBase = d.tracks->find("base"); d.trKneel = d.tracks->find("kneel"); d.trStag = d.tracks->find("stag"); d.trBroken = d.tracks->find("broken"); d.trDeath = d.tracks->find("death");
@@ -89,6 +90,9 @@ bool GameData::load(const Json& jl, const Json& jc, const Json& js, const Json& 
 			o.hasStam = a.has("stam"); o.stam = a["stam"].n(); o.hasKb = a.has("kb"); o.kb = a["kb"].n();
 			o.hasMin = a.has("min"); o.minRange = a["min"].n();
 			o.hasTrack2 = a.has("track2"); o.track2a = a["track2"][size_t(0)].n(); o.track2b = a["track2"][size_t(1)].n();
+			o.hasTrack3 = a.has("track3"); o.track3a = a["track3"][size_t(0)].n(); o.track3b = a["track3"][size_t(1)].n();
+			o.hasSpin = a.has("spin"); o.spin0 = a["spin"][size_t(0)].n(); o.spin1 = a["spin"][size_t(1)].n(); o.spinAngle = a["spin"][size_t(2)].n();
+			for (const Json& b : a["bolts"].arr) o.bolts.push_back(b.n());
 			o.cdLo = a["cd"][size_t(0)].n(); o.cdHi = a["cd"][size_t(1)].n();
 			o.shootAt = a["shootAt"].n(); o.wave = a["wave"].n();
 			o.hasLeap = a.has("leap"); o.leap0 = a["leap"][size_t(0)].n(); o.leap1 = a["leap"][size_t(1)].n();
@@ -110,15 +114,24 @@ bool GameData::load(const Json& jl, const Json& jc, const Json& js, const Json& 
 	}
 	for (const SpawnDef& s : level.spawns) if (!enemies.count(s.kind)) { if (err) *err = "spawn of unknown kind " + s.kind; return false; }
 
-	// text
-	for (const Json& a : jt["areas"].arr) areas.push_back(textPair(a));
-	bigKindled = textPair(jt["big"]["kindled"]); bigDeath = textPair(jt["big"]["death"]); bigSlain = textPair(jt["big"]["slain"]);
-	bossKn = jt["bossKn"].s();
-	for (const Json& h : jt["hints"].arr) hints.push_back(HintDef{ h["x"].n(), h["z"].n(), h["r"].n(), h["t"].s() });
-	titleText = TextPair{ jt["title"]["kn"].s(), jt["title"]["h1"].s() }; titleSub = jt["title"]["sub"].s(); titleLore = jt["title"]["lore"].s();
+	// text: the level's own words, then what every level shares
+	const Json& lt = jl["text"];
+	for (const Json& a : lt["areas"].arr) areas.push_back(textPair(a));
+	bigSlain = textPair(lt["slain"]); bossKn = lt["bossKn"].s(); phase2Hint = lt["phase2"].s();
+	for (const Json& h : lt["hints"].arr) hints.push_back(HintDef{ h["x"].n(), h["z"].n(), h["r"].n(), h["t"].s() });
+	endText = TextPair{ lt["end"]["kn"].s(), lt["end"]["title"].s() }; endLore = lt["end"]["lore"].s();
+	bigKindled = textPair(jt["big"]["kindled"]); bigDeath = textPair(jt["big"]["death"]);
+	titleText = TextPair{ jt["title"]["kn"].s(), jt["title"]["h1"].s() };
 	pauseText = TextPair{ jt["pause"]["kn"].s(), jt["pause"]["h2"].s() };
-	endText = TextPair{ jt["end"]["kn"].s(), jt["end"]["h2"].s() }; endLore = jt["end"]["lore"].s();
-	if (areas.size() != 3) { if (err) *err = "text.json: expected three area names"; return false; }
+	for (const Json& l : jt["levels"].arr) levels.push_back(LevelName{ int(l["id"].n()), l["num"].s(), l["kn"].s(), l["name"].s(), l["lore"].s() });
+	for (size_t i = 0; i + 1 < levels.size(); i++) if (levels[i].id == level.id) nextLevel = levels[i + 1].id;
+	if (areas.size() != 3) { if (err) *err = "level.json: expected three area names"; return false; }
+	if (!enemies.count(level.bossKind) || !enemies[level.bossKind].boss) { if (err) *err = "level.json: boss kind " + level.bossKind + " is not a boss in combat.json"; return false; }
+	// the flow and the bot count on a boss and on at least one fire
+	bool bossSpawn = false;
+	for (const SpawnDef& s : level.spawns) if (s.kind == level.bossKind) bossSpawn = true;
+	if (!bossSpawn) { if (err) *err = "level.json: the boss has no spawn"; return false; }
+	if (level.shrines.empty()) { if (err) *err = "level.json: no fires"; return false; }
 	return true;
 }
 
@@ -421,6 +434,7 @@ void Player::animate(double dt) {
 // ============================ enemies ============================
 Enemy::Enemy(World& world, const EnemyDef& d, const SpawnDef& s) : w(world), def(d), spawn(s), kind(d.kind) {
 	radius = d.radius; height = d.height;
+	dmgK = d.boss ? 1 : w.level.tierDmg;
 	strafe = w.rnd() < 0.5 ? 1 : -1;
 }
 
@@ -454,7 +468,7 @@ const EnemyAttack* Enemy::pick(double dist) {
 		if (A.hasMin && (dist < A.minRange || dist > A.range)) continue;
 		double wt = A.w;
 		if (A.closeOnly) wt = dist < A.range ? 3.5 : 0;
-		if (A.id == "wave") wt = 2.6;
+		if (A.id == "wave" || A.id == "bolts") wt = 2.6;
 		if (A.id == lastId) wt *= 0.45;
 		if (wt > 0) opts.emplace_back(&A, wt);
 	}
@@ -467,7 +481,7 @@ const EnemyAttack* Enemy::pick(double dist) {
 
 void Enemy::startAttack(const EnemyAttack& A, double dist) {
 	cur = &A; lastId = A.id; next = nullptr; atkSeq++;
-	hitDone.assign(A.act.size(), 0); evShoot = evWave = evAoe = false;
+	hitDone.assign(A.act.size(), 0); evBolt.assign(A.bolts.size(), 0); evShoot = evWave = evAoe = false;
 	hadPrev = false;
 	if (A.hasLeap) leapDist = clampd(dist - (def.boss ? 2.2 : 1.3), 0.5, def.boss ? 15 : 6.5);
 	if (!def.boss && !hasToken) { w.tokenAdd(this); hasToken = true; }
@@ -582,7 +596,7 @@ void Enemy::update(double dt) {
 	}
 	case EState::Attack: {
 		const EnemyAttack& A = *cur;
-		if (t < A.track || (A.hasTrack2 && t >= A.track2a && t <= A.track2b)) yaw = turnToward(yaw, toP, d.turn * (phase > 1 ? 1.25 : 1.0) * dt);
+		if (t < A.track || (A.hasTrack2 && t >= A.track2a && t <= A.track2b) || (A.hasTrack3 && t >= A.track3a && t <= A.track3b)) yaw = turnToward(yaw, toP, d.turn * (phase > 1 ? 1.25 : 1.0) * dt);
 		double sp = 0;
 		for (const Lunge& L : A.lunge) if (t >= L.a && t <= L.b) {
 			const double reach = dist - radius - p.radius; // don't run through the player
@@ -590,6 +604,8 @@ void Enemy::update(double dt) {
 		}
 		if (A.hasLeap && t >= A.leap0 && t <= A.leap1) sp = (leapDist / (A.leap1 - A.leap0)) * ts;
 		airborne = A.hasAir && t >= A.air0 && t <= A.air1;
+		if (A.hasSpin && t >= A.spin0 && t <= A.spin1) yaw += (A.spinAngle / (A.spin1 - A.spin0)) * dt * ts; // a full turn with the weapon held out
+		for (size_t i = 0; i < A.bolts.size(); i++) if (!evBolt[i] && t >= A.bolts[i]) { evBolt[i] = 1; bolt(int(i)); }
 		mvx = std::sin(yaw) * sp; mvz = std::cos(yaw) * sp;
 		if (A.shootAt != 0 && !evShoot && t >= A.shootAt) { evShoot = true; shoot(); }
 		if (A.wave != 0 && !evWave && t >= A.wave) { evWave = true; w.proj.waveFrom(rig[TP_wTip], yaw, pos.y); }
@@ -633,7 +649,7 @@ void Enemy::update(double dt) {
 			if (d2 < m * m && d2 > 1e-6 && std::fabs(dy) < 1.5) { const double dd = std::sqrt(d2), push = (m - dd) * 0.4; pos.x += ex / dd * push; pos.z += ez / dd * push; }
 		}
 	}
-	if (d.boss) { // the Smoke-Eyed never leaves its sanctum
+	if (d.boss) { // a boss never leaves its arena
 		const double ax = pos.x - lv.arenaX, az = pos.z - lv.arenaZ, ad = std::hypot(ax, az), mr = lv.arenaR - radius - 0.2;
 		if (ad > mr) { pos.x = lv.arenaX + ax / ad * mr; pos.z = lv.arenaZ + az / ad * mr; }
 	} else lv.resolve(pos.x, pos.z, radius);
@@ -654,7 +670,7 @@ void Enemy::shoot() {
 	V3 from = rig[TP_handL]; from.y += 0.05;
 	const double tof = from.distTo(p.pos) / 24;
 	V3 to = p.pos; to.y += 1.05; to.x += p.vel.x * tof * 0.75; to.z += p.vel.z * tof * 0.75;
-	w.proj.arrow(from, (to - from).normalized(), 24, 14, this);
+	w.proj.arrow(from, (to - from).normalized(), 24, 14 * dmgK, this);
 }
 
 void Enemy::areaHit(const Aoe& o) {
@@ -667,7 +683,7 @@ void Enemy::areaHit(const Aoe& o) {
 	if (dd < o.r + p.radius * 0.5 && std::fabs(p.pos.y - c.y) < 1.6) {
 		V3 dir(p.pos.x - c.x, 0, p.pos.z - c.z);
 		if (dir.dot(dir) < 1e-4) dir = V3(std::sin(yaw), 0, std::cos(yaw));
-		HitInfo h; h.dmg = o.dmg; h.stam = o.stam; h.hasStam = true; h.kb = o.kb; h.hasKb = true; h.heavy = o.heavyHit; h.dir = dir.normalized(); h.from = this;
+		HitInfo h; h.dmg = o.dmg * dmgK; h.stam = o.stam; h.hasStam = true; h.kb = o.kb; h.hasKb = true; h.heavy = o.heavyHit; h.dir = dir.normalized(); h.from = this;
 		p.takeHit(h);
 	}
 }
@@ -687,7 +703,7 @@ void Enemy::hits(double dist, double dy) {
 			if (!hit && hand != 'R' && segSegDist(V3::lerp(prevL0, handL, u), V3::lerp(prevL1, lTip, u), p0, p1, nullptr) < R) hit = true;
 		}
 		if (hit) {
-			HitInfo h; h.dmg = A.dmg; h.stam = A.stam; h.hasStam = A.hasStam; h.kb = A.kb; h.hasKb = A.hasKb; h.heavy = A.heavyHit; h.from = this;
+			HitInfo h; h.dmg = A.dmg * dmgK; h.stam = A.stam; h.hasStam = A.hasStam; h.kb = A.kb; h.hasKb = A.hasKb; h.heavy = A.heavyHit; h.from = this;
 			h.dir = V3(p.pos.x - pos.x, 0, p.pos.z - pos.z).normalized();
 			const HitRes res = p.takeHit(h);
 			if (res != HitRes::Dodged) hitDone[size_t(liveIdx)] = 1;
@@ -777,6 +793,20 @@ const Track* Boss::extraTrack() const {
 	}
 }
 
+// ---------------- Trishiras ----------------
+void Trishira::updateExtra(double dt, double dist, double toP) {
+	if (state == EState::Rise && t > 0.8 && t < 2.4) yaw = turnToward(yaw, toP, 2.9 * dt); // turns to face the player
+	Boss::updateExtra(dt, dist, toP);
+}
+
+void Trishira::bolt(int) {
+	const Player& p = w.player; const Level& lv = w.level;
+	double x = p.pos.x + p.vel.x * 0.22, z = p.pos.z + p.vel.z * 0.22;
+	const double dx = x - lv.arenaX, dz = z - lv.arenaZ, d = std::hypot(dx, dz);
+	if (d > lv.arenaR - 0.5) { x = lv.arenaX + dx / d * (lv.arenaR - 0.5); z = lv.arenaZ + dz / d * (lv.arenaR - 0.5); }
+	w.proj.boltAt(x, lv.height(x, z), z, 0.95, 2.3, 29);
+}
+
 // ============================ projectiles ============================
 void Projectiles::arrow(const V3& from, const V3& dir, double speed, double dmg, Enemy* owner) {
 	Projectile p; p.id = nextId++; p.pos = from; p.prev = from; p.vel = dir * speed; p.life = 2.2; p.dmg = dmg; p.owner = owner;
@@ -786,12 +816,28 @@ void Projectiles::waveFrom(const V3& from, double yaw, double y) {
 	Projectile p; p.id = nextId++; p.wave = true; p.pos = V3(from.x, y, from.z); p.dir = V3(std::sin(yaw), 0, std::cos(yaw)); p.life = 1.25;
 	list.push_back(p);
 }
+void Projectiles::boltAt(double x, double y, double z, double delay, double r, double dmg) {
+	Projectile p; p.id = nextId++; p.bolt = true; p.pos = V3(x, y, z); p.life = delay; p.r = r; p.dmg = dmg;
+	list.push_back(p);
+}
 void Projectiles::update(double dt) {
 	Player& pl = w.player; const Level& lv = w.level;
 	for (size_t i = list.size(); i-- > 0;) {
 		Projectile& p = list[i];
 		p.life -= dt; bool dead = p.life <= 0;
-		if (!p.wave) {
+		if (p.bolt) {
+			if (dead && !w.bossDead) { // the strike
+				w.emit(GameEvent::Strike, p.pos, p.r);
+				w.shake(clampd(0.75 - p.pos.distTo(pl.pos) * 0.04, 0.15, 0.75));
+				const double dd = std::hypot(pl.pos.x - p.pos.x, pl.pos.z - p.pos.z);
+				if (dd < p.r + pl.radius * 0.5 && std::fabs(pl.pos.y - p.pos.y) < 1.6) {
+					V3 dir(pl.pos.x - p.pos.x, 0, pl.pos.z - p.pos.z);
+					if (dir.dot(dir) < 1e-4) dir = V3(1, 0, 0);
+					HitInfo h; h.dmg = p.dmg; h.stam = 40; h.hasStam = true; h.kb = 5; h.hasKb = true; h.dir = dir.normalized();
+					pl.takeHit(h);
+				}
+			}
+		} else if (!p.wave) {
 			p.prev = p.pos; p.vel.y -= 2.2 * dt; p.pos += p.vel * dt;
 			const V3 p0(pl.pos.x, pl.pos.y + 0.15, pl.pos.z), p1(pl.pos.x, pl.pos.y + (pl.state == PState::Roll ? 0.9 : pl.height), pl.pos.z);
 			if (!dead && segSegDist(p.prev, p.pos, p0, p1, nullptr) < pl.radius + 0.08) {
@@ -799,7 +845,7 @@ void Projectiles::update(double dt) {
 				h.dir = V3(p.vel.x, 0, p.vel.z).normalized();
 				if (pl.takeHit(h) != HitRes::Dodged) dead = true;
 			}
-			if (!dead && (p.pos.y < lv.height(p.pos.x, p.pos.z) + 0.03 || lv.walkSd(p.pos.x, p.pos.z) > 0.9)) dead = true;
+			if (!dead && (p.pos.y < lv.height(p.pos.x, p.pos.z) + 0.03 || lv.walkSd(p.pos.x, p.pos.z) > 0.9 || lv.arrowStop(p.pos.x, p.pos.y, p.pos.z))) dead = true;
 		} else {
 			p.pos += p.dir * (13.5 * dt);
 			const double sx = -p.dir.z, sz = p.dir.x;
@@ -877,12 +923,16 @@ void CameraRig::update(double dt, World& w) {
 World::World(const GameData& d, uint32_t seed) : data(d), level(d.level), rng(seed), player(*this), proj(*this) {
 	for (const SpawnDef& s : level.spawns) {
 		const EnemyDef& def = data.enemies.at(s.kind);
-		if (def.boss) { Boss* b = new Boss(*this, def, s); boss = b; enemies.emplace_back(b); }
+		if (def.boss) { Boss* b = def.kind == "trishira" ? new Trishira(*this, def, s) : new Boss(*this, def, s); boss = b; enemies.emplace_back(b); }
 		else enemies.emplace_back(new Enemy(*this, def, s));
 	}
 	for (const auto& e : enemies) e->reset();
 	hintDone.assign(data.hints.size(), 0);
-	cam.mode = CamMode::Orbit; cam.orbitFocus = V3(0, level.height(0, 2), 2.5);
+	// main.js: a later level places the player at its own start, and the player arrives as the level before left them
+	if (level.id != 1) { player.pos = V3(level.startX, level.height(level.startX, level.startZ), level.startZ); player.yaw = level.startYaw; }
+	const Arrive& a = level.arrive;
+	player.level = a.level; player.maxHp = player.hp = a.maxHp; player.maxStam = player.stam = a.maxStam; player.dmgMul = a.dmgMul; player.somaMax = player.soma = a.somaMax;
+	cam.mode = CamMode::Orbit; cam.orbitFocus = V3(level.orbitX, level.height(level.orbitX, level.orbitZ - 0.5), level.orbitZ);
 	player.animate(0);
 }
 
@@ -905,7 +955,7 @@ void World::onEnemyDeath(Enemy& e) {
 	if (e.def.boss) bossSlain();
 }
 
-void World::onBossPhase() { bossState = 2; hud.showHint("The blade takes fire.", 3.5); }
+void World::onBossPhase() { bossState = 2; hud.showHint(data.phase2Hint, 3.5); }
 
 void World::onPlayerDeath() {
 	deaths++; slow = 0.4; lock = nullptr;
@@ -937,7 +987,7 @@ void World::bossSlain() {
 		hud.endStats.emplace_back("time", std::to_string(s / 60) + ":" + (ss.size() < 2 ? "0" + ss : ss));
 		hud.endStats.emplace_back("deaths", std::to_string(deaths));
 		hud.endStats.emplace_back("foes unmade", std::to_string(kills));
-		hud.endStats.emplace_back("offerings", std::to_string(player.level - 1));
+		hud.endStats.emplace_back("offerings", std::to_string(player.level - level.arrive.level)); // those made in this level
 		state = WState::End;
 	});
 }
@@ -1009,9 +1059,12 @@ void World::tick(double raw) {
 		if (input.has(A_confirm) || input.has(A_interact) || input.has(A_light) || input.has(A_pause)) startGame();
 		else { player.t = 0; player.animate(raw); cam.update(raw, *this); fade = dampd(fade, 0, 2, raw); endOfStep(); return; }
 	}
-	if (state == WState::End && (input.has(A_confirm) || input.has(A_interact))) state = WState::Play;
+	if (state == WState::End && (input.has(A_confirm) || input.has(A_interact))) {
+		if (data.nextLevel) { state = WState::Leaving; fade = 1; fadeT = 1; } // on to the next level
+		else state = WState::Play;                                           // keep wandering
+	}
 	if (input.has(A_pause) && (state == WState::Play || state == WState::Pause)) state = state == WState::Pause ? WState::Play : WState::Pause;
-	if (state == WState::Pause) { input.pressed = 0; return; }
+	if (state == WState::Pause || state == WState::Leaving) { input.pressed = 0; return; }
 
 	double dt = raw * slow;
 	if (stopT > 0) { stopT -= raw; dt *= 0.04; }

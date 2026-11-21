@@ -4,8 +4,8 @@
 namespace bh {
 
 namespace {
-struct RouteStep { enum Kind { Go, UseShrine, UseRest, UsePickup, BossFight } kind; double x, z; bool explore; const char* cp; };
-const RouteStep ROUTE[] = {
+// One route per level, copied from ROUTES in src/bot.js.
+const RouteStep ROUTE1[] = {
 	{ RouteStep::Go, 0, 2.2, false, nullptr }, { RouteStep::UseShrine, 0, 0, false, nullptr },
 	{ RouteStep::Go, 0, -9, false, nullptr }, { RouteStep::Go, 3, -20, false, nullptr }, { RouteStep::Go, -3, -32, false, nullptr }, { RouteStep::Go, 0, -44, false, nullptr }, { RouteStep::Go, 0, -49, false, nullptr },
 	{ RouteStep::Go, -8, -55, true, nullptr }, { RouteStep::Go, -13.5, -59.5, true, nullptr }, { RouteStep::Go, -18.6, -59.5, true, nullptr }, { RouteStep::UsePickup, 0, 0, true, nullptr }, { RouteStep::Go, -12, -59.5, true, nullptr },
@@ -16,12 +16,18 @@ const RouteStep ROUTE[] = {
 	{ RouteStep::UseShrine, 0, 0, false, nullptr }, { RouteStep::UseRest, 0, 0, false, "well" },
 	{ RouteStep::Go, 0, -114.5, false, nullptr }, { RouteStep::Go, 0, -121, false, nullptr }, { RouteStep::Go, 0, -125, false, nullptr }, { RouteStep::BossFight, 0, 0, false, nullptr },
 };
-const size_t ROUTE_LEN = sizeof(ROUTE) / sizeof(ROUTE[0]);
+const RouteStep ROUTE2[] = {
+	{ RouteStep::Go, 0, 5.3, false, nullptr }, { RouteStep::UseShrine, 0, 0, false, nullptr }, { RouteStep::Go, 0, -4, false, nullptr },
+	{ RouteStep::Go, -6, -12, true, nullptr }, { RouteStep::Go, -11.6, -18.4, true, nullptr }, { RouteStep::UsePickup, 0, 0, true, nullptr }, { RouteStep::Go, -3, -14, true, nullptr },
+	{ RouteStep::Go, 0, -14, false, nullptr }, { RouteStep::Go, 0, -21, false, nullptr }, { RouteStep::Go, 7.4, -22, false, nullptr }, { RouteStep::Go, 8, -30, false, nullptr }, { RouteStep::Go, 8, -38.4, false, nullptr }, { RouteStep::Go, 0.6, -39, false, nullptr }, { RouteStep::Go, 0, -45.6, false, nullptr }, { RouteStep::Go, 0, -49.6, false, nullptr }, { RouteStep::Go, 0, -53.5, false, nullptr },
+	{ RouteStep::Go, 0, -57.4, false, nullptr }, { RouteStep::Go, 0, -60.6, false, nullptr }, { RouteStep::Go, 5.8, -62.4, false, nullptr }, { RouteStep::Go, 5.8, -74, false, nullptr },
+	{ RouteStep::Go, 7.2, -74.6, true, nullptr }, { RouteStep::UsePickup, 0, 0, true, nullptr },
+	{ RouteStep::Go, 0, -75.4, false, nullptr }, { RouteStep::Go, 0, -79, false, nullptr }, { RouteStep::Go, -2.3, -81.9, false, nullptr }, { RouteStep::UseShrine, 0, 0, false, nullptr }, { RouteStep::UseRest, 0, 0, false, "manor" },
+	{ RouteStep::Go, 0, -84, false, nullptr }, { RouteStep::Go, 0, -92.6, false, nullptr }, { RouteStep::Go, 0, -99.4, false, nullptr }, { RouteStep::Go, 0, -106.6, false, nullptr }, { RouteStep::Go, 0, -113.4, false, nullptr }, { RouteStep::Go, 0, -120.6, false, nullptr }, { RouteStep::Go, 2.7, -125.4, false, nullptr }, { RouteStep::UseShrine, 0, 0, false, nullptr }, { RouteStep::UseRest, 0, 0, false, "stair" },
+	{ RouteStep::Go, 0, -128.4, false, nullptr }, { RouteStep::Go, 0, -133.6, false, nullptr }, { RouteStep::BossFight, 0, 0, false, nullptr },
+};
+const size_t ROUTE1_LEN = sizeof(ROUTE1) / sizeof(ROUTE1[0]), ROUTE2_LEN = sizeof(ROUTE2) / sizeof(ROUTE2[0]);
 
-size_t afterRest(const std::string& cp) {
-	for (size_t i = 0; i < ROUTE_LEN; i++) if (ROUTE[i].kind == RouteStep::UseRest && cp == ROUTE[i].cp) return i + 1;
-	return 0; // findIndex() == -1, plus one
-}
 // JS: +x.toFixed(dec)
 std::string fixedNum(double v, int dec) {
 	char b[64]; std::snprintf(b, sizeof b, "%.*f", dec, v);
@@ -42,6 +48,13 @@ Bot::Bot(World& world, const std::string& skill, uint32_t seed) : w(world), rng(
 	else if (skill == "good") S = BotSkill{ 0.9, 0.06, 0.035, 0.12, 2, 0.5, 0.25 };
 	else S = BotSkill{ 0.66, 0.16, 0.07, 0.2, 2, 0.45, 0.35 };
 	lastPos = w.player.pos; lastHp = w.player.hp; lastSoma = w.player.soma;
+	lv = w.level.id;
+	ROUTE = lv == 2 ? ROUTE2 : ROUTE1; ROUTE_LEN = lv == 2 ? ROUTE2_LEN : ROUTE1_LEN;
+}
+
+size_t Bot::afterRest(const std::string& cp) const {
+	for (size_t i = 0; i < ROUTE_LEN; i++) if (ROUTE[i].kind == RouteStep::UseRest && cp == ROUTE[i].cp) return i + 1;
+	return 0; // findIndex() == -1, plus one
 }
 
 bool Bot::hasSection(const std::string& key) const { for (const auto& s : sections) if (s.first == key) return true; return false; }
@@ -56,17 +69,18 @@ void Bot::move(double dx, double dz, double k) { // world-space direction -> cam
 void Bot::startAtWell() { // start at the last fire, as a player arriving at the boss would
 	std::vector<Shrine>& sh = w.level.shrines;
 	for (Shrine& s : sh) w.level.kindle(s);
-	w.checkpoint = &sh[2];
-	w.tp(-2.7, -112.3, kPi);
-	step = afterRest("well");
+	Shrine& last = sh.back();
+	w.checkpoint = &last;
+	if (lv == 1) w.tp(-2.7, -112.3, kPi); else w.tp(last.pos.x - 2.0, last.pos.z + 0.6, kPi);
+	step = afterRest(last.id);
 	w.player.hp = w.player.maxHp; w.player.soma = w.player.somaMax;
 }
 
 void Bot::tick(double dt) {
 	Player& p = w.player; Input& v = w.input;
-	t += dt; v.sprint = false; v.block = false; v.lookDX = 0; v.lookDY = 0;
-	if (w.state == WState::Title) { v.press(A_confirm); return; }
-	if (w.state == WState::End) { done = true; return; }
+	t += dt; stepDt = dt; v.sprint = false; v.block = false; v.lookDX = 0; v.lookDY = 0;
+	if (w.state == WState::Title) { if (t >= titleHold) v.press(A_confirm); return; }
+	if (w.state == WState::End || w.state == WState::Leaving) { done = true; return; }
 	// ---- bookkeeping ----
 	if (!std::isfinite(p.pos.x + p.pos.y + p.pos.z)) nan++;
 	if (w.level.walkSd(p.pos.x, p.pos.z) > 0.2) oob++;
@@ -90,7 +104,7 @@ void Bot::tick(double dt) {
 	if (wasDead) { // respawned: go back to the first route step after the checkpoint
 		wasDead = false; plan = PlanNull;
 		const Shrine* cp = w.checkpoint;
-		step = cp && cp->id != "ghat" ? afterRest(cp->id) : 2;
+		step = cp && cp != &w.level.shrines[0] ? afterRest(cp->id) : 2;
 		rested = false;
 	}
 	if (w.bossDead) {
@@ -104,7 +118,7 @@ void Bot::tick(double dt) {
 	if (fromWell && !preDone) { preDone = true; startAtWell(); return; }
 
 	// ---- threats: any enemy attack about to connect ----
-	bool has = false, thHeavy = false, thAoe = false, thAoeHeavy = false, thWave = false, thArrow = false;
+	bool has = false, thHeavy = false, thAoe = false, thAoeHeavy = false, thWave = false, thArrow = false, thBolt = false;
 	double tw = 9; ThreatKey key; V3 thPos; std::string thName;
 	for (const auto& ep : w.enemies) {
 		const Enemy& e = *ep;
@@ -122,15 +136,16 @@ void Bot::tick(double dt) {
 			if (dtw < -0.12 || dtw > 0.55) continue;
 			if (dtw < tw) {
 				tw = dtw; has = true; thPos = e.pos; thName = e.kind + ":" + A.id;
-				thHeavy = A.heavyHit; thAoe = A.hasAoe; thAoeHeavy = A.hasAoe && A.aoe.heavyHit; thWave = false; thArrow = false;
+				thHeavy = A.heavyHit; thAoe = A.hasAoe; thAoeHeavy = A.hasAoe && A.aoe.heavyHit; thWave = false; thArrow = false; thBolt = false;
 				key = ThreatKey{ 0, e.atkSeq, 0, s, e.spawn.x };
 			}
 		}
 	}
-	for (const Projectile& pr : w.proj.list) { // arrows and fire waves
+	for (const Projectile& pr : w.proj.list) { // arrows, fire waves, bolts from the sky
 		const double d = std::hypot(pr.pos.x - p.pos.x, pr.pos.z - p.pos.z);
-		if (pr.wave && d < 5.5 && !pr.hit) { const double eta = d / 13.5; if (eta < tw) { tw = eta; has = true; thPos = pr.pos; thName = "wave:wave"; thHeavy = thAoe = thAoeHeavy = thArrow = false; thWave = true; key = ThreatKey{ 1, 0, pr.id, 0, 0 }; } }
-		if (!pr.wave && d < 7) { const double eta = d / 24; if (eta < tw) { tw = eta; has = true; thPos = pr.pos; thName = "arrow:arrow"; thHeavy = thAoe = thAoeHeavy = thWave = false; thArrow = true; key = ThreatKey{ 2, 0, pr.id, 0, 0 }; } }
+		if (pr.wave && d < 5.5 && !pr.hit) { const double eta = d / 13.5; if (eta < tw) { tw = eta; has = true; thPos = pr.pos; thName = "wave:wave"; thHeavy = thAoe = thAoeHeavy = thArrow = thBolt = false; thWave = true; key = ThreatKey{ 1, 0, pr.id, 0, 0 }; } }
+		if (pr.bolt && d < pr.r + 0.7 && pr.life < tw) { tw = pr.life; has = true; thPos = pr.pos; thName = "sky:bolt"; thHeavy = thAoeHeavy = thWave = thArrow = false; thAoe = thBolt = true; key = ThreatKey{ 3, 0, pr.id, 0, 0 }; }
+		if (!pr.wave && !pr.bolt && d < 7) { const double eta = d / 24; if (eta < tw) { tw = eta; has = true; thPos = pr.pos; thName = "arrow:arrow"; thHeavy = thAoe = thAoeHeavy = thWave = thBolt = false; thArrow = true; key = ThreatKey{ 2, 0, pr.id, 0, 0 }; } }
 	}
 	if (has) {
 		lastThreat = thName;
@@ -138,7 +153,7 @@ void Bot::tick(double dt) {
 			hasKey = true; planKey = key;
 			const double r = rng.next();
 			const double lead = 0.13 + (rng.next() + rng.next() - 1) * S.jitter * 1.6;
-			const bool canBlock = !thHeavy && !thAoeHeavy && !thWave && p.stam > 25;
+			const bool canBlock = !thHeavy && !thAoeHeavy && !thWave && !thBolt && p.stam > 25;
 			planFired = false;
 			if (r < S.dodge && p.stam > 5) { plan = PlanRoll; planLead = lead; planRoll++; }
 			else if (r < S.dodge + S.block && canBlock) { plan = PlanBlock; planBlock++; }
@@ -181,13 +196,15 @@ void Bot::tick(double dt) {
 
 	// ---- follow the route ----
 	while (step < ROUTE_LEN && ROUTE[step].explore && !explore) step++;
+	// a fight can carry the bot past steps of its route: drop the ones already behind it (the levels run toward -z)
+	while (lv != 1 && step + 1 < ROUTE_LEN && ROUTE[step].kind == RouteStep::Go && ROUTE[step + 1].kind == RouteStep::Go && p.pos.z < ROUTE[step].z - 2.5) step++;
 	if (step >= ROUTE_LEN) { done = true; return; }
 	const RouteStep& st = ROUTE[step];
-	if (p.pos.y > 0.25 && p.pos.x > 9 && p.pos.z > -67 && p.pos.z < -52) { // on the archer's terrace: leave by the stairs
+	if (lv == 1 && p.pos.y > 0.25 && p.pos.x > 9 && p.pos.z > -67 && p.pos.z < -52) { // on the archer's terrace: leave by the stairs
 		const double tz = p.pos.x < 11.6 && p.pos.z < -57.5 ? p.pos.z : -52.6;
 		move(13.2 - p.pos.x, tz - p.pos.z); checkStuck(dt, "leaving terrace"); return;
 	}
-	if (st.kind == RouteStep::Go && p.pos.x > 8.8 && p.pos.z > -57.5 && p.pos.z < -50 && st.z < -56) { // foot of the terrace stairs: walk round the terrace, not into it
+	if (lv == 1 && st.kind == RouteStep::Go && p.pos.x > 8.8 && p.pos.z > -57.5 && p.pos.z < -50 && st.z < -56) { // foot of the terrace stairs: walk round the terrace, not into it
 		move(6.5 - p.pos.x, -52.4 - p.pos.z); checkStuck(dt, "rounding terrace"); return;
 	}
 	if (st.kind == RouteStep::Go) {
@@ -195,12 +212,12 @@ void Bot::tick(double dt) {
 		if (d < 0.9) { step++; stuckT = 0; useAge = 0; return; }
 		move(dx, dz); lookToward(yawOf(dx, dz));
 		v.sprint = d > 6 && p.stam > 40;
-		checkStuck(dt, "route step " + std::to_string(step));
+		checkStuck(dt, "route step " + std::to_string(step) + " â " + fixedNum(st.x, 3) + "," + fixedNum(st.z, 3));
 	} else if (st.kind == RouteStep::BossFight) {
 		move(w.level.arenaX - p.pos.x, w.level.arenaZ - p.pos.z); checkStuck(dt, "walking to boss");
 	} else {
 		stop(); useT -= dt; useAge += dt;
-		if (useAge > 12) { stuck.push_back("use failed at step " + std::to_string(step)); useAge = 0; step++; return; }
+		if (useAge > 12) { stuck.push_back(std::string("use ") + (st.kind == RouteStep::UseShrine ? "shrine" : st.kind == RouteStep::UseRest ? "rest" : "pickup") + " at step " + std::to_string(step)); useAge = 0; step++; return; }
 		const Shrine* sh = nullptr;
 		for (const Shrine& s : w.level.shrines) if (std::hypot(s.pos.x - p.pos.x, s.pos.z - p.pos.z) < 3.2) { sh = &s; break; }
 		if (st.kind == RouteStep::UseShrine) {
@@ -239,7 +256,7 @@ void Bot::fight(Enemy& e, double dt) {
 	if (!w.lock) lookToward(yawOf(dx, dz), 0.1);
 	thinkT -= dt; waitT -= dt;
 	// the forecourt archer stands on a terrace: take the stairs
-	if (e.def.stationary && e.spawn.x > 9 && e.spawn.z > -70 && p.pos.y < 1.1) {
+	if (lv == 1 && e.def.stationary && e.spawn.x > 9 && e.spawn.z > -70 && p.pos.y < 1.1) {
 		if (!climb && std::hypot(13.2 - p.pos.x, -52.6 - p.pos.z) < 0.8) climb = true;
 		if (climb && p.pos.x < 11.5 && p.pos.z < -54) climb = false;
 		if (climb) move(13.2 - p.pos.x, -60 - p.pos.z); else move(13.2 - p.pos.x, -52.6 - p.pos.z);

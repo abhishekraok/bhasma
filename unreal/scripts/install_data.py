@@ -5,6 +5,7 @@
 The game reads these as plain files (DirectoriesToAlwaysStageAsUFS in DefaultGame.ini). The fonts are the
 web game's own (open licence), shipped by its npm packages as WOFF; Unreal's text renderer wants TTF.
 """
+import json
 import shutil
 import sys
 from pathlib import Path
@@ -23,11 +24,20 @@ FONTS = {
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    for name in ('level.json', 'combat.json', 'sweeps.json', 'text.json'):
+    manifest = EXPORT / 'manifest.json'
+    if not manifest.is_file():
+        sys.exit(f'Missing {manifest}: run `npm run export`.')
+    levels = json.loads(manifest.read_text(encoding='utf8'))['levels']
+    # the tables every level shares, then each level's own data
+    for name in ['combat.json', 'sweeps.json', 'text.json'] + [f'l{n}/level.json' for n in levels]:
         source = EXPORT / name
         if not source.is_file():
             sys.exit(f'Missing {source}: run `npm run export`.')
+        (OUT / name).parent.mkdir(exist_ok=True)
         shutil.copyfile(source, OUT / name)
+    stale = OUT / 'level.json'  # where the single level lived before there were two
+    if stale.exists():
+        stale.unlink()
     (OUT / 'Fonts').mkdir(exist_ok=True)
     from fontTools.ttLib import TTFont
     for target, package_path in FONTS.items():

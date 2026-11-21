@@ -1,4 +1,8 @@
 {
+ "id": 1,
+ "num": "I",
+ "kn": "ಕಲ್ಯಾಣಿ",
+ "name": "The Sunken Kalyani",
  "arena": {
   "x": 0,
   "z": -133,
@@ -15,12 +19,28 @@
   "z": 5.6,
   "yaw": 3.141592653589793
  },
- "bossGateZ": -122.4,
+ "orbit": [
+  0,
+  2.5
+ ],
  "zoneZ": [
   -45,
   -73,
   -119
  ],
+ "bossGateZ": -122.4,
+ "bossKind": "boss",
+ "tier": {
+  "hp": 1,
+  "dmg": 1
+ },
+ "arrive": {
+  "level": 1,
+  "maxHp": 100,
+  "maxStam": 100,
+  "dmgMul": 1,
+  "somaMax": 3
+ },
  "shapes": [
   {"t":"c","x":0,"z":0,"r":11,"pad":3},
   {"t":"p","pts":[[0,-9],[3,-20],[-3,-32],[0,-44],[0,-49]],"w":3.4,"pad":2.5},
@@ -136,8 +156,8 @@
  ],
  "fires": [
   {"pos":[0,0.47,0],"size":1.15,"on":false,"smoke":true,"rate":55,"emberOnly":false,"noParticles":false,"arena":false,"light":0},
-  {"pos":[-6.6,0.8039,3.2],"size":0.3,"on":true,"smoke":true,"rate":7,"emberOnly":true,"noParticles":false,"arena":false,"light":1},
-  {"pos":[6.2,0.6874,-4.4],"size":0.3,"on":true,"smoke":true,"rate":7,"emberOnly":true,"noParticles":false,"arena":false,"light":2},
+  {"pos":[-6.6,0.7739,3.2],"size":0.3,"on":true,"smoke":true,"rate":7,"emberOnly":true,"noParticles":false,"arena":false,"light":1},
+  {"pos":[6.2,0.6574,-4.4],"size":0.3,"on":true,"smoke":true,"rate":7,"emberOnly":true,"noParticles":false,"arena":false,"light":2},
   {"pos":[-2.9,1.7889,-12.5],"size":0.55,"on":true,"smoke":false,"rate":55,"emberOnly":false,"noParticles":false,"arena":false,"light":4},
   {"pos":[5.9,1.6737,-21.5],"size":0.55,"on":false,"smoke":false,"rate":55,"emberOnly":false,"noParticles":false,"arena":false,"light":5},
   {"pos":[-5.9,1.7495,-31],"size":0.55,"on":true,"smoke":false,"rate":55,"emberOnly":false,"noParticles":false,"arena":false,"light":6},
@@ -162,8 +182,8 @@
  ],
  "lights": [
   {"pos":[0,1.345,0],"color":"#ff8a3c","intensity":44,"dist":24,"on":false,"cast":true,"prio":2},
-  {"pos":[-6.6,1.2539,3.2],"color":"#ff4a1a","intensity":7,"dist":9,"on":true,"cast":false,"prio":0.5},
-  {"pos":[6.2,1.1374,-4.4],"color":"#ff4a1a","intensity":7,"dist":9,"on":true,"cast":false,"prio":0.5},
+  {"pos":[-6.6,1.2239,3.2],"color":"#ff4a1a","intensity":7,"dist":9,"on":true,"cast":false,"prio":0.5},
+  {"pos":[6.2,1.1074,-4.4],"color":"#ff4a1a","intensity":7,"dist":9,"on":true,"cast":false,"prio":0.5},
   {"pos":[-4.2182,1.258,-22.8663],"color":"#ffa050","intensity":5,"dist":7,"on":true,"cast":false,"prio":0.45},
   {"pos":[-2.9,2.3639,-12.5],"color":"#ff8a3c","intensity":22,"dist":15,"on":true,"cast":true,"prio":1},
   {"pos":[5.9,2.2487,-21.5],"color":"#ff8a3c","intensity":22,"dist":15,"on":false,"cast":true,"prio":1},
@@ -291,5 +311,14 @@
   {"fog":"#18243f","density":0.013,"hemi":2.2,"moon":7,"vol":0.009},
   {"fog":"#10282b","density":0.018,"hemi":2.2,"moon":5.6,"vol":0.012},
   {"fog":"#1c151c","density":0.014,"hemi":2,"moon":6.4,"vol":0.011}
- ]
+ ],
+ "text": {
+  "lore": "Tulunadu, between the Ghats and the sea. Khara's host has put out the fires below Kroda's hill, and something with smoke for eyes squats in the sage's tirtha.<br>You burned on this ground once already. The ash remembers.",
+  "areas": [["ರುದ್ರಭೂಮಿ","The Burning Ground"],["ದೇಗುಲದ ಅಂಗಳ","Forecourt of the Fallen Temple"],["ಕಲ್ಯಾಣಿ","The Sunken Kalyani"]],
+  "hints": [{"x":0,"z":0.5,"r":4.4,"t":"Kindle the homa fire with {interact}.<br>Fire remembers you. Fall, and you rise where it burns."},{"x":1.2,"z":-12.5,"r":3.6,"t":"{light} Light attack, chained up to three &nbsp;·&nbsp; {heavy} Heavy attack<br>Every swing spends stamina. One who has not seen you can be struck down hard."},{"x":0.5,"z":-23.5,"r":3.6,"t":"{dodge} Roll through a blow &nbsp;·&nbsp; {block} Raise your shield<br>{sprint} to sprint"},{"x":-1.5,"z":-37,"r":3.4,"t":"{lock} Lock on to a foe &nbsp;·&nbsp; {heal} Drink tirtha to mend"},{"x":0,"z":-48.6,"r":3.2,"t":"A raised shield turns light blows.<br>Break it with {heavy}, or step around it."}],
+  "bossKn": "ಧೂಮ್ರಾಕ್ಷ",
+  "slain": ["ಧೂಮ್ರಾಕ್ಷ ವಧೆ","Rakshasa Slain"],
+  "phase2": "The blade takes fire.",
+  "end": {"kn":"ಅಧರ್ಮ ನಾಶ","title":"The Smoke-Eyed is unmade","lore":"The tirtha runs clear again, and a lamp burns on Kroda's hill. Khara and Ratta still walk the Ghats; they are not yours to kill."}
+ }
 }

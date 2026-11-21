@@ -7,13 +7,15 @@ namespace bh {
 
 struct BotSkill { double dodge = 0, block = 0, jitter = 0, think = 0; int greed = 0; double healAt = 0, patience = 0; };
 struct BossAttempt { double dur = 0, bossHp = 0; bool win = false; int dealt = 0, took = 0, lvl = 0; };
+// One step of the bot's route through a level: walk to a point, use a fire or a pickup, or fight the boss.
+struct RouteStep { enum Kind { Go, UseShrine, UseRest, UsePickup, BossFight } kind; double x, z; bool explore; const char* cp; };
 
 struct Bot {
 	World& w;
 	BotSkill S;
 	Rng rng;
-	bool explore = true, done = false, fromWell = false;
-	double maxT = 1500, t = 0;
+	bool explore = true, done = false, fromWell = false; // fromWell: start at the level's last fire, before the boss
+	double maxT = 1500, t = 0, titleHold = 0;             // titleHold: seconds to leave the title up (demo)
 
 	// results, with the web bot's field names where they are written out
 	std::map<std::string, int> hitsBy, deathsBy;
@@ -31,7 +33,10 @@ struct Bot {
 private:
 	enum PlanKind { PlanNull, PlanNone, PlanRoll, PlanBlock };
 	struct ThreatKey { int kind = -1, seq = 0, proj = 0; double start = 0, spawnX = 0; bool operator==(const ThreatKey& o) const { return kind == o.kind && seq == o.seq && proj == o.proj && start == o.start && spawnX == o.spawnX; } };
-	size_t step = 0;
+	int lv = 1;
+	const RouteStep* ROUTE = nullptr;
+	size_t ROUTE_LEN = 0, step = 0;
+	double stepDt = 1.0 / 60;
 	PlanKind plan = PlanNull;
 	bool planFired = false, hasKey = false, wasDead = false, rested = false, bossDeadSeen = false, climb = false, inAttempt = false, preDone = false;
 	double planLead = 0, thinkT = 0, waitT = 0, stuckT = 0, useT = 0, useAge = 0, bossT = 0, lastHp = 0;
@@ -43,7 +48,8 @@ private:
 
 	void move(double dx, double dz, double k = 1);
 	void stop() { w.input.moveX = 0; w.input.moveY = 0; }
-	void lookToward(double yaw, double k = 0.08) { w.input.lookDX = -angDiff(w.cam.yaw, yaw) * k; }
+	void lookToward(double yaw, double k = 0.08) { w.input.lookDX = -angDiff(w.cam.yaw, yaw) * k * stepDt * 60; } // same turn rate at any step
+	size_t afterRest(const std::string& cp) const;
 	void checkStuck(double dt, const std::string& what);
 	void fight(Enemy& e, double dt);
 	void startAtWell();
