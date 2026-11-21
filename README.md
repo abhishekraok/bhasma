@@ -1,9 +1,14 @@
-# Bhasma (ಭಸ್ಮ) — The Sunken Kalyani
+# Bhasma (ಭಸ್ಮ)
 
-A souls-like first level set in ancient Tulunadu (coastal Karnataka, the Udupi country). You wake on a cremation
-ground by the sea, kindle homa fires as checkpoints, fight up a banyan path past the serpent stones and through a
-ruined laterite temple forecourt, descend a kalyani (stepped temple tank) and face Dhūmrākṣa, the Smoke-Eyed, a
-rakshasa in a Yakshagana demon-king's crown. About 10 minutes for a first run.
+A souls-like set in ancient Tulunadu (coastal Karnataka, the Udupi country). Two levels, about 10 minutes each
+for a first run; the start menu lets you begin at either.
+
+1. **The Sunken Kalyani.** You wake on a cremation ground by the sea, kindle homa fires as checkpoints, fight up
+   a banyan path past the serpent stones and through a ruined laterite temple forecourt, descend a kalyani
+   (stepped temple tank) and face Dhūmrākṣa, the Smoke-Eyed, a rakshasa in a Yakshagana demon-king's crown.
+2. **Kroda's Hill.** Across flooded paddy fields on their bunds, through a guthu manor built round a court open to
+   the sky, up the hill stair under archers, to the sage's penance ground and Triśiras, the Three-Headed: a
+   trident's reach, three thrusts for three heads, and bolts out of a clear sky once he is half dead.
 
 The frame is the sthala purana of Shankaranarayana: the sage Kroda's penance while the demons Khara and Ratta
 held the land. The boss is one of Khara's host; Khara and Ratta themselves are left for Shankara and Narayana.
@@ -18,6 +23,16 @@ npm start
 `npm start` serves the last published build (`dist/`) at http://localhost:5191, so the game you are playing does not
 change under you while fixes are being made. `npm run dev` (port 5190) serves the live source for development.
 Chrome or Edge recommended. Plug in the Xbox controller and press any button on it once.
+
+On the start menu, ◀ ▶ (D-pad, stick, A / D, or a click) picks the level and A / Enter starts it. Another level is
+another page load, so `?level=2` in the URL opens the second level's menu and `?level=2&go` drops straight into it.
+Starting at level 2 gives you what a first-level clear leaves you with (two offerings made, both keepsakes).
+Finishing a level offers the next one.
+
+`npm run demo` opens the same build with the game playing itself: the playtest bot runs the whole level in real time
+(about 6 minutes), then hands the controls back. With `npm start` already running, open
+http://localhost:5191/?demo instead. `?demo=novice` or `?demo=average` makes it play worse (default `good`), and
+`?demo&level=2` plays the second level. Click the page once for sound. Notes (below) still work while it plays.
 
 ## Controls
 
@@ -40,7 +55,8 @@ Chrome or Edge recommended. Plug in the Xbox controller and press any button on 
 
 - Stamina-bound combat: 3-hit light chain, heavy, running thrust, roll with i-frames, backstep, shield block and guard break,
   input buffering, lock-on, soft aim assist, hit-stop, camera shake, weapon trails, controller rumble.
-- Five enemy types (Preta, Preta archer, Dvārapāla with a shield you must break or flank, Piśāca, Gadādhara) and a two-phase boss.
+- Six enemy types (Preta, Preta archer, Dvārapāla with a shield you must break or flank, Piśāca, Gadādhara, and from
+  level 2 the spear-carrying Śūlin) and a two-phase boss per level.
 - Three homa fires (checkpoints). Resting refills tirtha and respawns enemies. Tejas from kills is dropped on death and can be
   reclaimed; offer it at a lit homa fire to grow stronger.
 - Everything is procedural: geometry, textures, animation (pose keys + IK) and audio (WebAudio synthesis). No asset files.
@@ -73,15 +89,18 @@ For the agent working the inbox:
 
 ## Code map
 
-`src/main.js` game flow · `player.js` · `enemies.js` · `rig.js` + `anims.js` (procedural rig and clips) · `level.js` ·
+`src/main.js` game flow · `levels.js` (the level table: world, spawns, text, arrival stats) · `level.js` (shared
+level machinery and level 1) · `level2.js` · `data.js` (level 1 tables, also read by the Unreal export) ·
+`player.js` · `enemies.js` · `rig.js` + `anims.js` (procedural rig and clips) ·
 `fx.js` (particles, post) · `camera.js` · `input.js` · `audio.js` · `hud.js` · `feedback.js` (the note box, a plug-in;
 its inbox API is in `vite.config.js`) · `bot.js` (dev-only playtest bot and
 animation contact sheets, loaded with `?bot`).
 
 ## Playtest bot
 
-`http://localhost:5190/?bot`, then in the console: `__g.runBot({ skill: 'novice' | 'average' | 'good' })` and
-`__g.botBrief()` for the result. The bot plays through the same virtual-input layer as a controller, with reaction
+`http://localhost:5190/?bot` (add `&level=2` for the second level), then in the console:
+`__g.runBot({ skill: 'novice' | 'average' | 'good' })` and `__g.botBrief()` for the result. `__g.runSync(opt)` does
+the same inside the call, for pages whose timers are throttled; `{ from: 'boss' }` starts at the last fire. The bot plays through the same virtual-input layer as a controller, with reaction
 jitter and missed dodges per skill level.
 
 ## Unreal export and bot baseline

@@ -325,8 +325,9 @@ export class Player {
         const prev = this.ph;
         this.ph += (sp / stride) * Math.PI * 2 * dt;
         if (sp > 0.6 && Math.floor(prev / Math.PI) !== Math.floor(this.ph / Math.PI)) {
-          w.audio.step(w.level.zone(this.pos.z), sprintK > 0.5 ? 1.2 : 0.8);
-          if (w.level.zone(this.pos.z) === 3) w.fx.splash(this.pos, 4); else if (sp > 4) w.fx.dust(this.pos, 1, 0.6);
+          const wet = w.level.wet(this.pos.x, this.pos.z);
+          w.audio.step(wet ? 3 : w.level.surface(this.pos.x, this.pos.z), sprintK > 0.5 ? 1.2 : 0.8);
+          if (wet) w.fx.splash(this.pos, 4); else if (sp > 4) w.fx.dust(this.pos, 1, 0.6);
         }
         this.guardK = damp(this.guardK, this.guarding ? 1 : 0, 16, dt);
         locoPose(P, BASE, this.ph, this.speedN, lx, lz, sprintK, 1 - this.guardK);

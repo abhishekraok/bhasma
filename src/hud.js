@@ -39,7 +39,17 @@ export class HUD {
     $('ctl').innerHTML = html; $('ctl2').innerHTML = html;
   }
   pad(name) { this.padnote.textContent = name ? '◆ Controller connected' : ''; this.padnote.classList.toggle('on', !!name); if (name) setTimeout(() => this.padnote.classList.remove('on'), 5000); }
-  end(stats) {
+  // start menu: one card per level; `on` is the one chosen, `here` the one this page has loaded
+  levels(list, on, here, click) {
+    const el = $('levels');
+    if (click) { el.innerHTML = list.map((l) => `<div class="lv" data-id="${l.id}"><b>${l.num}</b><i class="kn">${l.kn}</i><span>${l.name}</span></div>`).join(''); for (const c of el.children) c.addEventListener('click', () => click(list.find((l) => l.id === +c.dataset.id))); }
+    for (const c of el.children) c.classList.toggle('on', +c.dataset.id === on.id);
+    $('tsub').textContent = on.name; $('tlore').innerHTML = on.lore;
+    $('lvkeys').style.visibility = list.length > 1 ? 'visible' : 'hidden';
+  }
+  end(stats, text, next) {
+    if (text) { $('endkn').textContent = text.kn; $('endtitle').textContent = text.title; $('endlore').textContent = text.lore; }
+    $('endnext').innerHTML = next ? `Press <i class="pb a">A</i> or <i class="kb">Enter</i> to go on to <b>${next.name}</b>.` : `Thank you for playing. Press <i class="pb a">A</i> or <i class="kb">Enter</i> to keep wandering.`;
     $('stats').innerHTML = stats.map((s) => `<div><b>${s[1]}</b>${s[0]}</div>`).join('');
     this.endEl.classList.remove('hidden');
   }

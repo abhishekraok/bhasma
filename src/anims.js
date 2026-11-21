@@ -167,6 +167,10 @@ export const EB = {
   pishacha: P({ hipYaw: 0, spYaw: 0, hdYaw: 0, hipY: -0.24, spPitch: 10, hdPitch: -25, rAz: 30, rEl: -35, rR: 0.7, bAz: 10, bEl: -20, lAz: 30, lEl: -35, lR: 0.7, fLx: 0.22, fRx: -0.22, fLz: 0.12, fRz: -0.1 }),
   brute: P({ hipYaw: 0, spYaw: 0, hdYaw: 0, hipY: -0.1, fLx: 0.24, fRx: -0.24, fLz: 0.1, fRz: -0.1, rAz: 45, rEl: -20, rR: 0.55, bAz: 150, bEl: 55, lAz: 35, lEl: -60, lR: 0.9 }),
   boss: P({ hipYaw: -10, spYaw: -6, hdYaw: 14, hipY: -0.1, fLx: 0.24, fRx: -0.24, fLz: 0.14, fRz: -0.12, rAz: 55, rEl: -52, rR: 0.9, bAz: 140, bEl: -30, lAz: 35, lEl: -50, lR: 0.85, sAz: 60 }),
+  // spear low and level, left side forward
+  shula: P({ hipYaw: -30, spYaw: -14, hdYaw: 42, hipY: -0.11, rAz: 46, rEl: -44, rR: 0.66, bAz: 4, bEl: 6, lAz: 6, lEl: -34, lR: 0.84, fLz: 0.24, fRz: -0.2 }),
+  // trident carried upright across the body
+  trishira: P({ hipYaw: -18, spYaw: -10, hdYaw: 26, hipY: -0.1, fLx: 0.24, fRx: -0.24, fLz: 0.18, fRz: -0.14, rAz: 50, rEl: -40, rR: 0.8, bAz: 8, bEl: 56, lAz: 30, lEl: -52, lR: 0.84, sAz: 60 }),
 };
 
 const stag = (b) => clip([
@@ -280,6 +284,24 @@ export const EC = {
       R(1.95, B.brute),
     ], { base: B.brute }),
   },
+  shula: {
+    stag: stag(B.shula), death: death(B.shula),
+    lunge: clip([
+      { t: 0.3, e: 'out', hipYaw: -44, spYaw: -34, hdYaw: 72, hipY: -0.18, hipZ: -0.12, rAz: 100, rEl: -6, rR: 0.5, bAz: 6, bEl: 2, lAz: -10, lEl: -12, lR: 0.9 },
+      { t: 0.58, e: 'io', hipZ: -0.16, rAz: 110, rR: 0.55 },
+      { t: 0.68, e: 'snap', hipYaw: 4, spYaw: 24, hdYaw: -22, hipY: -0.24, hipZ: 0.3, spPitch: 14, rAz: 6, rEl: 0, rR: 1.0, bAz: 0, bEl: 0, fLz: 0.62, lAz: 30, lEl: -40, lR: 0.6 },
+      { t: 0.98, e: 'lin' },
+      R(1.5, B.shula),
+    ], { base: B.shula }),
+    sweep: clip([
+      { t: 0.4, e: 'out', hipYaw: -36, spYaw: -44, hdYaw: 70, hipY: -0.2, rAz: 112, rEl: -14, rR: 0.82, bAz: 150, bEl: -10, lAz: 30, lEl: -20, lR: 0.7 },
+      { t: 0.74, e: 'io', spYaw: -50, rAz: 120, bAz: 160 },
+      { t: 0.84, e: 'in', hipYaw: 0, spYaw: 10, hdYaw: -10, rAz: 20, rEl: -16, rR: 0.96, bAz: 20, bEl: -12, hipZ: 0.1 },
+      { t: 0.95, e: 'lin', spYaw: 46, hdYaw: -40, rAz: -52, rEl: -18, bAz: -100, bEl: -12 },
+      { t: 1.22, e: 'out', rAz: -62, bAz: -125 },
+      R(1.7, B.shula),
+    ], { base: B.shula }),
+  },
   boss: (() => {
     const b = B.boss;
     const sweepKeys = [
@@ -360,3 +382,70 @@ export const EC = {
     };
   })(),
 };
+{
+  const b = B.trishira, base = { base: b };
+  const draw = (t, e = 'out') => ({ t, e, hipYaw: -46, spYaw: -36, hdYaw: 76, hipY: -0.22, hipZ: -0.14, spPitch: 8, rAz: 106, rEl: -16, rR: 0.52, bAz: 6, bEl: -12, lAz: -6, lEl: -10, lR: 0.92, fLz: 0.2, fRz: -0.2 });
+  const stab = (t, reach = 0.3) => ({ t, e: 'snap', hipYaw: 6, spYaw: 26, hdYaw: -24, hipY: -0.3, hipZ: reach, spPitch: 22, rAz: 6, rEl: -30, rR: 1.0, bAz: 0, bEl: -17, fLz: 0.62, lAz: 34, lEl: -44, lR: 0.6 });
+  const stand = { hipY: -0.04, hipYaw: 0, spYaw: 0, hdYaw: 0, spPitch: 2, hdPitch: 16, fLz: 0.04, fRz: -0.04, fLx: 0.2, fRx: -0.2, rAz: 62, rEl: -34, rR: 0.74, bAz: 0, bEl: 88, lAz: 22, lEl: -66, lR: 0.86 };
+  const C0 = EC.boss;
+  EC.trishira = {
+    stag: stag(b), death: clip(C0.death.keys.map((k) => Object.assign({ t: k.t }, k.p)), base), stun: clip([
+      { t: 0.3, e: 'out', hipY: -0.5, spPitch: 36, hdPitch: 34, hipYaw: 0, spYaw: 0, hdYaw: 0, fRz: -0.35, fLz: 0.25, rAz: 40, rEl: -45, rR: 0.85, bAz: 10, bEl: 70, lAz: 20, lEl: -60, lR: 0.9 },
+      { t: 2.3, e: 'lin', spPitch: 30 },
+      R(2.9, b),
+    ], base),
+    roar: clip([
+      { t: 0.4, e: 'out', hipY: -0.3, spPitch: 30, hdPitch: 30, hipYaw: 0, spYaw: 0, hdYaw: 0, rAz: 40, rEl: -50, rR: 0.7, bAz: 20, bEl: 40, lAz: 40, lEl: -50, lR: 0.7 },
+      { t: 0.75, e: 'snap', hipY: -0.12, spPitch: -26, hdPitch: -36, rAz: 30, rEl: 96, rR: 0.98, bAz: 0, bEl: 86, lAz: 105, lEl: 10, lR: 0.95, fLx: 0.32, fRx: -0.32 },
+      { t: 1.9, e: 'lin' },
+      R(2.5, b),
+    ], base),
+    sit: P(Object.assign({}, b, stand)), // not sitting: standing over the valley with his back to the stair
+    rise: clip([
+      Object.assign({ t: 0, e: 'lin' }, stand),
+      { t: 0.9, e: 'io', hdPitch: -4, hdYaw: 30 },
+      { t: 2.0, e: 'io', hipY: -0.14, hdYaw: 0, spPitch: -4, fLz: 0.18, fRz: -0.14, fLx: 0.24, fRx: -0.24, rAz: 56, rEl: -30, bAz: 6, bEl: 70 },
+      { t: 2.5, e: 'out', spPitch: -22, hdPitch: -32, rAz: 30, rEl: 96, rR: 0.98, bAz: 0, bEl: 86, lAz: 100, lEl: 16, lR: 0.9 },
+      { t: 3.3, e: 'lin' },
+      R(3.9, b),
+    ], base),
+    thrust: clip([draw(0.34), { t: 0.68, e: 'io', hipZ: -0.18, rAz: 114, rR: 0.56 }, stab(0.79), { t: 1.12, e: 'lin' }, R(1.7, b)], base),
+    triple: clip([
+      draw(0.32), { t: 0.64, e: 'io', hipZ: -0.18, rAz: 112 }, stab(0.74, 0.26),
+      { t: 0.9, e: 'lin' }, draw(1.1, 'io'), { t: 1.24, e: 'io', rAz: 112 }, stab(1.34, 0.28),
+      { t: 1.5, e: 'lin' }, draw(1.78, 'io'), { t: 1.98, e: 'io', hipZ: -0.22, hipY: -0.26, rAz: 118, rR: 0.6 }, stab(2.1, 0.36),
+      { t: 2.46, e: 'lin' }, R(3.0, b),
+    ], base),
+    spin: clip([ // trident swung out level, then the whole body goes round once
+      { t: 0.4, e: 'out', hipYaw: -30, spYaw: -40, hdYaw: 60, hipY: -0.3, spPitch: 14, rAz: 124, rEl: -22, rR: 0.86, bAz: 150, bEl: -10, lAz: -20, lEl: -8, lR: 0.7, fLx: 0.3, fRx: -0.3 },
+      { t: 0.86, e: 'io', spYaw: -48, rAz: 132 },
+      { t: 0.96, e: 'in', hipYaw: 0, spYaw: 0, hdYaw: 0, rAz: 84, rEl: -30, rR: 1.0, bAz: 88, bEl: -13, lAz: 80, lEl: -4, lR: 0.9 },
+      { t: 1.36, e: 'lin' },
+      { t: 1.62, e: 'out', hipYaw: 14, spYaw: 40, hdYaw: -40, rAz: 20, rEl: -30, bAz: -30, bEl: -12, lAz: 30, lEl: -40, lR: 0.8 },
+      R(2.2, b),
+    ], base),
+    plunge: clip([
+      { t: 0.35, e: 'out', hipY: -0.42, spPitch: 26, hipYaw: 0, spYaw: 0, hdYaw: 0, rAz: 50, rEl: -30, rR: 0.8, bAz: 6, bEl: 60, lAz: 50, lEl: -50, lR: 0.8 },
+      { t: 0.58, e: 'io', hipY: -0.48 },
+      { t: 0.88, e: 'out', bodyY: 1.6, hipY: -0.12, spPitch: -14, rAz: 14, rEl: 104, rR: 0.95, bAz: 0, bEl: -62, lAz: 24, lEl: 96, lR: 0.9, fLy: 0.3, fRy: 0.2, fLz: 0.1, fRz: -0.3 },
+      { t: 1.2, e: 'in', bodyY: 0, hipY: -0.42, spPitch: 40, rAz: 6, rEl: -6, rR: 0.9, bAz: 0, bEl: -80, lAz: 10, lEl: -20, lR: 0.9, fLy: 0, fRy: 0, fLz: 0.42, fRz: -0.2 },
+      { t: 1.78, e: 'lin' },
+      R(2.4, b),
+    ], base),
+    butt: clip([ // the shaft's heel driven into the ground
+      { t: 0.3, e: 'out', hipY: -0.04, spPitch: -8, hipYaw: 0, spYaw: 0, hdYaw: 0, rAz: 30, rEl: 14, rR: 0.7, bAz: 0, bEl: 88, lAz: 30, lEl: 4, lR: 0.7 },
+      { t: 0.46, e: 'io', rEl: 22 },
+      { t: 0.54, e: 'in', hipY: -0.24, spPitch: 16, rEl: -36, rR: 0.74, lEl: -40 },
+      { t: 0.8, e: 'lin' },
+      R(1.15, b),
+    ], base),
+    bolts: clip([ // trident to the sky; each pump of the arm calls one down
+      { t: 0.5, e: 'out', hipYaw: 0, spYaw: 0, hdYaw: 0, hipY: -0.08, spPitch: -16, hdPitch: -28, rAz: 22, rEl: 100, rR: 0.96, bAz: 0, bEl: 86, lAz: 96, lEl: 24, lR: 0.9, fLx: 0.3, fRx: -0.3 },
+      { t: 0.78, e: 'io', rEl: 92, rR: 0.86 }, { t: 0.88, e: 'snap', rEl: 108, rR: 1.0 },
+      { t: 1.18, e: 'io', rEl: 92, rR: 0.86 }, { t: 1.28, e: 'snap', rEl: 108, rR: 1.0 },
+      { t: 1.58, e: 'io', rEl: 92, rR: 0.86 }, { t: 1.68, e: 'snap', rEl: 108, rR: 1.0 },
+      { t: 2.1, e: 'lin' },
+      R(2.7, b),
+    ], base),
+  };
+}

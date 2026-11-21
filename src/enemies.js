@@ -3,7 +3,6 @@ import * as THREE from 'three';
 import { Rig, newPose, copyPose, lerpPose } from './rig.js';
 import { EC, EB, locoPose, sample } from './anims.js';
 import { Trail } from './fx.js';
-import { ARENA } from './level.js';
 import { clamp, lerp, damp, sat, angDiff, turnToward, yawOf, segSegDist, smooth } from './util.js';
 
 const V3 = THREE.Vector3;
@@ -43,6 +42,14 @@ export const EDEF = {
       { id: 'sweep', dur: 1.95, act: [[0.83, 1.01]], dmg: 28, stam: 44, range: 3.3, track: 0.76, lunge: [[0.8, 0.98, 1.0]], cd: [0.9, 1.6], w: 1.5, kb: 7 },
     ],
   },
+  // level 2: a spearman with no shield, all reach and lunge
+  shula: {
+    rig: 'shula', name: 'Śūlin', hp: 70, speed: 3.0, walk: 1.3, turn: 5.2, radius: 0.42, aggro: 10, poise: 32, tejas: 60, circle: [3.5, 4.8], hitR: 0.13,
+    attacks: [
+      { id: 'lunge', dur: 1.5, act: [[0.62, 0.8]], dmg: 21, stam: 26, range: 4.6, track: 0.56, lunge: [[0.56, 0.76, 2.5]], cd: [0.9, 1.7], w: 2.2, kb: 4.5 },
+      { id: 'sweep', dur: 1.7, act: [[0.78, 0.96]], dmg: 16, stam: 30, range: 3.2, track: 0.72, lunge: [[0.74, 0.92, 0.8]], cd: [0.9, 1.6], w: 1.2, kb: 5 },
+    ],
+  },
   boss: {
     rig: 'boss', name: 'Dhūmrākṣa, the Smoke-Eyed', hp: 800, speed: 3.1, walk: 1.5, turn: 3.6, radius: 1.15, aggro: 99, poise: 170, tejas: 1200, circle: [4.6, 6.2], hitR: 0.4, heavy: true, boss: true, trail: 0xff7a3a,
     attacks: [
@@ -54,11 +61,26 @@ export const EDEF = {
       { id: 'wave', dur: 1.9, act: [[0.87, 1.0]], dmg: 24, stam: 44, range: 15, min: 4.5, track: 0.8, wave: 0.96, cd: [1.0, 1.6], w: 0, kb: 6, phase: 2 },
     ],
   },
+  // level 2 boss: a trident's reach, three thrusts for three heads, and in the second half bolts out of a clear sky
+  trishira: {
+    rig: 'trishira', name: 'Triśiras, the Three-Headed', hp: 940, speed: 3.3, walk: 1.6, turn: 3.9, radius: 1.0, aggro: 99, poise: 180, tejas: 2000, circle: [5.0, 6.8], hitR: 0.34, heavy: true, boss: true, trail: 0x9fd0ff,
+    attacks: [
+      { id: 'thrust', dur: 1.7, act: [[0.74, 0.92]], dmg: 34, stam: 44, range: 6.6, track: 0.66, lunge: [[0.68, 0.88, 2.6]], cd: [0.9, 1.6], w: 2, kb: 7 },
+      { id: 'triple', dur: 3.0, act: [[0.7, 0.86], [1.3, 1.46], [2.05, 2.24]], dmg: 24, stam: 34, range: 6.2, track: 0.62, track2: [0.92, 1.24], track3: [1.5, 1.98], lunge: [[0.64, 0.82, 2.0], [1.24, 1.42, 1.7], [1.98, 2.2, 2.6]], cd: [1.2, 1.9], w: 1.8, kb: 5 },
+      { id: 'spin', dur: 2.2, act: [[0.94, 1.36]], dmg: 31, stam: 52, range: 4.4, track: 0.84, lunge: [[0.7, 0.9, 1.4]], spin: [0.94, 1.36, Math.PI * 2], cd: [1.0, 1.7], w: 1.7, kb: 8 },
+      { id: 'plunge', dur: 2.4, act: [], range: 16, min: 7.2, track: 0.55, leap: [0.6, 1.2], air: [0.62, 1.15], aoe: { t: 1.2, r: 3.7, dmg: 36, stam: 70, at: 'self', kb: 7, heavyHit: true }, cd: [1.0, 1.6], w: 3 },
+      { id: 'butt', dur: 1.15, act: [], range: 2.8, track: 0.12, aoe: { t: 0.52, r: 3.0, dmg: 13, stam: 34, at: 'self', kb: 9 }, cd: [0.8, 1.3], w: 0, close: true },
+      { id: 'bolts', dur: 2.7, act: [], range: 24, min: 4.5, track: 2.2, bolts: [0.85, 1.25, 1.65], cd: [1.3, 1.9], w: 0, phase: 2 },
+    ],
+  },
 };
 
 export class Enemy {
   constructor(world, kind, spawn) {
-    this.w = world; this.kind = kind; this.def = EDEF[kind]; this.spawn = spawn;
+    this.w = world; this.kind = kind; this.spawn = spawn;
+    const tier = world.tier || { hp: 1, dmg: 1 }, base = EDEF[kind];
+    this.def = base.boss || tier.hp === 1 ? base : Object.assign({}, base, { hp: Math.round(base.hp * tier.hp) });
+    this.dmgK = base.boss ? 1 : tier.dmg;
     this.rig = new Rig(this.def.rig); world.scene.add(this.rig.root);
     this.clips = EC[this.def.rig]; this.base = EB[this.def.rig];
     this.radius = this.def.radius; this.height = this.rig.height * 0.95;
@@ -106,7 +128,7 @@ export class Enemy {
       if (A.min != null && (dist < A.min || dist > A.range)) continue;
       let w = A.w;
       if (A.close) w = dist < A.range ? 3.5 : 0;
-      if (A.id === 'wave') w = 2.6;
+      if (A.id === 'wave' || A.id === 'bolts') w = 2.6;
       if (A.id === this.lastId) w *= 0.45;
       if (w > 0) opts.push([A, w]);
     }
@@ -236,7 +258,7 @@ export class Enemy {
       }
       case 'attack': {
         const A = this.cur, t = this.t;
-        if (t < A.track || (A.track2 && t >= A.track2[0] && t <= A.track2[1])) this.yaw = turnToward(this.yaw, toP, d.turn * (this.phase > 1 ? 1.25 : 1) * dt);
+        if (t < A.track || (A.track2 && t >= A.track2[0] && t <= A.track2[1]) || (A.track3 && t >= A.track3[0] && t <= A.track3[1])) this.yaw = turnToward(this.yaw, toP, d.turn * (this.phase > 1 ? 1.25 : 1) * dt);
         let sp = 0;
         if (A.lunge) for (const L of A.lunge) if (t >= L[0] && t <= L[1]) {
           const reach = dist - this.radius - p.radius; // don't run through the player
@@ -244,6 +266,8 @@ export class Enemy {
         }
         if (A.leap && t >= A.leap[0] && t <= A.leap[1]) sp = (this.leapDist / (A.leap[1] - A.leap[0])) * this.ts;
         this.airborne = !!(A.air && t >= A.air[0] && t <= A.air[1]);
+        if (A.spin && t >= A.spin[0] && t <= A.spin[1]) this.yaw += (A.spin[2] / (A.spin[1] - A.spin[0])) * dt * this.ts; // a full turn with the weapon held out
+        if (A.bolts) for (let i = 0; i < A.bolts.length; i++) if (!this.evDone['b' + i] && t >= A.bolts[i]) { this.evDone['b' + i] = true; this._bolt(i); }
         mvx = Math.sin(this.yaw) * sp; mvz = Math.cos(this.yaw) * sp;
         if (A.shootAt && !this.evDone.shoot && t >= A.shootAt) { this.evDone.shoot = true; this._shoot(); }
         if (A.wave && !this.evDone.wave && t >= A.wave) { this.evDone.wave = true; w.proj.wave(this.rig.wTip, this.yaw, this.pos.y); w.audio.fireWave(); }
@@ -288,9 +312,9 @@ export class Enemy {
         if (d2 < m * m && d2 > 1e-6 && Math.abs(dy) < 1.5) { const dd = Math.sqrt(d2), push = (m - dd) * 0.4; this.pos.x += ex / dd * push; this.pos.z += ez / dd * push; }
       }
     }
-    if (d.boss) { // the Smoke-Eyed never leaves its sanctum
-      const ax = this.pos.x - ARENA.x, az = this.pos.z - ARENA.z, ad = Math.hypot(ax, az), mr = ARENA.r - this.radius - 0.2;
-      if (ad > mr) { this.pos.x = ARENA.x + ax / ad * mr; this.pos.z = ARENA.z + az / ad * mr; }
+    if (d.boss) { // a boss never leaves its arena
+      const AR = lv.arena, ax = this.pos.x - AR.x, az = this.pos.z - AR.z, ad = Math.hypot(ax, az), mr = AR.r - this.radius - 0.2;
+      if (ad > mr) { this.pos.x = AR.x + ax / ad * mr; this.pos.z = AR.z + az / ad * mr; }
     } else lv.resolve(this.pos, this.radius);
     this.pos.y = damp(this.pos.y, lv.height(this.pos.x, this.pos.z), 18, dt);
     const want = Math.hypot(mvx, mvz) * dt, got = Math.hypot(this.pos.x - ox, this.pos.z - oz);
@@ -307,7 +331,7 @@ export class Enemy {
     const tof = from.distanceTo(p.pos) / 24;
     _b.copy(p.pos); _b.y += 1.05; _b.x += p.vel.x * tof * 0.75; _b.z += p.vel.z * tof * 0.75;
     _b.sub(from).normalize();
-    this.w.proj.arrow(from, _b, 24, 14, this);
+    this.w.proj.arrow(from, _b, 24, 14 * this.dmgK, this);
     this.w.audio.bow();
   }
   _aoe(o) {
@@ -315,12 +339,12 @@ export class Enemy {
     const c = o.at === 'tip' ? _g.copy(this.rig.wTip) : _g.copy(this.pos);
     c.y = w.level.height(c.x, c.z);
     w.fx.ring(c, o.r, 50); w.fx.sparks(_a.set(c.x, c.y + 0.2, c.z), _b.set(0, 1, 0), 26, 7, [2, 1.1, 0.4]);
-    if (w.level.zone(c.z) === 3) for (let i = 0; i < 5; i++) w.fx.splash(_a.set(c.x + (Math.random() - 0.5) * o.r, c.y, c.z + (Math.random() - 0.5) * o.r), 7);
+    if (w.level.wet(c.x, c.z)) for (let i = 0; i < 5; i++) w.fx.splash(_a.set(c.x + (Math.random() - 0.5) * o.r, c.y, c.z + (Math.random() - 0.5) * o.r), 7);
     w.audio.slam(o.r); w.shake(clamp(0.9 - c.distanceTo(p.pos) * 0.04, 0.2, 0.9));
     const dd = Math.hypot(p.pos.x - c.x, p.pos.z - c.z);
     if (dd < o.r + p.radius * 0.5 && Math.abs(p.pos.y - c.y) < 1.6) {
       _d.set(p.pos.x - c.x, 0, p.pos.z - c.z); if (_d.lengthSq() < 1e-4) _d.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); _d.normalize();
-      p.takeHit({ dmg: o.dmg, stam: o.stam, dir: _d, kb: o.kb, heavy: !!o.heavyHit, from: this });
+      p.takeHit({ dmg: o.dmg * this.dmgK, stam: o.stam, dir: _d, kb: o.kb, heavy: !!o.heavyHit, from: this });
     }
   }
   _hits(dist, dy) {
@@ -339,7 +363,7 @@ export class Enemy {
       }
       if (hit) {
         _d.set(p.pos.x - this.pos.x, 0, p.pos.z - this.pos.z).normalize();
-        const res = p.takeHit({ dmg: A.dmg, stam: A.stam, dir: _d, kb: A.kb, heavy: !!A.heavyHit, from: this });
+        const res = p.takeHit({ dmg: A.dmg * this.dmgK, stam: A.stam, dir: _d, kb: A.kb, heavy: !!A.heavyHit, from: this });
         if (res !== 'dodged') this.hitDone[liveIdx] = true;
         if (res === 'blocked' && d.bounce) { this.release(); this.setState('stagger', 0.05); this.cd = rand(0.5, 1.0); this.knock.addScaledVector(_d, -2.5); }
         if (res === 'hit' || res === 'dead') w.onPlayerHit(this, A);
@@ -438,11 +462,9 @@ export class Boss extends Enemy {
     else if (this.state === 'stun') sample(C.stun, this.t, P);
     else copyPose(P, this.base);
   }
-  update(dt) {
-    super.update(dt);
-    if (this.gone || !this.active) return;
+  update(dt) { super.update(dt); if (!this.gone && this.active) this.aura(dt); }
+  aura(dt) { // smoke pours from the eyes; in phase 2 the blade burns
     const w = this.w, rig = this.rig;
-    // smoke pours from the eyes; in phase 2 the blade burns
     if (!this.dead && Math.random() < dt * (this.awake ? 16 : 5)) { _a.copy(rig.headPos); w.fx.smoke(_a, 0.5, 0.42, 0.22); }
     if (this.phase > 1 && !this.dead) {
       for (let i = 0; i < 2; i++) { _a.lerpVectors(rig.wBase, rig.wTip, Math.random()); w.fx.fire(_a, 0.55, dt, 55); }
@@ -451,6 +473,31 @@ export class Boss extends Enemy {
     } else if (this.bladeLight) this.bladeLight.on = false;
   }
 }
+
+// Triśiras: stands with his back to the stair until you step onto the penance ground.
+export class Trishira extends Boss {
+  updateExtra(dt, dist, toP) {
+    if (this.state === 'rise' && this.t > 0.8 && this.t < 2.4) this.yaw = turnToward(this.yaw, toP, 2.9 * dt); // turns to face you
+    super.updateExtra(dt, dist, toP);
+  }
+  aura(dt) { // in phase 2 the trident crackles
+    const w = this.w, rig = this.rig;
+    if (this.phase > 1 && !this.dead) {
+      if (Math.random() < dt * 40) { _a.lerpVectors(rig.wBase, rig.wTip, 0.3 + Math.random() * 0.7); w.fx.sparks(_a, _b.set(Math.random() - 0.5, Math.random(), Math.random() - 0.5), 2, 3, [0.9, 1.4, 3.0]); }
+      this.bladeLight ??= w.fx.addLight({ pos: new V3(), color: 0x7ab8ff, intensity: 34, dist: 20, on: true, prio: 3 });
+      this.bladeLight.on = true; this.bladeLight.pos.lerpVectors(rig.wBase, rig.wTip, 0.85);
+    } else if (this.bladeLight) this.bladeLight.on = false;
+  }
+  _bolt(i) { // marks the ground where you stand; the sky strikes it a breath later
+    const w = this.w, p = w.player, AR = w.level.arena;
+    let x = p.pos.x + p.vel.x * 0.22, z = p.pos.z + p.vel.z * 0.22;
+    const dx = x - AR.x, dz = z - AR.z, d = Math.hypot(dx, dz);
+    if (d > AR.r - 0.5) { x = AR.x + dx / d * (AR.r - 0.5); z = AR.z + dz / d * (AR.r - 0.5); }
+    w.proj.bolt(x, w.level.height(x, z), z, 0.95, 2.3, 29);
+    if (i === 0) w.audio.charge();
+  }
+}
+export const BOSSES = { boss: Boss, trishira: Trishira };
 
 // ---------------- projectiles ----------------
 export class Projectiles {
@@ -466,7 +513,8 @@ export class Projectiles {
   wave(from, yaw, y) {
     this.list.push({ kind: 'wave', pos: new V3(from.x, y, from.z), dir: new V3(Math.sin(yaw), 0, Math.cos(yaw)), life: 1.25, hit: false });
   }
-  clear() { for (const p of this.list) if (p.mesh) this.w.scene.remove(p.mesh); this.list.length = 0; }
+  bolt(x, y, z, delay, r, dmg) { this.list.push({ kind: 'bolt', pos: new V3(x, y, z), life: delay, r, dmg }); }
+  clear() { for (const p of this.list) { if (p.mesh) this.w.scene.remove(p.mesh); if (p.light) this.w.fx.removeLight(p.light); } this.list.length = 0; }
   update(dt) {
     const w = this.w, pl = w.player, L = this.list;
     for (let i = L.length - 1; i >= 0; i--) {
@@ -481,7 +529,26 @@ export class Projectiles {
           const res = pl.takeHit({ dmg: p.dmg, stam: 16, dir: _d, kb: 2.2, from: p.owner });
           if (res !== 'dodged') dead = true;
         }
-        if (!dead && (p.pos.y < w.level.height(p.pos.x, p.pos.z) + 0.03 || w.level.walkSd(p.pos.x, p.pos.z) > 0.9)) { dead = true; w.fx.sparks(p.pos, _d.set(0, 1, 0), 4, 2, [1.4, 0.8, 0.4]); }
+        if (!dead && (p.pos.y < w.level.height(p.pos.x, p.pos.z) + 0.03 || w.level.walkSd(p.pos.x, p.pos.z) > 0.9 || w.level.arrowStop(p.pos.x, p.pos.y, p.pos.z))) { dead = true; w.fx.sparks(p.pos, _d.set(0, 1, 0), 4, 2, [1.4, 0.8, 0.4]); }
+      } else if (p.kind === 'flash') {
+        p.light.intensity = 150 * Math.max(0, p.life / 0.22);
+      } else if (p.kind === 'bolt') {
+        // the mark: a ring of pale sparks that tightens as the strike nears
+        for (let k = 0; k < 5; k++) { const a = Math.random() * 6.283, rr = p.r * (0.55 + 0.45 * Math.min(1, p.life / 0.6)); w.fx.add.spawn({ x: p.pos.x + Math.cos(a) * rr, y: p.pos.y + 0.08, z: p.pos.z + Math.sin(a) * rr, vy: 0.6 + Math.random(), life: 0.22, s0: 0.16, s1: 0.03, r: 0.8, g: 1.3, b: 3.0, a: 0.9 }); }
+        if (Math.random() < dt * 30) w.fx.glow({ x: p.pos.x, y: p.pos.y + 0.15, z: p.pos.z }, p.r * 1.3, 0.25, 0.45, 1.1, 0.16, 0.35);
+        if (dead && !w.bossDead) {
+          let bx = p.pos.x, bz = p.pos.z; // the strike: a jagged column, a flash, a ring of dust
+          for (let k = 0; k < 22; k++) { const y = p.pos.y + k * 0.8; bx += (Math.random() - 0.5) * 0.55; bz += (Math.random() - 0.5) * 0.55; w.fx.add.spawn({ x: k ? bx : p.pos.x, y, z: k ? bz : p.pos.z, life: 0.16 + Math.random() * 0.1, s0: 0.6, s1: 0.12, r: 1.3, g: 1.8, b: 3.4, a: 1 }); }
+          w.fx.glow({ x: p.pos.x, y: p.pos.y + 0.5, z: p.pos.z }, 2.6, 0.7, 1.0, 2.2, 0.16, 0.6);
+          w.fx.ring(p.pos, p.r, 40); w.fx.sparks(_a.set(p.pos.x, p.pos.y + 0.2, p.pos.z), _b.set(0, 1, 0), 30, 9, [1.0, 1.5, 3.2]);
+          L.push({ kind: 'flash', pos: p.pos.clone(), life: 0.22, light: w.fx.addLight({ pos: new V3(p.pos.x, p.pos.y + 2.5, p.pos.z), color: 0xa8d0ff, intensity: 150, dist: 40, on: true, prio: 6 }) });
+          w.audio.thunder(); w.shake(clamp(0.75 - p.pos.distanceTo(pl.pos) * 0.04, 0.15, 0.75));
+          const dd = Math.hypot(pl.pos.x - p.pos.x, pl.pos.z - p.pos.z);
+          if (dd < p.r + pl.radius * 0.5 && Math.abs(pl.pos.y - p.pos.y) < 1.6) {
+            _d.set(pl.pos.x - p.pos.x, 0, pl.pos.z - p.pos.z); if (_d.lengthSq() < 1e-4) _d.set(1, 0, 0); _d.normalize();
+            pl.takeHit({ dmg: p.dmg, stam: 40, dir: _d, kb: 5, from: null });
+          }
+        }
       } else {
         p.pos.addScaledVector(p.dir, 13.5 * dt);
         const sx = -p.dir.z, sz = p.dir.x;
@@ -493,7 +560,7 @@ export class Projectiles {
           const res = pl.takeHit({ dmg: 22, stam: 46, dir: p.dir, kb: 6, from: null });
           if (res !== 'dodged') p.hit = true;
         }
-        if (Math.hypot(p.pos.x - ARENA.x, p.pos.z - ARENA.z) > ARENA.r + 1.5) dead = true;
+        if (Math.hypot(p.pos.x - w.level.arena.x, p.pos.z - w.level.arena.z) > w.level.arena.r + 1.5) dead = true;
       }
       if (dead) { if (p.mesh) w.scene.remove(p.mesh); if (p.light) w.fx.removeLight(p.light); L.splice(i, 1); }
     }

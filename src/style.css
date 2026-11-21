@@ -80,6 +80,18 @@ i.kb { border-radius: .3em; padding: 0 .5em; background: #24211e; border: 1.5px 
 .tw .sub { font-size: 22px; letter-spacing: .5em; text-transform: uppercase; color: var(--gold); margin-top: 6px; }
 .tw .sub::before, .tw .sub::after { content: '◆'; font-size: 10px; vertical-align: middle; margin: 0 18px; opacity: .8; }
 .tw .lore { font-size: 19px; line-height: 1.55; color: #cfc3ad; margin: 22px auto 0; max-width: 700px; font-style: italic; }
+#levels { display: flex; justify-content: center; gap: 18px; margin: 20px auto 0; pointer-events: auto; }
+.lv { min-width: 230px; padding: 9px 20px 8px; border: 1px solid rgba(227, 183, 101, .28); background: rgba(8, 6, 8, .5); color: #a99c86; cursor: pointer; transition: all .25s; }
+.lv b { font-family: 'Rozha One', serif; font-weight: 400; font-size: 20px; letter-spacing: .1em; display: block; color: inherit; }
+.lv .kn { font-size: 21px !important; font-style: normal; display: block; color: inherit !important; text-shadow: none !important; line-height: 1.35 !important; }
+.lv span { font-size: 15px; letter-spacing: .12em; text-transform: uppercase; }
+.lv.on { border-color: var(--gold); color: #f4e7cc; background: rgba(60, 28, 10, .62); box-shadow: 0 0 26px rgba(255, 150, 50, .28); transform: translateY(-2px); }
+.lv.on b, .lv.on .kn { color: var(--gold) !important; }
+#lvkeys { font-size: 15px; color: #a99c86; margin-top: 9px; }
+@media (max-height: 860px) { /* short windows: keep the whole start menu on screen */
+  #title .kn { font-size: 38px; } #title h1 { font-size: 78px; } #title .lore { font-size: 16px; margin-top: 10px; } #levels { margin-top: 12px; }
+  #title .start { margin-top: 12px; font-size: 19px; } #title .ctl { margin-top: 12px; font-size: 14px; gap: 2px 46px; } .lv { padding: 5px 16px 4px; } .lv .kn { font-size: 17px !important; }
+}
 .tw .start { font-size: 22px; margin-top: 24px; animation: breathe 2.6s infinite ease-in-out; }
 @keyframes breathe { 50% { opacity: .45; } }
 .ctl { margin: 22px auto 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 46px; font-size: 16px; text-align: left; max-width: 720px; color: #cfc3ad; }

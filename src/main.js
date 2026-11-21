@@ -6,13 +6,13 @@ import * as THREE from 'three';
 import { Input, GLYPH } from './input.js';
 import { GameAudio } from './audio.js';
 import { FX } from './fx.js';
-import { Level, ARENA } from './level.js';
+import { LEVELS, levelById } from './levels.js';
 import { Player } from './player.js';
-import { Enemy, Boss, Projectiles } from './enemies.js';
+import { Enemy, BOSSES, Projectiles } from './enemies.js';
 import { CameraRig } from './camera.js';
 import { HUD } from './hud.js';
 import { yawOf, angDiff, sat, damp } from './util.js';
-import { N, SPAWNS, HINTS, AREAS, START, BOSS_GATE_Z, BIG, BOSS_KN, fillGlyphs } from './data.js';
+import { N, BIG, fillGlyphs } from './data.js';
 
 
 const canvas = document.getElementById('c');
@@ -31,11 +31,14 @@ const fx = new FX(scene, renderer, camera, LOW ? { ao: false, vol: false, fireSh
 const hud = new HUD();
 const input = new Input(canvas);
 const audio = new GameAudio();
-const level = new Level(scene, fx, renderer, LOW ? { grass: 0.4, shadow: 2048 } : {});
+const LV = levelById(params.get('level')); // ?level=2 loads the second level; the start menu does the same
+const SPAWNS = LV.spawns, HINTS = LV.hints.map((h) => ({ ...h })), AREAS = LV.areas, START = LV.start;
+document.title = 'Bhasma — ' + LV.name;
+const level = new LV.Level(scene, fx, renderer, LOW ? { grass: 0.4, shadow: 2048 } : {});
 const cam = new CameraRig(camera);
 
 const world = {
-  scene, level, fx, hud, input, audio, cam, camera, renderer,
+  scene, level, fx, hud, input, audio, cam, camera, renderer, LV, tier: LV.tier || { hp: 1, dmg: 1 },
   enemies: [], tokens: new Set(), lock: null, time: 0, real: 0, slow: 1, stopT: 0,
   state: 'title', timers: [], fadeT: 0, desatT: 0, checkpoint: null, bossDead: false, bossState: 0,
   stats: { deaths: 0, kills: 0, t: 0 }, stain: null, seenArea: [false, false, false], manual: false, noRender: false,
@@ -53,18 +56,20 @@ const world = {
     if (e.def.boss) bossSlain();
   },
   onPlayerDeath() { playerDied(); },
-  onBossPhase() { this.bossState = 2; hud.hint('The blade takes fire.', 3.5); },
+  onBossPhase() { this.bossState = 2; hud.hint(LV.id === 1 ? 'The blade takes fire.' : 'The sky answers him.', 3.5); },
   onBossStun() {},
 };
 const player = world.player = new Player(world);
 const proj = world.proj = new Projectiles(world);
-for (const s of SPAWNS) world.enemies.push(s.k === 'boss' ? new Boss(world, 'boss', s) : new Enemy(world, s.k, s));
+for (const s of SPAWNS) world.enemies.push(s.k === 'boss' ? new BOSSES[LV.bossKind](world, LV.bossKind, s) : new Enemy(world, s.k, s));
 const boss = world.boss = world.enemies.find((e) => e.def.boss);
 window.__g = world;
 
 // ---------------- flow ----------------
+if (LV.id !== 1) { player.pos.set(START.x, level.height(START.x, START.z), START.z); player.yaw = START.yaw; }
+if (LV.arrive) LV.arrive(player);
 player.state = 'wake'; player.t = 0;
-cam.mode = 'orbit'; cam.orbitFocus = new THREE.Vector3(0, level.height(0, 2), 2.5);
+cam.mode = 'orbit'; cam.orbitFocus = new THREE.Vector3(LV.orbit[0], level.height(LV.orbit[0], LV.orbit[1] - 0.5), LV.orbit[1]);
 hud.controls('kbm');
 
 function startGame() {
@@ -80,6 +85,13 @@ function startGame() {
   player.t = 0.6;
 }
 const G = () => GLYPH[input.device];
+// ---- levels: the start menu lists them; another level is another page load (?level=N&go skips the title) ----
+const NEXT = LEVELS[LEVELS.indexOf(LV) + 1] || null;
+let chosen = LV;
+function gotoLevel(L) { const q = new URLSearchParams(location.search); q.set('level', L.id); q.set('go', '1'); world.state = 'leaving'; fx.fade = 1; world.fadeT = 1; location.search = q.toString(); }
+function pickLevel(L) { chosen = L; hud.levels(LEVELS, L, LV); }
+function enterLevel() { if (chosen === LV) startGame(); else gotoLevel(chosen); }
+hud.levels(LEVELS, LV, LV, (L) => { pickLevel(L); enterLevel(); });
 
 function pickLock(sw = 0, maxD = 20) {
   const p = player; let best = null, bs = 1e9;
@@ -144,10 +156,10 @@ function bossSlain() {
   world.bossDead = true; world.bossState = 0; world.slow = 0.25; world.lock = null;
   hud.boss(false); level.gate.on = false;
   world.after(1.3, () => { world.slow = 1; });
-  world.after(2.6, () => { audio.conch(); hud.big(...BIG.slain, 'win', 6.5); });
+  world.after(2.6, () => { audio.conch(); hud.big(...LV.slain, 'win', 6.5); });
   world.after(11, () => {
     const t = Math.round(world.stats.t), mm = Math.floor(t / 60), ss = String(t % 60).padStart(2, '0');
-    hud.end([['time', `${mm}:${ss}`], ['deaths', world.stats.deaths], ['foes unmade', world.stats.kills], ['offerings', player.level - 1]]);
+    hud.end([['time', `${mm}:${ss}`], ['deaths', world.stats.deaths], ['foes unmade', world.stats.kills], ['offerings', player.level - (LV.id === 1 ? 1 : 3)]], LV.end, NEXT);
     world.state = 'end';
   });
 }
@@ -160,17 +172,20 @@ function tick(raw) {
   hud.controls(input.device);
   if (input.padConnected !== world._pad) { world._pad = input.padConnected; hud.pad(input.padConnected ? input.padName : ''); }
   if (world.state === 'title') {
-    if (input.pressed.has('confirm') || input.pressed.has('interact') || input.pressed.has('light') || input.pressed.has('pause')) startGame();
+    const sx = input.pressed.has('targetRight') || (input.move.x > 0.6 && !world._selHeld) ? 1 : input.pressed.has('targetLeft') || (input.move.x < -0.6 && !world._selHeld) ? -1 : 0;
+    world._selHeld = Math.abs(input.move.x) > 0.4;
+    if (sx) { pickLevel(LEVELS[Math.max(0, Math.min(LEVELS.length - 1, LEVELS.indexOf(chosen) + sx))]); audio.init(); audio.ui(); }
+    if (input.pressed.has('confirm') || input.pressed.has('interact') || input.pressed.has('light') || input.pressed.has('pause')) enterLevel();
     else { player.t = 0; player._animate(raw); level.update(raw, cam.orbitFocus, camera); cam.update(raw, world); fx.fade = damp(fx.fade, 0, 2, raw); fx.update(raw, raw, cam.orbitFocus); return; }
   }
   if (world.state === 'end') {
-    if (input.pressed.has('confirm') || input.pressed.has('interact')) { hud.endEl.classList.add('hidden'); world.state = 'play'; }
+    if (input.pressed.has('confirm') || input.pressed.has('interact')) { if (NEXT) return gotoLevel(NEXT); hud.endEl.classList.add('hidden'); world.state = 'play'; }
   }
   if (input.pressed.has('pause') && (world.state === 'play' || world.state === 'pause')) {
     world.state = world.state === 'pause' ? 'play' : 'pause'; hud.pauseEl.classList.toggle('hidden', world.state !== 'pause'); audio.ui();
     if (world.state === 'pause' && document.pointerLockElement) document.exitPointerLock();
   }
-  if (world.state === 'pause') return;
+  if (world.state === 'pause' || world.state === 'leaving') return;
 
   let dt = raw * world.slow;
   if (world.stopT > 0) { world.stopT -= raw; dt *= 0.04; }
@@ -198,9 +213,9 @@ function tick(raw) {
   if (!player.dead) {
     if (zn < 3 && !world.seenArea[zn] && world.state === 'play' && player.state !== 'wake') { world.seenArea[zn] = hud.area(AREAS[zn][0], AREAS[zn][1]); }
     for (const h of HINTS) if (!h.done && Math.hypot(p.x - h.x, p.z - h.z) < h.r && player.state !== 'wake') { h.done = true; hud.hint(fillGlyphs(h.t, G()), 9); }
-    if (!world.bossDead && !boss.awake && p.z < BOSS_GATE_Z) {
+    if (!world.bossDead && !boss.awake && LV.trigger(p)) {
       level.gate.on = true; boss.wake(); level.setArenaFires(true); world.bossState = 1;
-      hud.boss(true, BOSS_KN + '  ·  ' + boss.def.name); hud.bossHp(1);
+      hud.boss(true, LV.bossKn + '  ·  ' + boss.def.name); hud.bossHp(1);
       world.after(1.6, () => { if (!player.dead && !boss.dead) world.lock = boss; });
     }
     if (world.stain) {
@@ -250,7 +265,7 @@ function tick(raw) {
   hud.bars(player); hud.update(raw);
   if (world.lock) { _v.copy(world.lock.rig.chestPos).project(camera); hud.lock((_v.x * 0.5 + 0.5) * innerWidth, (-_v.y * 0.5 + 0.5) * innerHeight, _v.z < 1); } else hud.lock(0, 0, false);
   let fn = 0; for (const f of level.fires) if (f.on && !f.noParticles) fn = Math.max(fn, sat(1 - f.pos.distanceTo(p) / 10) * (f.emberOnly ? 0.3 : 1));
-  audio.update(raw, { zone: zn, fireNear: fn, boss: world.bossState > 0 && boss.state !== 'rise' ? world.bossState : 0, dead: player.dead });
+  audio.update(raw, { zone: level.ambience(zn), fireNear: fn, boss: world.bossState > 0 && boss.state !== 'rise' ? world.bossState : 0, dead: player.dead });
 }
 world.tick = tick;
 world.step = (dt, n = 1) => { for (let i = 0; i < n; i++) tick(dt); };
@@ -261,7 +276,7 @@ world.gov = gov;
 function frame(now) {
   requestAnimationFrame(frame);
   const raw = Math.min(0.05, (now - last) / 1000); last = now;
-  if (!world.manual) tick(raw);
+  if (!world.manual) { if (world.pre) world.pre(raw); tick(raw); }
   if (!world.noRender) fx.render();
   // resolution governor: shed pixels if we fall under ~50 fps, creep back when it has been smooth for a while
   if (!world.manual && document.visibilityState === 'visible' && raw < 0.05) {
@@ -289,5 +304,7 @@ world.tp = (x, z, yaw = N, camYaw = yaw, pitch = 0.24) => { player.pos.set(x, le
 world.shot = (n = 20) => { world.step(1 / 60, n); fx.render(); return [player.pos.x.toFixed(1), player.pos.y.toFixed(1), player.pos.z.toFixed(1)].join(','); };
 if (params.has('skip') || params.has('bot')) audio.muted = true; // test modes stay silent
 if (params.has('skip')) { world.manual = true; startGame(); world.step(1 / 60, 240); }
+else if (params.has('go')) { hud.title.classList.add('hidden'); startGame(); } // arriving from the start menu or the level before
 if (params.has('bot')) import('./bot.js').then((m) => m.install(world));
+if (params.has('demo')) import('./bot.js').then((m) => { m.install(world); world.runDemo({ skill: params.get('demo') }); }); // ?demo or ?demo=novice|average|good: watch the bot play
 if (params.has('export')) import('./export.js').then((m) => m.install(world)); // ?skip&export: data for the Unreal port

@@ -1,6 +1,5 @@
 // Dev-only helpers (loaded with ?bot): a contact-sheet renderer for checking animation, and a playtest bot
 // that plays the level through the virtual input source with human-like reaction delays and mistakes.
-import { ARENA } from './level.js';
 import { ATTACKS } from './player.js';
 import { yawOf, angDiff, clamp } from './util.js';
 
@@ -9,7 +8,7 @@ const SKILLS = {
   average: { dodge: 0.66, block: 0.16, jitter: 0.07, think: 0.2, greed: 2, healAt: 0.45, patience: 0.35 },
   good: { dodge: 0.9, block: 0.06, jitter: 0.035, think: 0.12, greed: 2, healAt: 0.5, patience: 0.25 },
 };
-const ROUTE = [
+const ROUTES = { 1: [
   { go: [0, 2.2] }, { use: 'shrine' },
   { go: [0, -9] }, { go: [3, -20] }, { go: [-3, -32] }, { go: [0, -44] }, { go: [0, -49] },
   { go: [-8, -55], explore: true }, { go: [-13.5, -59.5], explore: true }, { go: [-18.6, -59.5], explore: true }, { use: 'pickup', explore: true }, { go: [-12, -59.5], explore: true },
@@ -17,11 +16,20 @@ const ROUTE = [
   { go: [5.2, -84.6], explore: true }, { use: 'pickup', explore: true },
   { go: [0, -90] }, { go: [0, -96] }, { go: [0, -104] }, { go: [0, -110] }, { go: [-2.7, -112.3] }, { use: 'shrine' }, { use: 'rest', cp: 'well' },
   { go: [0, -114.5] }, { go: [0, -121] }, { go: [0, -125] }, { boss: true },
-];
+], 2: [
+  { go: [0, 5.3] }, { use: 'shrine' }, { go: [0, -4] },
+  { go: [-6, -12], explore: true }, { go: [-11.6, -18.4], explore: true }, { use: 'pickup', explore: true }, { go: [-3, -14], explore: true },
+  { go: [0, -14] }, { go: [0, -21] }, { go: [7.4, -22] }, { go: [8, -30] }, { go: [8, -38.4] }, { go: [0.6, -39] }, { go: [0, -45.6] }, { go: [0, -49.6] }, { go: [0, -53.5] },
+  { go: [0, -57.4] }, { go: [0, -60.6] }, { go: [5.8, -62.4] }, { go: [5.8, -74] },
+  { go: [7.2, -74.6], explore: true }, { use: 'pickup', explore: true },
+  { go: [0, -75.4] }, { go: [0, -79] }, { go: [-2.3, -81.9] }, { use: 'shrine' }, { use: 'rest', cp: 'manor' },
+  { go: [0, -84] }, { go: [0, -92.6] }, { go: [0, -99.4] }, { go: [0, -106.6] }, { go: [0, -113.4] }, { go: [0, -120.6] }, { go: [2.7, -125.4] }, { use: 'shrine' }, { use: 'rest', cp: 'stair' },
+  { go: [0, -128.4] }, { go: [0, -133.6] }, { boss: true },
+] };
 
 class Bot {
   constructor(world, opt = {}) {
-    this.w = world; this.S = Object.assign({}, SKILLS[opt.skill || 'average']); this.explore = opt.explore ?? true; this.maxT = opt.maxT ?? 1500;
+    this.w = world; this.lv = world.LV ? world.LV.id : 1; this.R = ROUTES[this.lv]; this.S = Object.assign({}, SKILLS[opt.skill || 'average']); this.explore = opt.explore ?? true; this.maxT = opt.maxT ?? 1500;
     this.v = { moveX: 0, moveY: 0, lookDX: 0, lookDY: 0, sprint: false, block: false, press: [] };
     world.input.virtual = this.v;
     this.i = 0; this.t = 0; this.done = false; this.plan = null; this.thinkT = 0; this.swings = 0; this.waitT = 0; this.stuckT = 0; this.lastPos = world.player.pos.clone(); this.useT = 0;
@@ -35,12 +43,12 @@ class Bot {
     this.v.moveY = (dx * fx + dz * fz) * k; this.v.moveX = (-dx * fz + dz * fx) * k;
   }
   stop() { this.v.moveX = this.v.moveY = 0; }
-  lookToward(yaw, k = 0.08) { this.v.lookDX = -angDiff(this.w.cam.yaw, yaw) * k; }
+  lookToward(yaw, k = 0.08) { this.v.lookDX = -angDiff(this.w.cam.yaw, yaw) * k * this.dt * 60; } // same turn rate at any frame rate
 
   tick(dt) {
     const w = this.w, p = w.player, v = this.v;
-    this.t += dt; v.sprint = false; v.block = false; v.lookDX = 0; v.lookDY = 0;
-    if (w.state === 'title') { v.press.push('confirm'); return; }
+    this.t += dt; this.dt = dt; v.sprint = false; v.block = false; v.lookDX = 0; v.lookDY = 0;
+    if (w.state === 'title') { if (this.t >= (this.titleHold || 0)) v.press.push('confirm'); return; }
     if (w.state === 'end') { this.done = true; this.note('END SCREEN'); return; }
     // ---- bookkeeping ----
     if (!Number.isFinite(p.pos.x + p.pos.y + p.pos.z)) this.m.nan++;
@@ -59,7 +67,7 @@ class Bot {
     if (this.wasDead) { // respawned: go back to the first route step after the checkpoint
       this.wasDead = false; this.plan = null;
       const cp = w.checkpoint; let k = 0;
-      k = cp && cp.id !== 'ghat' ? ROUTE.findIndex((s) => s.use === 'rest' && s.cp === cp.id) + 1 : 2;
+      k = cp && cp !== w.level.shrines[0] ? this.R.findIndex((s) => s.use === 'rest' && s.cp === cp.id) + 1 : 2;
       this.i = k; this.rested = false;
       this.note('respawn → step ' + this.i);
     }
@@ -83,9 +91,11 @@ class Bot {
         if (dtw < tw) { tw = dtw; threat = e; tkey = e.atkSeq + ':' + s + ':' + e.spawn.x; }
       }
     }
-    for (const pr of w.proj.list) { // arrows and fire waves
+    for (const pr of w.proj.list) { // arrows, fire waves, bolts from the sky
+      if (pr.kind === 'flash') continue;
       const d = Math.hypot(pr.pos.x - p.pos.x, pr.pos.z - p.pos.z);
       if (pr.kind === 'wave' && d < 5.5 && !pr.hit) { const eta = d / 13.5; if (eta < tw) { tw = eta; threat = { kind: 'wave', pos: pr.pos, cur: { id: 'wave' }, wave: true }; tkey = pr; } }
+      if (pr.kind === 'bolt' && d < pr.r + 0.7 && pr.life < tw) { tw = pr.life; threat = { kind: 'sky', pos: pr.pos, cur: { id: 'bolt', aoe: {} }, bolt: true }; tkey = pr; }
       if (pr.kind === 'arrow' && d < 7) { const eta = d / 24; if (eta < tw) { tw = eta; threat = { kind: 'arrow', pos: pr.pos, cur: { id: 'arrow' }, arrow: true }; tkey = pr; } }
     }
     if (threat) {
@@ -94,7 +104,7 @@ class Bot {
         this.planKey = tkey;
         const r = Math.random(), S = this.S;
         const lead = 0.13 + (Math.random() + Math.random() - 1) * S.jitter * 1.6;
-        const canBlock = !threat.cur.heavyHit && !(threat.cur.aoe && threat.cur.aoe.heavyHit) && !threat.wave && p.stam > 25;
+        const canBlock = !threat.cur.heavyHit && !(threat.cur.aoe && threat.cur.aoe.heavyHit) && !threat.wave && !threat.bolt && p.stam > 25;
         if (r < S.dodge && p.stam > 5) this.plan = { kind: 'roll', lead };
         else if (r < S.dodge + S.block && canBlock) this.plan = { kind: 'block' };
         else if (threat.arrow && canBlock && r < 0.8) this.plan = { kind: 'block' };
@@ -134,13 +144,15 @@ class Bot {
     if (p.hp < p.maxHp * 0.6 && p.soma > 0 && p.state === 'move') { this.stop(); if (this.useT <= 0) { v.press.push('heal'); this.useT = 0.5; } this.useT -= dt; return; }
 
     // ---- follow the route ----
-    let st = ROUTE[this.i];
-    while (st && st.explore && !this.explore) st = ROUTE[++this.i];
+    let st = this.R[this.i];
+    while (st && st.explore && !this.explore) st = this.R[++this.i];
+    // a fight can carry the bot past steps of its route: drop the ones already behind it (the levels run toward -z)
+    while (this.lv !== 1 && st && st.go && this.R[this.i + 1] && this.R[this.i + 1].go && p.pos.z < st.go[1] - 2.5) st = this.R[++this.i];
     if (!st) { this.done = true; this.note('route finished'); return; }
-    if (p.pos.y > 0.25 && p.pos.x > 9 && p.pos.z > -67 && p.pos.z < -52) { // on the archer's terrace: leave by the stairs
+    if (this.lv === 1 && p.pos.y > 0.25 && p.pos.x > 9 && p.pos.z > -67 && p.pos.z < -52) { // on the archer's terrace: leave by the stairs
       const tz = p.pos.x < 11.6 && p.pos.z < -57.5 ? p.pos.z : -52.6; this.move(13.2 - p.pos.x, tz - p.pos.z); this.checkStuck(dt, 'leaving terrace'); return;
     }
-    if (st.go && p.pos.x > 8.8 && p.pos.z > -57.5 && p.pos.z < -50 && st.go[1] < -56) { // foot of the terrace stairs: walk round the terrace, not into it
+    if (this.lv === 1 && st.go && p.pos.x > 8.8 && p.pos.z > -57.5 && p.pos.z < -50 && st.go[1] < -56) { // foot of the terrace stairs: walk round the terrace, not into it
       this.move(6.5 - p.pos.x, -52.4 - p.pos.z); this.checkStuck(dt, 'rounding terrace'); return;
     }
     if (st.go) {
@@ -162,7 +174,7 @@ class Bot {
         if (!k) { this.i++; } else if (this.useT <= 0) { v.press.push('interact'); this.useT = 0.5; this.note('pickup ' + k.kind); }
       }
     } else if (st.boss) {
-      const dx = ARENA.x - p.pos.x, dz = ARENA.z - p.pos.z; this.move(dx, dz); this.checkStuck(dt, 'walking to boss');
+      const AR = w.level.arena, dx = AR.x - p.pos.x, dz = AR.z - p.pos.z; this.move(dx, dz); this.checkStuck(dt, 'walking to boss');
     }
   }
   checkStuck(dt, what) {
@@ -170,7 +182,7 @@ class Bot {
     if (p.pos.distanceTo(this.lastPos) > 0.6) { this.lastPos.copy(p.pos); this.stuckT = 0; return; }
     this.stuckT += dt;
     if (this.stuckT > 2 && this.stuckT < 4) { this.v.moveX += Math.sin(this.t * 3) > 0 ? 0.9 : -0.9; }
-    if (this.stuckT > 8) { this.m.stuck.push(`${what} at ${p.pos.x.toFixed(1)},${p.pos.z.toFixed(1)}`); this.note('STUCK ' + what); this.stuckT = 0; if (ROUTE[this.i].go) this.i++; }
+    if (this.stuckT > 8) { this.m.stuck.push(`${what} at ${p.pos.x.toFixed(1)},${p.pos.z.toFixed(1)}`); this.note('STUCK ' + what); this.stuckT = 0; if (this.R[this.i].go) this.i++; }
   }
 
   fight(e, dt) {
@@ -180,7 +192,7 @@ class Bot {
     if (!w.lock) this.lookToward(yawOf(dx, dz), 0.1);
     this.thinkT -= dt; this.waitT -= dt;
     // the forecourt archer stands on a terrace: take the stairs
-    if (e.def.stationary && e.spawn.x > 9 && e.spawn.z > -70 && p.pos.y < 1.1) {
+    if (this.lv === 1 && e.def.stationary && e.spawn.x > 9 && e.spawn.z > -70 && p.pos.y < 1.1) {
       if (!this.climb && Math.hypot(13.2 - p.pos.x, -52.6 - p.pos.z) < 0.8) this.climb = true;
       if (this.climb && p.pos.x < 11.5 && p.pos.z < -54) this.climb = false;
       if (this.climb) this.move(13.2 - p.pos.x, -60 - p.pos.z); else this.move(13.2 - p.pos.x, -52.6 - p.pos.z);
@@ -229,9 +241,9 @@ export function install(world) {
   world.runBot = (opt = {}) => {
     const bot = world.botRun = new Bot(world, opt);
     if (opt.setup) bot.setup = () => opt.setup(world, bot);
-    if (opt.from === 'well') bot.pre = () => { // start at the second dhuni, as a player arriving at the boss would
-      const sh = world.level.shrines; world.level.kindle(sh[0]); world.level.kindle(sh[1]); world.checkpoint = sh[1];
-      world.level.kindle(sh[2]); world.checkpoint = sh[2]; world.tp(-2.7, -112.3); bot.i = ROUTE.findIndex((r) => r.use === 'rest' && r.cp === 'well') + 1;
+    if (opt.from) bot.pre = () => { // start at the last fire, as a player arriving at the boss would (from: 'well' on level 1, anything on the others)
+      const sh = world.level.shrines, last = sh[sh.length - 1]; for (const s of sh) world.level.kindle(s); world.checkpoint = last;
+      if (bot.lv === 1) world.tp(-2.7, -112.3); else world.tp(last.pos.x - 2.0, last.pos.z + 0.6); bot.i = bot.R.findIndex((r) => r.use === 'rest' && r.cp === last.id) + 1;
       for (let k = 1; k < (opt.level || 1); k++) { player.level++; player.maxHp += 12; player.maxStam += 5; player.dmgMul += 0.05; }
       if (opt.soma) player.somaMax = opt.soma;
       player.hp = player.maxHp; player.soma = player.somaMax;
@@ -246,6 +258,28 @@ export function install(world) {
     };
     chunk();
     return 'started';
+  };
+  // ?demo: the same bot plays in real time, drawn and heard, for watching. It hands the controls back when it is done.
+  world.runDemo = (opt = {}) => {
+    const skill = SKILLS[opt.skill] ? opt.skill : 'good';
+    const bot = world.botRun = new Bot(world, { ...opt, skill });
+    bot.titleHold = 3; // let the title be seen
+    const tag = document.createElement('div');
+    tag.textContent = `Demo · the bot is playing (${skill})`;
+    tag.style.cssText = 'position:fixed;right:2.2vh;top:2.2vh;z-index:5;font:15px Eczar,serif;letter-spacing:.06em;color:#e9d9b0;opacity:.75;text-shadow:0 1px 6px #000;pointer-events:none';
+    document.body.appendChild(tag);
+    // browsers keep sound off until the page is touched: the first click or key turns it on
+    const wake = () => { world.audio.init(); removeEventListener('pointerdown', wake); removeEventListener('keydown', wake); };
+    addEventListener('pointerdown', wake); addEventListener('keydown', wake);
+    world.pre = (dt) => { bot.tick(dt); if (bot.done) { world.pre = null; world.input.virtual = null; tag.remove(); } };
+    return 'demo ' + skill;
+  };
+  // Same run, stepped inside the call for at most `ms` of real time (background pages throttle timers). Call again with no opt to continue.
+  world.runSync = (opt, ms = 30000) => {
+    if (opt) world.runBot(opt);
+    const b = world.botRun, t0 = performance.now();
+    while (!b.done && performance.now() - t0 < ms) { b.tick(1 / 60); world.step(1 / 60, 1); }
+    return b.done ? world.botBrief() : 'running t=' + b.t.toFixed(0);
   };
   world.botBrief = () => { // compact summary for repeated trials
     const b = world.botRun, m = b.m;
@@ -292,6 +326,31 @@ export function install(world) {
     const s = Math.sin(e.yaw), c = Math.cos(e.yaw);
     world.tp(e.pos.x + s * 2.6, e.pos.z + c * 2.6, e.yaw + Math.PI); player.invuln = 99; world.step(1 / 60, 2);
     return world.sheet(idx, () => { e.aggro = true; e.startAttack(e.def.attacks[atkIdx], 2.6); }, times, view, crop, start, total);
+  };
+  // Floating-object check: group static parts that touch each other, then report every group in which
+  // nothing reaches the ground (a stack of logs hanging in the air is one group).
+  world.floaters = (minGap = 0.12) => {
+    const L = world.level, B = L.partBoxes, n = B.length, out = [], e = 0.04;
+    const ground = (x, z) => L.ground(x, z);
+    const parent = Array.from({ length: n }, (_, i) => i);
+    const find = (i) => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
+    for (let i = 0; i < n; i++) { const a = B[i]; for (let j = i + 1; j < n; j++) { const b = B[j]; if (a[0] - e < b[3] && a[3] + e > b[0] && a[1] - e < b[4] && a[4] + e > b[1] && a[2] - e < b[5] && a[5] + e > b[2]) { const ri = find(i), rj = find(j); if (ri !== rj) parent[ri] = rj; } } }
+    const groups = new Map();
+    for (let i = 0; i < n; i++) {
+      const a = B[i], cx = (a[0] + a[3]) / 2, cz = (a[2] + a[5]) / 2, r = find(i);
+      const g = Math.max(ground(cx, cz), ground(a[0], a[2]), ground(a[3], a[5]), ground(a[0], a[5]), ground(a[3], a[2]));
+      let G = groups.get(r); if (!G) groups.set(r, G = { n: 0, gap: 1e9, bb: [1e9, 1e9, 1e9, -1e9, -1e9, -1e9], kinds: new Set() });
+      G.n++; G.gap = Math.min(G.gap, a[1] - g); G.kinds.add(a[6]);
+      for (let k = 0; k < 3; k++) { G.bb[k] = Math.min(G.bb[k], a[k]); G.bb[k + 3] = Math.max(G.bb[k + 3], a[k + 3]); }
+    }
+    for (const G of groups.values()) if (G.gap > minGap) out.push({ part: [...G.kinds].join('+') + (G.n > 1 ? ' x' + G.n : ''), at: [(G.bb[0] + G.bb[3]) / 2, (G.bb[1] + G.bb[4]) / 2, (G.bb[2] + G.bb[5]) / 2].map((v) => +v.toFixed(1)), size: [G.bb[3] - G.bb[0], G.bb[4] - G.bb[1], G.bb[5] - G.bb[2]].map((v) => +v.toFixed(2)), gap: +G.gap.toFixed(2) });
+    // small props that are not in the merged level mesh: wall lamps (need something under them)
+    for (const d of L.diyas || []) {
+      const g = ground(d.pos.x, d.pos.z); let under = d.pos.y - 0.06 <= g + 0.1;
+      for (let j = 0; j < B.length && !under; j++) { const b = B[j]; if (d.pos.x > b[0] - 0.05 && d.pos.x < b[3] + 0.05 && d.pos.z > b[2] - 0.05 && d.pos.z < b[5] + 0.05 && Math.abs(b[4] - (d.pos.y - 0.055)) < 0.09) under = true; }
+      if (!under) out.push({ part: 'lamp', at: d.pos.toArray().map((v) => +v.toFixed(1)), gap: +(d.pos.y - g).toFixed(2) });
+    }
+    return out;
   };
   world.sheetOff = () => { const ov = document.getElementById('sheet'); if (ov) ov.remove(); };
   world.bot = { ready: true, ATTACKS, clamp };

@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "vite preview --port 5191 --strictPort --open",
+    "demo": "vite preview --port 5191 --open /?demo",
     "dev": "vite --port 5190 --strictPort",
     "dev:agent": "vite --port 5192 --strictPort",
     "build": "vite build",

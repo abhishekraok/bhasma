@@ -52,7 +52,7 @@ class Feedback {
     const near = w.enemies.filter((e) => !e.gone && !e.dead && e.active).map((e) => ({ kind: e.kind, state: e.state, attack: e.state === 'attack' && e.cur ? e.cur.id : null, hp: Math.round(e.hp), maxHp: e.def.hp, dist: r1(Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z)) })).filter((e) => e.dist < 30).sort((a, b) => a.dist - b.dist).slice(0, 8);
     return {
       playedSeconds: Math.round(w.stats.t), deaths: w.stats.deaths, kills: w.stats.kills, gameState: w.state,
-      area: ['burning ground / banyan path', 'forecourt', 'kalyani', 'sanctum'][L.zone(p.pos.z)],
+      level: w.LV ? w.LV.id : 1, area: (w.LV ? w.LV.zones : ['burning ground / banyan path', 'forecourt', 'kalyani', 'sanctum'])[L.zone(p.pos.z)],
       player: { x: r1(p.pos.x), y: r1(p.pos.y), z: r1(p.pos.z), state: p.state === 'attack' ? 'attack:' + p.atkName : p.state, t: r1(p.t), hp: Math.round(p.hp), maxHp: p.maxHp, stamina: Math.round(p.stam), maxStamina: p.maxStam, tirtha: p.soma, tejas: p.tejas, level: p.level, guarding: p.guarding, sprinting: p.sprinting },
       lockedOn: w.lock ? w.lock.kind : null, checkpoint: w.checkpoint ? w.checkpoint.id : null,
       boss: w.boss && w.boss.awake && !w.boss.gone ? { hp: Math.round(w.boss.hp), phase: w.boss.phase, state: w.boss.state } : null,

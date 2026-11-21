@@ -31,7 +31,7 @@ export class GameAudio {
     const g = c.createGain(); g.gain.value = gain; s.connect(f); f.connect(g); g.connect(dest); s.start();
     return { f, g };
   }
-  _ok(key, gap) { if (!this.ctx || this.muted) return false; if (!key) return true; const n = this.ctx.currentTime; if (this.thr[key] && n - this.thr[key] < gap) return false; this.thr[key] = n; return true; }
+  _ok(key, gap) { if (!this.ctx || this.muted || this.ctx.state !== 'running') return false; if (!key) return true; const n = this.ctx.currentTime; if (this.thr[key] && n - this.thr[key] < gap) return false; this.thr[key] = n; return true; }
   _noise(o) { // {dur, type, f0, f1, q, gain, a, when, dest, rev}
     const c = this.ctx, t = (o.when ?? c.currentTime), s = c.createBufferSource(); s.buffer = this.nbuf; s.loop = true;
     const f = c.createBiquadFilter(); f.type = o.type || 'bandpass'; f.Q.value = o.q ?? 1;
@@ -84,15 +84,18 @@ export class GameAudio {
   drink() { if (!this._ok()) return; const n = this.ctx.currentTime; for (let i = 0; i < 3; i++) this._tone({ f0: 430 - i * 30, f1: 290, dur: 0.1, gain: 0.14, when: n + i * 0.14 }); for (const f of [880, 1320, 1760]) this._tone({ f0: f, dur: 1.2, gain: 0.03, a: 0.3, when: n + 0.35, rev: 0.6 }); }
   growl(kind, attack) {
     if (!this._ok('g' + kind, 0.35)) return;
-    const f = { preta: 96, archer: 110, sentinel: 78, pishacha: 170, brute: 60, boss: 46 }[kind] || 90, dur = kind === 'boss' ? 0.8 : 0.42;
-    this._tone({ f0: f * (attack ? 1.25 : 1), f1: f * 0.75, dur, type: 'sawtooth', gain: kind === 'boss' ? 0.3 : 0.13, lp: 600, lp1: 1300, lpT: dur * 0.5, q: 4, vib: kind === 'pishacha' ? 28 : 13, vibD: f * 0.12, rev: 0.3 });
+    const big = kind === 'boss' || kind === 'trishira';
+    const f = { preta: 96, archer: 110, sentinel: 78, pishacha: 170, brute: 60, boss: 46, shula: 104, trishira: 54 }[kind] || 90, dur = big ? 0.8 : 0.42;
+    this._tone({ f0: f * (attack ? 1.25 : 1), f1: f * 0.75, dur, type: 'sawtooth', gain: big ? 0.3 : 0.13, lp: 600, lp1: 1300, lpT: dur * 0.5, q: 4, vib: kind === 'pishacha' ? 28 : 13, vibD: f * 0.12, rev: 0.3 });
     this._noise({ dur: dur * 0.9, f0: 700, f1: 1500, q: 1.5, gain: 0.05 });
   }
-  enemyDie(kind) { if (!this._ok()) return; const f = kind === 'boss' ? 60 : kind === 'brute' ? 70 : 110; this._tone({ f0: f, f1: f * 0.45, dur: 0.9, type: 'sawtooth', gain: 0.16, lp: 900, lp1: 250, q: 3, vib: 9, vibD: 8, rev: 0.5 }); this._noise({ dur: 1.3, type: 'highpass', f0: 4000, f1: 900, gain: 0.07, a: 0.3 }); }
+  enemyDie(kind) { if (!this._ok()) return; const f = kind === 'boss' || kind === 'trishira' ? 60 : kind === 'brute' ? 70 : 110; this._tone({ f0: f, f1: f * 0.45, dur: 0.9, type: 'sawtooth', gain: 0.16, lp: 900, lp1: 250, q: 3, vib: 9, vibD: 8, rev: 0.5 }); this._noise({ dur: 1.3, type: 'highpass', f0: 4000, f1: 900, gain: 0.07, a: 0.3 }); }
   bow() { if (!this._ok()) return; this._tone({ f0: 240, f1: 170, dur: 0.18, gain: 0.25, type: 'triangle' }); this._noise({ dur: 0.25, f0: 2500, f1: 5000, q: 2, gain: 0.07 }); }
   slam(r = 2) { if (!this._ok()) return; this._tone({ f0: 80, f1: 26, dur: 0.6, gain: 1.0 }); this._noise({ dur: 0.45, type: 'lowpass', f0: 900, f1: 90, gain: 0.7, rev: 0.5 }); this._noise({ dur: 0.9, f0: 180, f1: 60, q: 0.6, gain: 0.3 * r * 0.4, rev: 0.4 }); }
   roar() { if (!this._ok()) return; this._tone({ f0: 82, f1: 44, dur: 1.7, type: 'sawtooth', gain: 0.5, lp: 420, lp1: 1500, lpT: 0.5, q: 3, vib: 15, vibD: 9, rev: 0.7, a: 0.08 }); this._tone({ f0: 123, f1: 60, dur: 1.5, type: 'square', gain: 0.14, lp: 700, vib: 19, vibD: 12, rev: 0.5, a: 0.1 }); this._noise({ dur: 1.6, f0: 500, fm: 1600, f1: 400, q: 0.9, gain: 0.3, a: 0.1, rev: 0.6 }); }
   fireWave() { if (!this._ok()) return; this._noise({ dur: 1.1, f0: 250, fm: 1400, f1: 300, q: 0.6, gain: 0.4, a: 0.05 }); this._tone({ f0: 60, f1: 35, dur: 0.8, gain: 0.5 }); }
+  thunder() { if (!this._ok('th', 0.08)) return; this._noise({ dur: 0.08, type: 'highpass', f0: 2600, gain: 0.6 }); this._noise({ dur: 1.5, type: 'lowpass', f0: 1500, f1: 70, gain: 0.75, a: 0.004, rev: 0.6 }); this._tone({ f0: 72, f1: 28, dur: 1.1, gain: 0.8 }); }
+  charge() { if (!this._ok('ch', 0.3)) return; this._tone({ f0: 320, f1: 1500, dur: 0.9, gain: 0.05, type: 'sawtooth', lp: 3200, a: 0.2, rev: 0.4 }); this._noise({ dur: 0.9, f0: 3000, f1: 6000, q: 3, gain: 0.04, a: 0.3 }); }
   bell() { if (!this._ok()) return; const f0 = 392; for (const [m, d, g] of [[1, 3.4, 0.16], [2.0, 2.4, 0.09], [2.76, 1.8, 0.07], [4.07, 1.2, 0.05], [5.42, 0.8, 0.03], [0.5, 3.0, 0.08]]) this._tone({ f0: f0 * m, dur: d, gain: g, rev: 0.7 }); this._noise({ dur: 0.03, type: 'highpass', f0: 3000, gain: 0.15 }); }
   kindle() { if (!this._ok()) return; this._noise({ dur: 0.9, type: 'lowpass', f0: 200, fm: 2200, f1: 500, gain: 0.5, a: 0.05, rev: 0.3 }); this._tone({ f0: 70, f1: 40, dur: 0.7, gain: 0.5 }); const n = this.ctx.currentTime; setTimeout(() => this.bell(), 250); void n; }
   conch() { if (!this._ok()) return; for (const [m, g] of [[1, 0.16], [2, 0.06], [3, 0.03]]) this._tone({ f0: 233 * m, f1: 247 * m, dur: 3.6, type: m === 1 ? 'sawtooth' : 'triangle', gain: g, a: 0.5, hold: 1.8, lp: 500, lp1: 1500, lpT: 1.5, q: 2, vib: 5, vibD: 2.5, rev: 0.8 }); }

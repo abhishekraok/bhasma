@@ -20,7 +20,7 @@ const SKY_GLSL = `vec3 skyCol(vec3 d, vec3 uMoon, vec3 uGlow){ float h=d.y;
 // ---------------- batching of static geometry ----------------
 const _c = new THREE.Color();
 class Batch {
-  constructor() { this.parts = {}; this.seed = 1; }
+  constructor() { this.parts = {}; this.seed = 1; this.boxes = []; } // boxes: one bounding box per part, for the floating-object check
   add(key, geo, m, color, vary = 0.1, uvS = 0.25) {
     const g = geo.index ? geo.toNonIndexed() : geo.clone();
     g.applyMatrix4(m);
@@ -28,6 +28,9 @@ class Batch {
     const pos = g.attributes.position, n = pos.count, p = pos.array;
     const col = new Float32Array(n * 3), uv = new Float32Array(n * 2);
     _c.set(color);
+    const bb = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9, key];
+    for (let i = 0; i < p.length; i += 3) { if (p[i] < bb[0]) bb[0] = p[i]; if (p[i + 1] < bb[1]) bb[1] = p[i + 1]; if (p[i + 2] < bb[2]) bb[2] = p[i + 2]; if (p[i] > bb[3]) bb[3] = p[i]; if (p[i + 1] > bb[4]) bb[4] = p[i + 1]; if (p[i + 2] > bb[5]) bb[5] = p[i + 2]; }
+    this.boxes.push(bb);
     for (let i = 0; i < n; i += 3) {
       const a = i * 3;
       const ux = p[a + 3] - p[a], uy = p[a + 4] - p[a + 1], uz = p[a + 5] - p[a + 2];
@@ -69,12 +72,21 @@ function M4(x, y, z, ry = 0, sx = 1, sy = 1, sz = 1, rx = 0, rz = 0) {
   return new THREE.Matrix4().compose(new V3(x, y, z), _q, new V3(sx, sy, sz));
 }
 
+export { Batch, M4, SKY_GLSL };
+
 export class Level {
   constructor(scene, fx, renderer, quality = {}) {
     this.scene = scene; this.fx = fx; this.q = Object.assign({ grass: 2.2, shadow: 4096, reflect: true }, quality);
     this.circles = []; this.boxes = [];
     this.fires = []; this.shrines = []; this.pickups = []; this.hints = [];
     this.time = 0;
+    this._init();
+    this.boxes.push(this.gate);
+    this._build(renderer);
+  }
+  // Level data: walkable shapes, the boss gate and the arena. A level overrides this, the height functions and _build.
+  _init() {
+    this.arena = ARENA;
     this.pathPts = [[0, -9], [3, -20], [-3, -32], [0, -44], [0, -49]];
     this.shapes = [
       { t: 'c', x: 0, z: 0, r: 11, pad: 3 },
@@ -87,8 +99,6 @@ export class Level {
       { t: 'c', x: ARENA.x, z: ARENA.z, r: ARENA.r, pad: 0.6 },
     ];
     this.gate = { on: false, x0: -2.6, x1: 2.6, z0: -120.3, z1: -119.5, top: 99, dyn: true };
-    this.boxes.push(this.gate);
-    this._build(renderer);
   }
 
   // ---------------- collision ----------------
@@ -194,12 +204,16 @@ export class Level {
     return this.terrain(x, z);
   }
   zone(z) { return z > -45 ? 0 : z > -73 ? 1 : z > -119 ? 2 : 3; }
+  wet(x, z) { return this.zone(z) === 3; }           // shallow water underfoot: splashes
+  surface(x, z) { return this.zone(z); }             // what a footstep sounds like: 0 earth, else stone
+  arrowStop(x, y, z) { return false; }               // true where a wall would stop an arrow
+  ground(x, z) { return this.height(x, z); }         // where a prop would rest, for the floating-object check
+  ambience(zn) { return zn; }                        // which night sounds: 0 loud crickets, 1 quiet, 2 dripping stone, 3 none
 
   // ---------------- construction ----------------
-  _build(renderer) {
-    const scene = this.scene, r = rng(20261119), B = new Batch();
+  _mats() {
     const st = stoneTextures(), grain = grainTexture();
-    const mats = this.mats = {
+    return this.mats = {
       stone: new THREE.MeshStandardMaterial({ vertexColors: true, map: st.map, normalMap: st.nrm, normalScale: new THREE.Vector2(0.9, 0.9), roughness: 0.94, flatShading: true }),
       ground: new THREE.MeshStandardMaterial({ vertexColors: true, map: grain, roughness: 1, flatShading: true }),
       bark: new THREE.MeshStandardMaterial({ vertexColors: true, map: grain, roughness: 1, flatShading: true }),
@@ -207,6 +221,10 @@ export class Level {
       metal: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.85, flatShading: true }),
       cloth: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true, side: THREE.DoubleSide }),
     };
+  }
+  // Building blocks shared by every level: primitives that go into the batch B, and the props made from them.
+  // r is the level's random stream; nothing here draws from it until a prop is placed.
+  _kit(B, r) {
     const UB = new THREE.BoxGeometry(1, 1, 1);
     const box = (key, col, x, y, z, w, h, d, ry = 0, rx = 0, rz = 0, vary) => B.add(key, UB, M4(x, y + h / 2, z, ry, w, h, d, rx, rz), col, vary);
     const cyl = (key, col, x, y, z, rt, rb, h, seg = 8, ry = 0, rx = 0, rz = 0) => B.add(key, new THREE.CylinderGeometry(rt, rb, h, seg), M4(x, y + h / 2, z, ry, 1, 1, 1, rx, rz), col);
@@ -268,7 +286,7 @@ export class Level {
     const banyan = (x, z, s) => {
       const y = this.terrain(x, z) - 0.5, h = 6.5 * s;
       for (let i = 0; i < 5; i++) { const a = i * 1.257 + r(), d = 0.55 * s; cyl('bark', C.bark, x + Math.cos(a) * d, y, z + Math.sin(a) * d, 0.4 * s, 0.75 * s, h, 6, r() * 6, Math.cos(a) * 0.12, Math.sin(a) * 0.12); }
-      for (let i = 0; i < 4; i++) { const a = i * 1.571 + r(); cyl('bark', C.bark, x + Math.cos(a) * 2.6 * s, y + h * 0.72, z + Math.sin(a) * 2.6 * s, 0.2 * s, 0.34 * s, 5.4 * s, 5, -a, 0, Math.PI / 2 - 0.25); }
+      for (let i = 0; i < 4; i++) { const a = i * 1.571 + r(); log('bark', C.bark, x + Math.cos(a) * 2.5 * s, y + h * 0.9, z + Math.sin(a) * 2.5 * s, 0.16 * s, 0.34 * s, 5.2 * s, 5, Math.PI / 2 - a, -0.2); }
       for (let i = 0; i < 9; i++) {
         const a = (i / 9) * 6.28 + r() * 0.5, d = (2 + r() * 4.2) * s;
         blob('leaf', i % 2 ? C.leaf : C.leaf2, x + Math.cos(a) * d, y + h + 0.4 + r() * 2 * s, z + Math.sin(a) * d, (2.6 + r() * 1.6) * s, 0.55, 1, 1, 1, r() * 6);
@@ -320,7 +338,33 @@ export class Level {
       }
       this._diya(x + Math.sin(ry) * 0.5, y + 0.62, z + Math.cos(ry) * 0.5, true);
     };
+    const log = (key, col, x, yc, z, r0, r1, len, seg, ry, tilt = 0) => B.add(key, new THREE.CylinderGeometry(r0, r1, len, seg), M4(x, yc, z, ry, 1, 1, 1, Math.PI / 2 + tilt, 0), col);
     const rock = (x, z, s, col = C.basalt, yOff = 0) => { blob('stone', col, x, this.height(x, z) + s * 0.18 + yOff, z, s, 0.5 + r() * 0.3, 0, 1 + r() * 0.5, 0.8 + r() * 0.4, r() * 6); };
+    const pyre = (x, z, ry, glow = true) => {
+      const y = this.terrain(x, z);
+      for (let l = 0; l < 3; l++) for (let i = -1; i <= 1; i++) {
+        const along = l % 2 === 0;
+        log('bark', C.char, x + (along ? 0 : i * 0.42) * Math.cos(ry) + (along ? i * 0.42 : 0) * Math.sin(ry), y + 0.11 + l * 0.24, z + (along ? i * 0.42 : 0) * Math.cos(ry) - (along ? 0 : i * 0.42) * Math.sin(ry), 0.12, 0.13, 1.9, 6, ry + (along ? 0 : Math.PI / 2));
+      }
+      circle(x, z, 1.05, y + 1);
+      if (glow) { const f = addFire(x, y + 0.72, z, 0.3, { intensity: 7, dist: 9, color: 0xff4a1a, rate: 7, smoke: true, prio: 0.5 }); f.emberOnly = true; }
+    };
+    const wallRun = (x0, x1, z0, z1, h = 5.2, col = C.sand, y = 0) => {
+      const w = Math.abs(x1 - x0), d = Math.abs(z1 - z0), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+      box('stone', col, cx, y - 0.4, cz, w, h + 0.4, d);
+      box('stone', C.sandD, cx, y, cz, w + 0.3, 0.5, d + 0.3); box('stone', C.sandD, cx, y + h - 0.25, cz, w + 0.34, 0.3, d + 0.34);
+      const long = Math.max(w, d), n = Math.floor(long / 1.1);
+      for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; if (r() < 0.12) continue; box('stone', col, w > d ? x0 + (x1 - x0) * t : cx, y + h, w > d ? cz : z0 + (z1 - z0) * t, w > d ? 0.5 : d * 0.8, 0.4 + r() * 0.15, w > d ? d * 0.8 : 0.5); }
+    };
+    const dhuni = (x, y, z, id, name) => this._dhuni(B, box, cyl, C, x, y, z, id, name, addFire);
+    const lampTower = (x, y, z) => { this._lampTower(B, cyl, box, C, x, y, z, addFire); circle(x, z, 0.62, y + 5); };
+    return { UB, box, cyl, blob, C, circle, wall, pillar, brokenPillar, addFire, lampPost, brazier, tree, banyan, hip, frustum, tiledRoof, palm, nagaKatte, log, rock, pyre, wallRun, dhuni, lampTower };
+  }
+
+  _build(renderer) {
+    const scene = this.scene, r = rng(20261119), B = new Batch();
+    const mats = this._mats();
+    const { UB, box, cyl, blob, C, circle, wall, pillar, brokenPillar, addFire, lampPost, brazier, tree, banyan, hip, tiledRoof, palm, nagaKatte, log, rock, pyre, wallRun } = this._kit(B, r);
 
     // ================= terrain =================
     {
@@ -348,15 +392,6 @@ export class Level {
 
     // ================= A. Shmashana =================
     this._dhuni(B, box, cyl, C, 0, 0, 0, 'ghat', 'Homa of the Burning Ground', addFire);
-    const pyre = (x, z, ry, glow = true) => {
-      const y = this.terrain(x, z);
-      for (let l = 0; l < 3; l++) for (let i = -1; i <= 1; i++) {
-        const along = l % 2 === 0;
-        cyl('bark', C.char, x + (along ? 0 : i * 0.42) * Math.cos(ry) + (along ? i * 0.42 : 0) * Math.sin(ry), y + 0.08 + l * 0.26, z + (along ? i * 0.42 : 0) * Math.cos(ry) - (along ? 0 : i * 0.42) * Math.sin(ry), 0.12, 0.13, 1.9, 5, ry + (along ? 0 : Math.PI / 2), Math.PI / 2, 0);
-      }
-      circle(x, z, 1.05, y + 1);
-      if (glow) { const f = addFire(x, y + 0.75, z, 0.3, { intensity: 7, dist: 9, color: 0xff4a1a, rate: 7, smoke: true, prio: 0.5 }); f.emberOnly = true; }
-    };
     pyre(-6.6, 3.2, 0.4); pyre(6.2, -4.4, 1.2); pyre(-4.8, -6.6, 2.2, false); pyre(5.6, 5.8, 0.1, false);
     for (const [x, z, s] of [[-7.6, 1.4, 0.3], [-5.3, 4.6, 0.24], [7.4, -3.2, 0.28], [4.6, -5.6, 0.22], [-3.2, -7.4, 0.3], [6.9, 6.6, 0.26], [2.6, 7.6, 0.3]]) {
       const y = this.terrain(x, z); B.add('stone', new THREE.SphereGeometry(s, 7, 5), M4(x, y + s * 0.8, z, r() * 6, 1, 0.9, 1), 0x6a4634, 0.12); cyl('stone', 0x6a4634, x, y + s * 1.5, z, s * 0.45, s * 0.32, s * 0.3, 7);
@@ -410,7 +445,7 @@ export class Level {
     lampPost(-2.9, -12.5); lampPost(5.9, -21.5, null, false); lampPost(-5.9, -31); lampPost(2.9, -40.5);
     brokenPillar(5.6, this.terrain(5.6, -26.5) - 0.2, -26.5, 1.6); brokenPillar(-5.4, this.terrain(-5.4, -36.5) - 0.2, -36.5, 2.3);
     // fallen column across the verge
-    cyl('stone', C.gran, 6.2, this.terrain(6.2, -28.6) + 0.1, -28.6, 0.3, 0.3, 3.2, 8, 0.6, Math.PI / 2, 0);
+    log('stone', C.gran, 6.2, this.terrain(6.2, -28.6) + 0.24, -28.6, 0.3, 0.3, 3.2, 8, 0.6);
 
     // mahadwara: laterite gatehouse into the forecourt
     for (const sx of [-1, 1]) {
@@ -423,15 +458,8 @@ export class Level {
 
     // ================= C. Forecourt =================
     box('stone', C.granD, -2.5, -0.6, -58, 39.5, 0.6, 25.6, 0, 0, 0, 0.05);
+    box('stone', 0x2e2b27, -2.5, -0.35, -58, 66, 0.3, 26, 0, 0, 0, 0.05);
     for (let i = 0; i < 46; i++) { const x = -14 + r() * 28, z = -69 + r() * 22; box('stone', r() < 0.5 ? C.gran : C.granD, x, -0.02, z, 1.4 + r() * 1.6, 0.04, 1.2 + r() * 1.4, 0, 0, 0, 0.2); }
-    const WH = 5.2;
-    const wallRun = (x0, x1, z0, z1, h = WH, col = C.sand, y = 0) => {
-      const w = Math.abs(x1 - x0), d = Math.abs(z1 - z0), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-      box('stone', col, cx, y - 0.4, cz, w, h + 0.4, d);
-      box('stone', C.sandD, cx, y, cz, w + 0.3, 0.5, d + 0.3); box('stone', C.sandD, cx, y + h - 0.25, cz, w + 0.34, 0.3, d + 0.34);
-      const long = Math.max(w, d), n = Math.floor(long / 1.1);
-      for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; if (r() < 0.12) continue; box('stone', col, w > d ? x0 + (x1 - x0) * t : cx, y + h, w > d ? cz : z0 + (z1 - z0) * t, w > d ? 0.5 : d * 0.8, 0.4 + r() * 0.15, w > d ? d * 0.8 : 0.5); }
-    };
     wallRun(-16.2, -4.3, -46, -44.8); wallRun(4.3, 16.2, -46, -44.8);
     wallRun(15, 16.2, -71.2, -46); wallRun(-16.2, -15, -57.4, -46); wallRun(-16.2, -15, -71.2, -61.6);
     wallRun(-16.2, -3.6, -71.2, -70); wallRun(3.6, 16.2, -71.2, -70);
@@ -451,7 +479,7 @@ export class Level {
     circle(0, -57, 1.45, 2.2);
     brokenPillar(-9.2, 0, -50.2, 2.2); brokenPillar(-13.2, 0, -63.6, 1.2);
     this._dhuni(B, box, cyl, C, -8.8, 0, -66.6, 'court', 'Homa of the Threshold', addFire); brokenPillar(5.2, 0, -50, 3.0); pillar(-11.5, 0, -57.2, 4.2); pillar(6.5, 0, -64.8, 4.2);
-    cyl('stone', C.sand, -7.2, 0.3, -62.4, 0.32, 0.32, 3.0, 8, 0.9, Math.PI / 2, 0); wall(-8.5, -5.9, -63.4, -61.3, 0.8);
+    log('stone', C.gran, -7.2, 0.3, -62.4, 0.32, 0.32, 3.0, 8, 0.9); wall(-8.5, -5.9, -63.4, -61.3, 0.8);
     // archer's terrace
     box('stone', C.sand, 12.25, 0, -62, 5.5, 1.5, 8); box('stone', C.sandD, 12.25, 1.3, -62, 5.8, 0.2, 8.3);
     for (let i = 0; i < 6; i++) box('stone', i % 2 ? C.sand : C.sandD, 13, 0, -57.67 + i * 0.667 - 0.33 + 0.667 * 0 , 4, 1.5 - (i + 0.5) * 0.25, 0.667);
@@ -488,7 +516,7 @@ export class Level {
         for (let i = 0; i < zs.length - 1; i++) {
           const z = (zs[i] + zs[i + 1]) / 2;
           box('stone', 0x18181c, sx * (SW - 0.02), ty + 0.9, z, 0.3, 1.3, 0.9); box('stone', C.basaltD, sx * (SW - 0.1), ty + 2.2, z, 0.4, 0.2, 1.2);
-          this._diya(sx * (SW - 0.32), ty + 0.98, z, (ty === -6 && i === 0) || (ty === -9));
+          this._diya(sx * (SW - 0.32), ty + 0.98, z, (ty === -6 && i === 0) || (ty === -9)); box('stone', C.basaltD, sx * (SW - 0.3), ty + 0.84, z, 0.5, 0.1, 0.9);
         }
       }
       for (let i = 0; i < 9; i++) box('stone', C.basaltD, sx * (SW - 0.05), -9.5 + 0, -75 - i * 5, 0.42, 10.5, 0.7);
@@ -521,7 +549,7 @@ export class Level {
       if (!door) {
         B.add('stone', UB, M4(x, AY + 5.4, z, a, 3.9, 12.4, 1.6), i % 2 ? C.basalt : C.basaltD, 0.08);
         B.add('stone', UB, M4(AX + Math.sin(a) * 14.75, AY + 2.2, AZ + Math.cos(a) * 14.75, a, 2.0, 2.6, 0.3), 0x15151a, 0.05);
-        if (i % 2) this._diya(AX + Math.sin(a) * 14.45, AY + 1.05, AZ + Math.cos(a) * 14.45, false, true);
+        if (i % 2) { this._diya(AX + Math.sin(a) * 14.45, AY + 1.05, AZ + Math.cos(a) * 14.45, false, true); B.add('stone', UB, M4(AX + Math.sin(a) * 14.5, AY + 0.945, AZ + Math.cos(a) * 14.5, a, 0.9, 0.1, 0.5), C.basaltD, 0.08); }
       } else {
         B.add('stone', UB, M4(x, AY + 8.4, z, a, 3.9, 6.4, 1.6), C.basalt, 0.08);
       }
@@ -543,6 +571,7 @@ export class Level {
     // far temple silhouette (never reached)
     this._silhouette();
 
+    this.partBoxes = B.boxes;
     this.meshes = B.build(scene, mats);
     this._grass(r, this.q.grass);
     this._decals(); this._water(); this._sea(); this._sky(renderer); this._lights();
@@ -587,6 +616,25 @@ export class Level {
     };
     // scatter: thick and tall off the path, short and thin where you fight, none on the ash or the beach
     const cells = new Map(), put = (x, y, z, s, tint) => { const k = Math.floor(x / 16) + ',' + Math.floor(z / 16); let c = cells.get(k); if (!c) cells.set(k, c = []); c.push(x, y, z, s, tint); };
+    this._scatterGrass(r, dens, put);
+    this.grass = [];
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new V3(), ps = new V3(), col = new THREE.Color();
+    let total = 0;
+    for (const arr of cells.values()) {
+      const n = arr.length / 5, im = new THREE.InstancedMesh(geo, mat, n);
+      for (let i = 0; i < n; i++) {
+        const s = arr[i * 5 + 3], t = arr[i * 5 + 4];
+        e.set((r() - 0.5) * 0.3, r() * 6.283, (r() - 0.5) * 0.3); q.setFromEuler(e); sc.set(s * (0.9 + r() * 0.5), s, s * (0.9 + r() * 0.5)); ps.set(arr[i * 5], arr[i * 5 + 1], arr[i * 5 + 2]);
+        im.setMatrixAt(i, m4.compose(ps, q, sc));
+        im.setColorAt(i, col.setRGB(t * (0.85 + r() * 0.5), t, t * (0.7 + r() * 0.4)));
+      }
+      im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true;
+      im.receiveShadow = true; im.castShadow = false; im.computeBoundingSphere(); im.userData.c = im.boundingSphere.center.clone();
+      this.scene.add(im); this.grass.push(im); total += n;
+    }
+    this.grassCount = total;
+  }
+  _scatterGrass(r, dens, put) { // put(x, y, z, size, tint)
     const n0 = Math.floor(150000 * dens);
     for (let i = 0; i < n0; i++) {
       const x = -42 + r() * 80, z = -46.5 + r() * 76, sd = Math.min(this._sd(this.shapes[0], x, z), this._sd(this.shapes[1], x, z));
@@ -604,7 +652,7 @@ export class Level {
     }
     for (let i = 0; i < Math.floor(9000 * dens); i++) { // weeds in the forecourt paving, thick along the walls
       const x = -14.8 + r() * 29.6, z = -69.8 + r() * 23.6, edge = Math.min(15 - Math.abs(x), z + 70, -46 - z);
-      if (edge > 1.6 && r() < 0.9) continue;
+      if (edge > 1.6 && r() < 0.975) continue;
       if (x > 9 && z < -53.5 && z > -66.5) continue;
       put(x, 0, z, 0.16 + r() * 0.22, 0.6 + r() * 0.4);
     }
@@ -613,22 +661,6 @@ export class Level {
       if (Math.abs(y - Math.round(y / 3) * 3) > 0.01) continue;
       put(x, y, z, 0.14 + r() * 0.2, 0.5 + r() * 0.35);
     }
-    this.grass = [];
-    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new V3(), ps = new V3(), col = new THREE.Color();
-    let total = 0;
-    for (const arr of cells.values()) {
-      const n = arr.length / 5, im = new THREE.InstancedMesh(geo, mat, n);
-      for (let i = 0; i < n; i++) {
-        const s = arr[i * 5 + 3], t = arr[i * 5 + 4];
-        e.set((r() - 0.5) * 0.3, r() * 6.283, (r() - 0.5) * 0.3); q.setFromEuler(e); sc.set(s * (0.9 + r() * 0.5), s, s * (0.9 + r() * 0.5)); ps.set(arr[i * 5], arr[i * 5 + 1], arr[i * 5 + 2]);
-        im.setMatrixAt(i, m4.compose(ps, q, sc));
-        im.setColorAt(i, col.setRGB(t * (0.85 + r() * 0.5), t, t * (0.7 + r() * 0.4)));
-      }
-      im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true;
-      im.receiveShadow = true; im.castShadow = false; im.computeBoundingSphere(); im.userData.c = im.boundingSphere.center.clone();
-      this.scene.add(im); this.grass.push(im); total += n;
-    }
-    this.grassCount = total;
   }
   _flag(x, y, z, ry, w, h, col) {
     const g = new THREE.PlaneGeometry(w, h, 8, 3); g.translate(w / 2, 0, 0);
@@ -654,10 +686,10 @@ export class Level {
     const f = addFire(x, y + 3.0, z, 0.01, { intensity: 30, dist: 18, rate: 0, cast: true }); f.noParticles = true;
   }
   _dhuni(B, box, cyl, C, x, y, z, id, name, addFire) {
-    y = id === 'ghat' ? this.terrain(x, z) - 0.05 : y;
+    const earth = id === 'ghat' || y == null; if (earth) y = this.terrain(x, z) - 0.05;
     box('stone', C.sandD, x, y, z, 2.3, 0.16, 2.3); box('stone', C.sand, x, y + 0.16, z, 1.75, 0.16, 1.75); box('stone', C.sandD, x, y + 0.32, z, 1.25, 0.16, 1.25);
     box('stone', C.char, x, y + 0.42, z, 0.85, 0.08, 0.85);
-    for (let i = 0; i < 4; i++) cyl('bark', C.char, x, y + 0.52 + i * 0.07, z, 0.06, 0.07, 0.95, 5, i * 0.8, Math.PI / 2, 0);
+    for (let i = 0; i < 4; i++) B.add('bark', new THREE.CylinderGeometry(0.06, 0.07, 0.95, 6), M4(x, y + 0.555 + i * 0.05, z, i * 0.8, 1, 1, 1, Math.PI / 2, 0), C.char);
     // trishula
     const tx = x - 0.2, tz = z - 1.5;
     cyl('metal', 0x5a5650, tx, y, tz, 0.035, 0.045, 2.5, 6);
@@ -666,7 +698,7 @@ export class Level {
     this._flag(tx, y + 2.0, tz, 0.4, 0.8, 0.34, 0xc0621c);
     this.circles.push({ x, z, r: 1.15, top: y + 0.6 }, { x: tx, z: tz, r: 0.2, top: y + 3 });
     const fire = addFire(x, y + 0.62, z, 1.15, { on: false, intensity: 44, dist: 24, smoke: true, prio: 2 });
-    this.shrines.push({ id, name, pos: new V3(x, y, z), lit: false, fire, decal: null });
+    this.shrines.push({ id, name, pos: new V3(x, y, z), lit: false, fire, decal: null, earth });
   }
   _pickup(x, y, z, kind) {
     const g = new THREE.Group();
@@ -722,17 +754,13 @@ export class Level {
     }
     this.scene.add(g); this.backdrop = g;
   }
-  _decals() {
-    const tex = mandalaTexture();
-    const mk = (x, y, z, size, color) => {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: tex, color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
-      m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.renderOrder = 2; this.scene.add(m); return m;
-    };
-    for (const s of this.shrines) s.decal = mk(s.pos.x, s.pos.y + (s.id === 'ghat' ? 0.2 : 0.03), s.pos.z, 7.5, 0xff9a4a);
-    this.arenaDecal = mk(ARENA.x, ARENA.y + 0.16, ARENA.z, 23, 0xff5a2a);
-    this.arenaDecal.material.opacity = 0.06;
-    // smoke veil across the sanctum door
-    this.veil = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 4.6, 1, 1), new THREE.ShaderMaterial({
+  _decal(x, y, z, size, color) { // a glowing mandala on the ground
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: this._mandala ||= mandalaTexture(), color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
+    m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.renderOrder = 2; this.scene.add(m); return m;
+  }
+  _shrineDecals() { for (const s of this.shrines) s.decal = this._decal(s.pos.x, s.pos.y + (s.earth ? 0.2 : 0.03), s.pos.z, 7.5, 0xff9a4a); }
+  _veil(x, y, z, w, h) { // a curtain of smoke across a doorway
+    const veil = new THREE.Mesh(new THREE.PlaneGeometry(w, h, 1, 1), new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, side: THREE.DoubleSide,
       uniforms: { uT: { value: 0 }, uA: { value: 0.75 } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
@@ -743,7 +771,13 @@ export class Level {
           float edge=smoothstep(0.0,0.12,vUv.x)*(1.0-smoothstep(0.88,1.0,vUv.x))*(1.0-smoothstep(0.75,1.0,vUv.y));
           gl_FragColor=vec4(mix(vec3(0.02,0.025,0.035),vec3(0.2,0.19,0.2),v*v), (0.3+v*0.7)*edge*uA); }`,
     }));
-    this.veil.position.set(0, ARENA.y + 2.3, -119.9); this.veil.renderOrder = 5; this.scene.add(this.veil);
+    veil.position.set(x, y, z); veil.renderOrder = 5; this.scene.add(veil); return veil;
+  }
+  _decals() {
+    this._shrineDecals();
+    this.arenaDecal = this._decal(ARENA.x, ARENA.y + 0.16, ARENA.z, 23, 0xff5a2a);
+    this.arenaDecal.material.opacity = 0.06;
+    this.veil = this._veil(0, ARENA.y + 2.3, -119.9, 4.4, 4.6); // across the sanctum door
     // moon shaft into the sanctum
     const sg = new THREE.CylinderGeometry(5.2, 8.5, 26, 24, 1, true);
     this.shaft = new THREE.Mesh(sg, new THREE.ShaderMaterial({
@@ -756,8 +790,7 @@ export class Level {
     this.shaft.lookAt(this.shaft.position.clone().add(MOON_DIR)); this.shaft.rotateX(Math.PI / 2);
     this.shaft.renderOrder = 6; this.scene.add(this.shaft);
   }
-  _water() { // a film of water on the sanctum floor that mirrors the fight (planar reflection)
-    const g = new THREE.CircleGeometry(15.2, 48);
+  _reflector(g) { // still water that mirrors the scene (planar reflection); g lies in the XY plane
     const shader = {
       name: 'SanctumWater',
       uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, uT: { value: 0 }, uMoon: { value: MOON_DIR.clone() }, uFire: { value: 0 }, uCam: { value: new V3() } },
@@ -778,10 +811,14 @@ export class Level {
         }`,
     };
     const rw = Math.min(1920, Math.max(640, Math.round(innerWidth * 0.75))), rh = Math.max(360, Math.round(rw * innerHeight / Math.max(1, innerWidth)));
-    this.water = new Reflector(g, { shader, textureWidth: rw, textureHeight: rh, clipBias: 0.01, multisample: 2 });
-    this.water.material.transparent = true; this.water.material.depthWrite = false;
-    this.water.rotation.x = -Math.PI / 2;
-    this.water.position.set(ARENA.x, ARENA.y + 0.045, ARENA.z); this.water.renderOrder = 3; this.scene.add(this.water);
+    const water = new Reflector(g, { shader, textureWidth: rw, textureHeight: rh, clipBias: 0.01, multisample: 2 });
+    water.material.transparent = true; water.material.depthWrite = false;
+    water.rotation.x = -Math.PI / 2; water.renderOrder = 3; this.scene.add(water);
+    return water;
+  }
+  _water() { // a film of water on the sanctum floor that mirrors the fight
+    this.water = this._reflector(new THREE.CircleGeometry(15.2, 48));
+    this.water.position.set(ARENA.x, ARENA.y + 0.045, ARENA.z);
   }
   _sea() { // the Arabian Sea, west of the burning ground: a mirror for the afterglow
     const g = new THREE.PlaneGeometry(1200, 1600); g.rotateX(-Math.PI / 2);
@@ -849,13 +886,17 @@ export class Level {
     moon.shadow.bias = -0.0006; moon.shadow.normalBias = 0.06;
     sc.add(moon); sc.add(moon.target);
     sc.fog = new THREE.FogExp2(0x0c1622, 0.02);
-    this.zones = [
+    this.zones = this._atmos();
+    const Z = this.zones[0];
+    this._zf = { fog: Z.fog.clone(), d: Z.d, hemi: Z.hemi, moon: Z.moon, vol: Z.vol, y: 0 };
+  }
+  _atmos() { // fog colour and density, sky and moon light, and haze in the moonbeams, per zone
+    return [
       { fog: new THREE.Color(0x12283c), d: 0.022, hemi: 2.5, moon: 5.4, vol: 0.014 },
       { fog: new THREE.Color(0x18243f), d: 0.013, hemi: 2.2, moon: 7.0, vol: 0.009 },
       { fog: new THREE.Color(0x10282b), d: 0.018, hemi: 2.2, moon: 5.6, vol: 0.012 },
       { fog: new THREE.Color(0x1c151c), d: 0.014, hemi: 2.0, moon: 6.4, vol: 0.011 },
     ];
-    this._zf = { fog: this.zones[0].fog.clone(), d: 0.022, hemi: 2.5, moon: 5.4, vol: 0.014, y: 0 };
   }
 
   kindle(shrine) {
@@ -897,6 +938,25 @@ export class Level {
     }
     // ambient life
     const zn = this.zone(focus.z);
+    this._ambient(dt, focus, zn, fx);
+    // atmosphere blend
+    const Z = this.zones[zn], f = this._zf, k = Math.min(1, dt * 0.9);
+    f.fog.lerp(Z.fog, k); f.vol += (Z.vol - f.vol) * k; f.y += (focus.y - f.y) * Math.min(1, dt * 1.5); f.d += (Z.d - f.d) * k; f.hemi += (Z.hemi - f.hemi) * k; f.moon += (Z.moon - f.moon) * k;
+    this.scene.fog.color.copy(f.fog); this.scene.fog.density = f.d; this.hemi.intensity = f.hemi; this.moon.intensity = f.moon;
+    // moon shadow follows the player (snapped to reduce shimmer)
+    const sx = Math.round(focus.x / 2) * 2, sy = Math.round(focus.y / 2) * 2, sz = Math.round(focus.z / 2) * 2;
+    this.moon.target.position.set(sx, sy, sz); this.moon.position.set(sx + MOON_DIR.x * 80, sy + MOON_DIR.y * 80, sz + MOON_DIR.z * 80);
+    this.sky.position.copy(camera.position);
+    this.grassU.uTime.value = t; this.grassU.uPlayer.value.copy(focus);
+    for (const g of this.grass) g.visible = g.userData.c.distanceToSquared(camera.position) < 78 * 78;
+    this.fx.setMoon(this.moon, MOON_DIR, f.vol, f.y);
+    if (this.shaft) this.shaft.visible = !this.fx.vol;
+    if (this.veil) this.veil.material.uniforms.uT.value = t;
+    if (this.water) { this.water.material.uniforms.uT.value = t; this.water.material.uniforms.uCam.value.copy(camera.position); }
+    if (this.sea) { this.sea.material.uniforms.uT.value = t; this.sea.material.uniforms.uCam.value.copy(camera.position); }
+    if (this.arenaDecal) this.arenaDecal.rotation.z = -t * 0.02;
+  }
+  _ambient(dt, focus, zn, fx) { // fireflies, ash, mist, embers
     if (zn === 0 && Math.random() < dt * 7) { // fireflies
       const a = Math.random() * 6.28, d = 3 + Math.random() * 16, x = focus.x + Math.cos(a) * d, z = focus.z + Math.sin(a) * d;
       fx.add.spawn({ x, y: this.terrain(x, z) + 0.4 + Math.random() * 2.2, z, vx: (Math.random() - 0.5) * 0.5, vy: (Math.random() - 0.5) * 0.2, vz: (Math.random() - 0.5) * 0.5, life: 3 + Math.random() * 3, s0: 0.075, s1: 0.06, r: 0.85, g: 1.3, b: 0.3, a: 0.9 });
@@ -913,21 +973,5 @@ export class Level {
       const a = Math.random() * 6.28, d = Math.random() * 12;
       fx.add.spawn({ x: ARENA.x + Math.cos(a) * d, y: ARENA.y + 0.1, z: ARENA.z + Math.sin(a) * d, vx: (Math.random() - 0.5) * 0.3, vy: 0.3 + Math.random() * 0.6, vz: (Math.random() - 0.5) * 0.3, life: 4 + Math.random() * 3, s0: 0.05, s1: 0.02, r: 1.3, g: 0.5, b: 0.15, a: 0.8 });
     }
-    // atmosphere blend
-    const Z = this.zones[zn], f = this._zf, k = Math.min(1, dt * 0.9);
-    f.fog.lerp(Z.fog, k); f.vol += (Z.vol - f.vol) * k; f.y += (focus.y - f.y) * Math.min(1, dt * 1.5); f.d += (Z.d - f.d) * k; f.hemi += (Z.hemi - f.hemi) * k; f.moon += (Z.moon - f.moon) * k;
-    this.scene.fog.color.copy(f.fog); this.scene.fog.density = f.d; this.hemi.intensity = f.hemi; this.moon.intensity = f.moon;
-    // moon shadow follows the player (snapped to reduce shimmer)
-    const sx = Math.round(focus.x / 2) * 2, sy = Math.round(focus.y / 2) * 2, sz = Math.round(focus.z / 2) * 2;
-    this.moon.target.position.set(sx, sy, sz); this.moon.position.set(sx + MOON_DIR.x * 80, sy + MOON_DIR.y * 80, sz + MOON_DIR.z * 80);
-    this.sky.position.copy(camera.position);
-    this.grassU.uTime.value = t; this.grassU.uPlayer.value.copy(focus);
-    for (const g of this.grass) g.visible = g.userData.c.distanceToSquared(camera.position) < 78 * 78;
-    this.fx.setMoon(this.moon, MOON_DIR, f.vol, f.y);
-    this.shaft.visible = !this.fx.vol;
-    this.veil.material.uniforms.uT.value = t;
-    this.water.material.uniforms.uT.value = t; this.water.material.uniforms.uCam.value.copy(camera.position);
-    this.sea.material.uniforms.uT.value = t; this.sea.material.uniforms.uCam.value.copy(camera.position);
-    this.arenaDecal.rotation.z = -t * 0.02;
   }
 }
