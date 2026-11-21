@@ -8,7 +8,7 @@ import { GameAudio } from './audio.js';
 import { FX } from './fx.js';
 import { LEVELS, levelById } from './levels.js';
 import { Player } from './player.js';
-import { Enemy, BOSSES, Projectiles } from './enemies.js';
+import { Enemy, BOSSES, KLASS, Projectiles } from './enemies.js';
 import { CameraRig } from './camera.js';
 import { HUD } from './hud.js';
 import { yawOf, angDiff, sat, damp } from './util.js';
@@ -56,12 +56,12 @@ const world = {
     if (e.def.boss) bossSlain();
   },
   onPlayerDeath() { playerDied(); },
-  onBossPhase() { this.bossState = 2; hud.hint(LV.id === 1 ? 'The blade takes fire.' : 'The sky answers him.', 3.5); },
+  onBossPhase() { this.bossState = 2; hud.hint(LV.phase2, 3.5); },
   onBossStun() {},
 };
 const player = world.player = new Player(world);
 const proj = world.proj = new Projectiles(world);
-for (const s of SPAWNS) world.enemies.push(s.k === 'boss' ? new BOSSES[LV.bossKind](world, LV.bossKind, s) : new Enemy(world, s.k, s));
+for (const s of SPAWNS) world.enemies.push(s.k === 'boss' ? new BOSSES[LV.bossKind](world, LV.bossKind, s) : new (KLASS[s.k] || Enemy)(world, s.k, s));
 const boss = world.boss = world.enemies.find((e) => e.def.boss);
 window.__g = world;
 
@@ -159,7 +159,7 @@ function bossSlain() {
   world.after(2.6, () => { audio.conch(); hud.big(...LV.slain, 'win', 6.5); });
   world.after(11, () => {
     const t = Math.round(world.stats.t), mm = Math.floor(t / 60), ss = String(t % 60).padStart(2, '0');
-    hud.end([['time', `${mm}:${ss}`], ['deaths', world.stats.deaths], ['foes unmade', world.stats.kills], ['offerings', player.level - (LV.id === 1 ? 1 : 3)]], LV.end, NEXT);
+    hud.end([['time', `${mm}:${ss}`], ['deaths', world.stats.deaths], ['foes unmade', world.stats.kills], ['offerings', player.level - LV.level0]], LV.end, NEXT);
     world.state = 'end';
   });
 }

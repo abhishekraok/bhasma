@@ -76,6 +76,7 @@ function combatData(world) {
   const look = (k) => ({ skin: hex(KINDS[k].skin), cloth: hex(KINDS[k].cloth), steel: hex(KINDS[k].steel), gold: hex(KINDS[k].gold), eye: KINDS[k].eye == null ? null : hex(KINDS[k].eye), weapon: KINDS[k].weapon, shield: KINDS[k].shield });
   const enemies = {};
   for (const [kind, d] of Object.entries(EDEF)) {
+    if (d.quad) continue; // four-legged kinds (boar.js) have their own rig; they are not exported yet
     const rig = new Rig(d.rig); // not every kind stands in every level; the height is the Enemy constructor's
     enemies[kind] = Object.assign({}, d, { height: r4(rig.height * 0.95), scale: rig.scale, look: look(d.rig) });
   }

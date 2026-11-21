@@ -578,6 +578,36 @@ export class Level {
   }
 
   // ---------------- grass: instanced tufts that sway and part around the player ----------------
+  // Outline of the walkable ground inside a box, `off` metres outside its edge: marching squares on walkSd,
+  // chained into polylines of [x, z].
+  _outline(x0, x1, z0, z1, off, h = 0.5) {
+    const nx = Math.round((x1 - x0) / h), nz = Math.round((z1 - z0) / h), V = [];
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) V.push(this.walkSd(x0 + i * h, z0 + j * h) - off);
+    const at = (i, j) => V[j * (nx + 1) + i], pts = new Map();
+    const P = (i, j, d) => { // the crossing on the edge leaving corner (i, j) along x (d = 0) or z (d = 1); neighbouring cells share it
+      const k = (j * (nx + 1) + i) * 2 + d;
+      if (!pts.has(k)) { const a = at(i, j), b = d ? at(i, j + 1) : at(i + 1, j), t = a / (a - b); pts.set(k, [x0 + (i + (d ? 0 : t)) * h, z0 + (j + (d ? t : 0)) * h]); }
+      return k;
+    };
+    const segs = [];
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+      const a = at(i, j) > 0, b = at(i + 1, j) > 0, c = at(i + 1, j + 1) > 0, d = at(i, j + 1) > 0, e = [];
+      if (a !== b) e.push(P(i, j, 0)); if (b !== c) e.push(P(i + 1, j, 1)); if (c !== d) e.push(P(i, j + 1, 0)); if (d !== a) e.push(P(i, j, 1));
+      if (e.length === 2) segs.push(e); else if (e.length === 4) segs.push([e[0], e[1]], [e[2], e[3]]);
+    }
+    const adj = new Map(); for (const sg of segs) for (const k of sg) { if (!adj.has(k)) adj.set(k, []); adj.get(k).push(sg); }
+    const used = new Set(), out = [];
+    for (const s0 of segs) {
+      if (used.has(s0)) continue; used.add(s0);
+      const line = [s0[0], s0[1]];
+      for (const fwd of [true, false]) for (let cur = fwd ? line[line.length - 1] : line[0]; ;) {
+        const nxt = adj.get(cur).find((sg) => !used.has(sg)); if (!nxt) break;
+        used.add(nxt); cur = nxt[0] === cur ? nxt[1] : nxt[0]; if (fwd) line.push(cur); else line.unshift(cur);
+      }
+      out.push(line.map((k) => pts.get(k)));
+    }
+    return out;
+  }
   _grass(r, dens) {
     const P = [], N = [], C = [], U = [], I = [];
     for (let b = 0; b < 4; b++) { // one tuft = four curved blades

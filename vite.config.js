@@ -1,5 +1,6 @@
 // Vite config + the feedback inbox API. The same middleware serves the dev server and the built game
 // (`vite preview`), so notes left while playing the stable build land in ./feedback as files an agent can read.
+// It also takes the gameplay log (src/record.js): POST /api/run?id=run-... appends lines to feedback/runs/<id>.jsonl.
 import { defineConfig } from 'vite';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -8,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const INBOX = path.join(ROOT, 'feedback');
 const MAX_BODY = 60 * 1024 * 1024;
+const RUNS = path.join(INBOX, 'runs'), MAX_CHUNK = 4 * 1024 * 1024;
 
 function buildId() { // changes whenever a new build is published
   try { return String(Math.round(fs.statSync(path.join(ROOT, 'dist', 'index.html')).mtimeMs)); } catch { return '0'; }
@@ -42,6 +44,15 @@ function feedbackApi() {
   const handle = (req, res, next) => {
     const url = (req.url || '').split('?')[0];
     const json = (code, obj) => { res.statusCode = code; res.setHeader('Content-Type', 'application/json'); res.setHeader('Cache-Control', 'no-store'); res.end(JSON.stringify(obj)); };
+    if (url === '/api/run') { // gameplay log: append-only, one file per page load
+      const id = new URLSearchParams((req.url || '').split('?')[1] || '').get('id') || '';
+      if (req.method !== 'POST') return json(405, { error: 'method' });
+      if (!/^run-[0-9A-Za-z-]{8,48}$/.test(id)) return json(400, { error: 'id' });
+      const parts = []; let n = 0, over = false;
+      req.on('data', (c) => { n += c.length; if (n > MAX_CHUNK) { over = true; json(413, { error: 'too large' }); req.destroy(); } else parts.push(c); });
+      req.on('end', () => { if (over) return; try { fs.mkdirSync(RUNS, { recursive: true }); fs.appendFileSync(path.join(RUNS, id + '.jsonl'), Buffer.concat(parts)); json(200, { ok: true }); } catch (e) { json(500, { error: String(e && e.message || e) }); } });
+      return;
+    }
     if (url !== '/api/feedback') return next();
     if (req.method === 'GET') return json(200, { notes: listNotes().slice(-12), build: buildId() });
     if (req.method !== 'POST') return json(405, { error: 'method' });

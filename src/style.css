@@ -97,6 +97,7 @@ i.kb { border-radius: .3em; padding: 0 .5em; background: #24211e; border: 1.5px 
 .ctl { margin: 22px auto 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 46px; font-size: 16px; text-align: left; max-width: 720px; color: #cfc3ad; }
 .ctl div { display: flex; justify-content: space-between; border-bottom: 1px solid rgba(227, 183, 101, .16); padding: 3px 0; }
 .ctl span:last-child { color: #efe4cf; white-space: nowrap; }
+.ctl .wide { grid-column: 1 / -1; }
 #stats { margin: 26px auto 0; display: grid; grid-template-columns: repeat(4, auto); justify-content: center; gap: 4px 44px; font-size: 17px; color: #cfc3ad; }
 #stats b { display: block; font-family: 'Rozha One', serif; font-weight: 400; font-size: 34px; color: var(--gold); }
 

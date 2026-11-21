@@ -81,8 +81,8 @@ export class Enemy {
     const tier = world.tier || { hp: 1, dmg: 1 }, base = EDEF[kind];
     this.def = base.boss || tier.hp === 1 ? base : Object.assign({}, base, { hp: Math.round(base.hp * tier.hp) });
     this.dmgK = base.boss ? 1 : tier.dmg;
-    this.rig = new Rig(this.def.rig); world.scene.add(this.rig.root);
-    this.clips = EC[this.def.rig]; this.base = EB[this.def.rig];
+    this.rig = this.makeRig(); world.scene.add(this.rig.root);
+    this.clips = EC[this.def.rig] || {}; this.base = EB[this.def.rig];
     this.radius = this.def.radius; this.height = this.rig.height * 0.95;
     this.pos = new V3(); this.vel = new V3(); this.knock = new V3();
     this.pose = newPose(this.base); this.from = newPose(this.base); this.tgt = newPose(this.base);
@@ -91,6 +91,7 @@ export class Enemy {
     this.strafe = Math.random() < 0.5 ? 1 : -1;
     this.reset();
   }
+  makeRig() { return new Rig(this.def.rig); }
   reset() {
     const s = this.spawn, d = this.def;
     this.pos.set(s.x, this.w.level.height(s.x, s.z), s.z); this.yaw = s.yaw ?? 0;
@@ -265,6 +266,7 @@ export class Enemy {
           sp = (L[2] / (L[1] - L[0])) * this.ts * sat((reach - 0.2) / 0.6);
         }
         if (A.leap && t >= A.leap[0] && t <= A.leap[1]) sp = (this.leapDist / (A.leap[1] - A.leap[0])) * this.ts;
+        if (A.charge && t >= A.charge[0] && t < A.charge[1]) sp = A.charge[2] * this.ts; // a run that does not stop for you (boar.js)
         this.airborne = !!(A.air && t >= A.air[0] && t <= A.air[1]);
         if (A.spin && t >= A.spin[0] && t <= A.spin[1]) this.yaw += (A.spin[2] / (A.spin[1] - A.spin[0])) * dt * this.ts; // a full turn with the weapon held out
         if (A.bolts) for (let i = 0; i < A.bolts.length; i++) if (!this.evDone['b' + i] && t >= A.bolts[i]) { this.evDone['b' + i] = true; this._bolt(i); }
@@ -414,7 +416,7 @@ export class Boss extends Enemy {
   reset() {
     super.reset();
     this.state = 'sit'; this.awake = false; this.invulnerable = true; this.fireT = 0;
-    copyPose(this.pose, this.clips.sit); this.rig.apply(this.pose);
+    if (this.clips.sit) { copyPose(this.pose, this.clips.sit); this.rig.apply(this.pose); }
   }
   wake() { if (this.awake) return; this.awake = true; this.aggro = true; this.setState('rise', 0.3); }
   pick(dist) {
@@ -433,7 +435,7 @@ export class Boss extends Enemy {
   }
   onPoiseBreak() {
     if (this.state === 'roar' || this.state === 'rise') { this.poise = this.def.poise; return; }
-    this.poise = this.def.poise * (this.phase > 1 ? 1.15 : 1); this.stunned = true; this.airborne = false;
+    this.poise = this.def.poise * (this.phase > 1 ? 1.15 : 1); this.stunned = true; this.airborne = false; this.stunDur = 0;
     this.setState('stun', 0.08); this.w.audio.guardBreak(); this.w.shake(0.5); this.w.onBossStun();
   }
   updateExtra(dt, dist, toP) {
@@ -449,7 +451,7 @@ export class Boss extends Enemy {
       }
       if (this.t >= 2.5) { this.dmgTaken = 1; this.cd = 0.2; this.setState('fight', 0.2); }
     } else if (this.state === 'stun') {
-      if (this.t >= 2.9) { this.stunned = false; this.cd = 0.25; this.poise = this.def.poise * (this.phase > 1 ? 1.15 : 1); this.setState('fight', 0.15); }
+      if (this.t >= (this.stunDur || 2.9)) { this.stunned = false; this.cd = 0.25; this.poise = this.def.poise * (this.phase > 1 ? 1.15 : 1); this.setState('fight', 0.15); }
     } else if (this.state === 'sit') {
       this.fireT += dt;
     }
@@ -497,7 +499,8 @@ export class Trishira extends Boss {
     if (i === 0) w.audio.charge();
   }
 }
-export const BOSSES = { boss: Boss, trishira: Trishira };
+export const BOSSES = { boss: Boss, trishira: Trishira }; // boar.js adds the third
+export const KLASS = {};                                  // kinds that need their own class (the rest are plain Enemy)
 
 // ---------------- projectiles ----------------
 export class Projectiles {

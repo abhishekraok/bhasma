@@ -18,8 +18,8 @@ export class Level2 extends Level {
     this.shapes = [
       { t: 'c', x: 0, z: 5, r: 7, pad: 3 },                              // 0 threshing floor
       { t: 'p', pts: this.pathPts, w: 1.7, pad: 2.5 },                    // 1 the bund
-      { t: 'r', x0: -14, x1: -0.4, z0: -21, z1: -6, pad: 1.5 },             // 2 west field
-      { t: 'r', x0: -8, x1: 7.6, z0: -38.4, z1: -22.6, pad: 1.5 },              // 3 field inside the bend
+      { t: 'r', x0: -14.6, x1: -0.4, z0: -21, z1: -5.6, pad: 1.5 },             // 2 west field
+      { t: 'r', x0: -8.6, x1: 7.6, z0: -38.4, z1: -22.6, pad: 1.5 },              // 3 field inside the bend
       { t: 'r', x0: -2.2, x1: 2.2, z0: -51.4, z1: -45.5, pad: 0.4 },      // 4 steps and gatehouse
       { t: 'r', x0: -11, x1: 11, z0: -58.4, z1: -50, pad: -0.2 },         // 5 front yard
       { t: 'r', x0: -1.6, x1: 1.6, z0: -60.4, z1: -57.0, pad: 0.2 },      // 6 front door
@@ -293,17 +293,17 @@ export class Level2 extends Level {
       const n = Math.round(run / 0.5), rise = (y1 - y0) / n;
       for (let i = 0; i < n; i++) box('stone', i % 2 ? C.basalt : C.basaltD, 0, y0 - 1.4 + (i - 0.5) * rise, z0 - i * 0.5 - 0.25, 7.2, 1.4 + rise, 0.5, 0, 0, 0, 0.06);
       for (const sx of [-1, 1]) { // stepped cheeks either side of the flight
-        box('stone', C.sand, sx * 5.4, y0 - 2, z0 - run * 0.25, 3.8, 2 + (y1 - y0) * 0.55, run * 0.5 + 0.02, 0, 0, 0, 0.06);
-        box('stone', C.sand, sx * 5.4, y0 - 2, z0 - run * 0.75, 3.8, 2 + (y1 - y0) * 1.0 + 0.5, run * 0.5 + 0.02, 0, 0, 0, 0.06);
-        box('stone', C.sandD, sx * 5.4, y0 + (y1 - y0) * 0.55, z0 - run * 0.25, 4.0, 0.16, run * 0.5 + 0.2); box('stone', C.sandD, sx * 5.4, y1 + 0.5, z0 - run * 0.75, 4.0, 0.16, run * 0.5 + 0.2);
+        box('stone', C.sand, sx * 5.4, y0 - 2, z0 - run * 0.25, 3.8, 2 + (y1 - y0) * 0.5 + 1.0, run * 0.5 + 0.02, 0, 0, 0, 0.06);
+        box('stone', C.sand, sx * 5.4, y0 - 2, z0 - run * 0.75, 3.8, 2 + (y1 - y0) * 1.0 + 1.0, run * 0.5 + 0.02, 0, 0, 0, 0.06);
+        box('stone', C.sandD, sx * 5.4, y0 + (y1 - y0) * 0.5 + 1.0, z0 - run * 0.25, 4.0, 0.16, run * 0.5 + 0.2); box('stone', C.sandD, sx * 5.4, y1 + 1.0, z0 - run * 0.75, 4.0, 0.16, run * 0.5 + 0.2);
       }
     }
     for (const [zc, y, len] of [[-96, 4.5, 8], [-110, 7.5, 8], [-124.5, 10.5, 9]]) {
       box('stone', C.basaltD, 0, y - 2.4, zc, 14.6, 2.4, len, 0, 0, 0, 0.05);
       for (let i = 0; i < 9; i++) { const x = -6 + r() * 12, z = zc + (r() - 0.5) * (len - 1.4); box('stone', r() < 0.5 ? C.basalt : C.gran, x, y - 0.02, z, 1.3 + r() * 1.4, 0.04, 1.1 + r() * 1.2, 0, 0, 0, 0.2); }
-      // west parapet, broken in places; the valley lies beyond it
-      for (let i = 0; i < Math.floor(len / 1.1); i++) { if (r() < 0.2) continue; box('stone', i % 2 ? C.sand : C.sandD, -7.05, y, zc + len / 2 - 0.55 - i * 1.1, 0.5, 0.75 + r() * 0.25, 1.0, 0, 0, 0, 0.1); }
-      box('stone', C.sandD, 7.1, y, zc, 0.4, 0.5, len);
+      // west parapet, worn but unbroken; the valley lies beyond it
+      for (let i = 0; i < Math.floor(len / 1.1); i++) { const worn = r() < 0.2; box('stone', i % 2 ? C.sand : C.sandD, -7.05, y, zc + len / 2 - 0.55 - i * 1.1, 0.5, worn ? 0.7 : 0.8 + r() * 0.25, 1.0, 0, 0, 0, 0.1); }
+      box('stone', C.sand, 7.1, y, zc, 0.36, 0.9, len, 0, 0, 0, 0.06); box('stone', C.sandD, 7.1, y + 0.9, zc, 0.52, 0.1, len); // balustrade above the stream
     }
     lampPost(-5.9, -93.0, 4.5); lampPost(5.9, -99.0, 4.5, false); lampPost(5.9, -107.0, 7.5); lampPost(-5.9, -113.0, 7.5, false); lampPost(5.9, -121.2, 10.5);
     lampTower(-5.6, 7.5, -107.4);
@@ -333,8 +333,17 @@ export class Level2 extends Level {
       if (i % 3 === 0) this._diya(AX + Math.sin(a) * 13.3, AY + 0.07, AZ + Math.cos(a) * 13.3, true, true);
     }
     for (let i = 0; i < 40; i++) { const a = r() * 6.283, d = 13.3 + r() * 1.5; if (Math.abs(Math.sin(a)) < 0.2 && Math.cos(a) > 0) continue; blob('stone', r() < 0.5 ? C.basalt : C.basaltD, AX + Math.sin(a) * d, AY + 0.12, AZ + Math.cos(a) * d, 0.3 + r() * 0.45, 0.6, 0, 1.3, 1, r() * 6); }
+    { // a low stone rail all round the ground, open only at the torana: where you cannot go, something stands
+      const N = 36, RR = 12.85, seg = 2 * Math.PI * RR / N;
+      for (let i = 0; i < N; i++) {
+        const a = (i / N) * Math.PI * 2, am = a + Math.PI / N, open = (t) => Math.abs(Math.sin(t)) < 0.22 && Math.cos(t) > 0;
+        if (!open(a)) box('stone', C.gran, AX + Math.sin(a) * RR, AY, AZ + Math.cos(a) * RR, 0.26, 1.0, 0.26, a, 0, 0, 0.08);
+        if (open(a) || open(a + 2 * Math.PI / N)) continue;
+        for (const hh of [0.5, 0.9]) B.add('stone', UB, M4(AX + Math.sin(am) * RR, AY + hh, AZ + Math.cos(am) * RR, am, seg - 0.2, hh > 0.6 ? 0.14 : 0.1, 0.16), C.granD, 0.08);
+      }
+    }
     this.arenaFires = [];
-    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + Math.PI / 6; this.arenaFires.push(brazier(AX + Math.sin(a) * 12.9, AY, AZ + Math.cos(a) * 12.9, false, { intensity: 46, dist: 26, collide: false, color: 0xff7a3a, prio: 1.6 })); }
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + Math.PI / 6; this.arenaFires.push(brazier(AX + Math.sin(a) * 13.7, AY, AZ + Math.cos(a) * 13.7, false, { intensity: 46, dist: 26, collide: false, color: 0xff7a3a, prio: 1.6 })); }
     for (const [a, h] of [[2.2, 6.5], [4.1, 7.5], [3.15, 9]]) { // wind-torn flags on the far rim
       const x = AX + Math.sin(a) * 15.6, z = AZ + Math.cos(a) * 15.6;
       cyl('bark', C.bark, x, AY - 0.4, z, 0.05, 0.08, h, 5, 0, 0.03, 0.02); this._flag(x, AY - 0.4 + h - 0.7, z, 0.6 + a, 2.4, 1.0, C.saffron);
@@ -370,6 +379,28 @@ export class Level2 extends Level {
       const y = this.terrain(x, z); if (y < 0.15 && x < 0) continue;
       const s0 = 0.45 + r() * 0.7, nb = 1 + Math.floor(r() * 3);
       for (let k = 0; k < nb; k++) blob('leaf', r() < 0.5 ? C.leaf : C.leaf2, x + (r() - 0.5) * s0, y + s0 * 0.35, z + (r() - 0.5) * s0, s0 * (0.6 + r() * 0.5), 0.62, 1, 1, 1, r() * 6);
+    }
+
+    // ================= I. Fences =================
+    // In the fields nothing but water marks where you may not go, so a bamboo fence runs along the whole edge of the
+    // walkable ground: round the threshing floor, along the outer sides of the bund and round the two fields.
+    for (const line of this._outline(-22, 24, -45.45, 15, 0.3)) {
+      let L = 0; const acc = [0]; for (let i = 1; i < line.length; i++) acc.push(L += Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
+      if (L < 1.2) continue;
+      const n = Math.max(1, Math.round(L / 1.85)), posts = [];
+      for (let k = 0, i = 1; k <= n; k++) {
+        const d = L * k / n; while (i < line.length - 1 && acc[i] < d) i++;
+        const u = (d - acc[i - 1]) / Math.max(1e-6, acc[i] - acc[i - 1]), x = lerp(line[i - 1][0], line[i][0], u), z = lerp(line[i - 1][1], line[i][1], u);
+        const inProp = this.circles.some((c) => c.r > 0.5 && Math.hypot(x - c.x, z - c.z) < c.r + 0.1);
+        posts.push(inProp ? null : [x, Math.max(this.terrain(x, z), WATER - 0.1) - 0.12, z]);
+      }
+      for (let k = 0; k < posts.length; k++) {
+        const a = posts[k], b = posts[k + 1]; if (!a) continue;
+        cyl('bark', WOOD2, a[0], a[1], a[2], 0.034, 0.046, 1.22 + r() * 0.12, 5, r() * 6, (r() - 0.5) * 0.08, (r() - 0.5) * 0.08);
+        if (!b) continue;
+        const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], len = Math.hypot(dx, dy, dz);
+        for (const hh of [0.52, 0.98]) log('bark', hh > 0.7 ? 0x8a7a48 : 0x7a6a3e, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + hh + (r() - 0.5) * 0.05, (a[2] + b[2]) / 2, 0.024, 0.03, len + 0.2, 5, Math.atan2(dx, dz), -Math.asin(dy / len));
+      }
     }
 
     this._backdrop();

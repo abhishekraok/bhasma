@@ -1,4 +1,5 @@
-// The player: a stamina-bound state machine with buffered inputs, i-frame rolls, a 3-hit light chain, heavy and running attacks.
+// The player: a stamina-bound state machine with buffered inputs, i-frame rolls, light and heavy attacks that chain
+// into each other (light·light·light, light·light·heavy, heavy·light·light) and a running attack.
 import * as THREE from 'three';
 import { Rig, Ribbon, BASE, newPose, copyPose, lerpPose } from './rig.js';
 import { PC, GUARD, locoPose, sample } from './anims.js';
@@ -6,12 +7,17 @@ import { Trail } from './fx.js';
 import { clamp, lerp, damp, sat, angDiff, turnToward, yawOf, segSegDist, smooth } from './util.js';
 
 const V3 = THREE.Vector3;
+// The heavy with most of its wind-up cut: only reachable out of a light, whose follow-through is the wind-up.
+const quick = (t) => (t <= 0.5 ? t * 0.56 : t - 0.22);
+const FINISH = { keys: PC.HV.keys.map((k) => ({ t: quick(k.t), e: k.e, p: k.p })), dur: quick(PC.HV.dur), loop: false };
+// next: what a light press chains into; nextH: what a heavy press chains into (a plain heavy when absent)
 export const ATTACKS = {
-  light1: { clip: PC.L1, dur: 0.76, active: [0.19, 0.345], combo: 0.4, cancel: 0.54, stam: 13, dmg: 24, poise: 30, lunge: [0.08, 0.3, 1.35], next: 'light2', hitstop: 0.07, kb: 2.4 },
-  light2: { clip: PC.L2, dur: 0.76, active: [0.18, 0.335], combo: 0.4, cancel: 0.54, stam: 13, dmg: 24, poise: 30, lunge: [0.08, 0.28, 1.15], next: 'light3', hitstop: 0.07, kb: 2.4 },
+  light1: { clip: PC.L1, dur: 0.76, active: [0.19, 0.345], combo: 0.4, cancel: 0.54, stam: 13, dmg: 24, poise: 30, lunge: [0.08, 0.3, 1.35], next: 'light2', nextH: 'finisher', hitstop: 0.07, kb: 2.4 },
+  light2: { clip: PC.L2, dur: 0.76, active: [0.18, 0.335], combo: 0.4, cancel: 0.54, stam: 13, dmg: 24, poise: 30, lunge: [0.08, 0.28, 1.15], next: 'light3', nextH: 'finisher', hitstop: 0.07, kb: 2.4 },
   light3: { clip: PC.L3, dur: 0.94, active: [0.27, 0.43], combo: 0.6, cancel: 0.68, stam: 16, dmg: 33, poise: 46, lunge: [0.14, 0.36, 1.55], next: 'light1', hitstop: 0.1, kb: 3.6 },
-  heavy: { clip: PC.HV, dur: 1.22, active: [0.555, 0.73], combo: 0.88, cancel: 0.94, stam: 28, dmg: 54, poise: 95, lunge: [0.46, 0.67, 1.95], next: 'light1', hitstop: 0.14, kb: 5.5, heavy: true },
-  run: { clip: PC.RA, dur: 0.86, active: [0.235, 0.43], combo: 0.58, cancel: 0.64, stam: 18, dmg: 31, poise: 46, lunge: [0.1, 0.36, 3.3], next: 'light2', hitstop: 0.09, kb: 3.6 },
+  heavy: { clip: PC.HV, dur: 1.22, active: [0.555, 0.73], combo: 0.8, cancel: 0.94, stam: 28, dmg: 54, poise: 95, lunge: [0.46, 0.67, 1.95], next: 'light2', hitstop: 0.14, kb: 5.5, heavy: true },
+  finisher: { clip: FINISH, dur: 1.0, active: [0.335, 0.51], combo: 0.68, cancel: 0.74, stam: 24, dmg: 60, poise: 105, lunge: [0.258, 0.45, 2.1], next: 'light1', hitstop: 0.16, kb: 6.5, heavy: true },
+  run: { clip: PC.RA, dur: 0.86, active: [0.235, 0.43], combo: 0.58, cancel: 0.64, stam: 18, dmg: 31, poise: 46, lunge: [0.1, 0.36, 3.3], next: 'light2', nextH: 'finisher', hitstop: 0.09, kb: 3.6 },
 };
 export const ROLL = { dur: 0.64, iframe: [0.02, 0.42], cancel: 0.5, stam: 17, dist: 4.5 };
 export const BACK = { dur: 0.46, iframe: [0.02, 0.26], cancel: 0.36, stam: 12, dist: 2.5 };
@@ -74,9 +80,10 @@ export class Player {
   }
   startAttack(kind, mx, mz) {
     let name;
-    if (kind === 'heavy') name = 'heavy';
+    const chain = this.lastAtk && this.lastAtkT < 0.5 ? ATTACKS[this.lastAtk] : null; // the swing this one follows, if it is still warm
+    if (kind === 'heavy') name = (chain && chain.nextH) || 'heavy';
     else if (this.sprinting && this.state === 'move') name = 'run';
-    else if (this.lastAtk && this.lastAtkT < 0.5 && ATTACKS[this.lastAtk].next && this.lastAtk !== 'heavy') name = ATTACKS[this.lastAtk].next;
+    else if (chain && chain.next) name = chain.next;
     else name = 'light1';
     const A = ATTACKS[name];
     this.atk = A; this.atkName = name;

@@ -1,0 +1,65 @@
+// Summarise a recorded play session: feedback/runs/*.jsonl, written by src/record.js while you play.
+//   node tools/run-summary.mjs             the latest run
+//   node tools/run-summary.mjs <id|file>   that run
+//   node tools/run-summary.mjs --all       one line per run
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const RUNS = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'feedback', 'runs');
+const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+const inc = (o, k, n = 1) => { o[k] = (o[k] || 0) + n; };
+
+function load(file) {
+  const rows = [];
+  for (const line of fs.readFileSync(file, 'utf8').split('\n')) { if (!line.trim()) continue; try { rows.push(JSON.parse(line)); } catch { /* a chunk cut short by a closed tab */ } }
+  return rows;
+}
+function summarise(rows) {
+  const head = rows.find((r) => r.k === 'start') || {}, hz = head.hz || 10, zones = head.zones || [];
+  const S = { head, samples: 0, byZone: {}, deaths: [], struck: {}, dmgTaken: 0, swings: {}, landed: 0, swung: 0, rolls: 0, dodged: 0, heals: 0, kills: 0, offers: 0, lowStam: 0, guard: 0, boss: [], hitsDealt: 0, dmgDealt: 0 };
+  let zone = head.zone ?? 0, swing = null, fight = null;
+  for (const r of rows) {
+    if (r.k === 's') { S.samples++; inc(S.byZone, zone); if (r.sm < 15) S.lowStam++; if (r.f & 2) S.guard++; S.end = r.t; continue; }
+    if (r.k !== 'e') continue;
+    switch (r.e) {
+      case 'zone': zone = r.z; break;
+      case 'swing': if (swing && swing.hit) S.landed++; swing = { hit: false }; S.swung++; inc(S.swings, r.a); break;
+      case 'hit': if (swing) swing.hit = true; if (r.res !== 'blocked') { S.hitsDealt++; S.dmgDealt += r.dmg; } break;
+      case 'roll': S.rolls++; break;
+      case 'dodged': S.dodged++; break;
+      case 'heal': S.heals++; break;
+      case 'kill': S.kills++; break;
+      case 'offer': S.offers++; break;
+      case 'struck': { const k = r.by + (r.atk ? '/' + r.atk : ''), o = (S.struck[k] ||= { hit: 0, blocked: 0, dodged: 0, dmg: 0 }); if (r.res === 'dodged') o.dodged++; else if (r.res === 'blocked' || r.res === 'broken') o.blocked++; else { o.hit++; o.dmg += r.dmg; S.dmgTaken += r.dmg; } break; }
+      case 'death': S.deaths.push({ t: r.t, x: r.x, z: r.z, by: r.by + (r.atk ? '/' + r.atk : ''), zone }); if (fight) { S.boss.push({ dur: r.t - fight, won: false }); fight = null; } break;
+      case 'bossWake': fight = r.t; break;
+      case 'bossDead': if (fight) { S.boss.push({ dur: r.t - fight, won: true }); fight = null; } S.won = true; break;
+    }
+  }
+  if (swing && swing.hit) S.landed++;
+  S.play = S.samples / hz; S.zoneNames = zones;
+  return S;
+}
+function oneLine(id, S) { return `${id}  level ${S.head.level ?? '?'}  played ${mmss(S.play)}  deaths ${S.deaths.length}  kills ${S.kills}  ${S.won ? 'boss beaten' : 'not finished'}`; }
+function report(id, S) {
+  const h = S.head, out = [];
+  out.push(`${id}  ${h.name || ''} (level ${h.level ?? '?'})  started ${h.at ? new Date(h.at).toLocaleString() : '?'}  ${h.device || ''}${h.bot ? '  [bot]' : ''}`);
+  out.push(`played ${mmss(S.play)}  ·  deaths ${S.deaths.length}  ·  kills ${S.kills}  ·  offerings ${S.offers}  ·  ${S.won ? 'boss beaten' : 'not finished'}`);
+  out.push('time by area: ' + Object.entries(S.byZone).map(([z, n]) => `${S.zoneNames[z] || 'zone ' + z} ${mmss(n / (h.hz || 10))}`).join('  ·  '));
+  if (S.deaths.length) out.push('deaths:\n' + S.deaths.map((d) => `  ${mmss(d.t - (h.t || 0))}  ${S.zoneNames[d.zone] || 'zone ' + d.zone} at (${d.x}, ${d.z})  by ${d.by}`).join('\n'));
+  if (S.boss.length) out.push('boss: ' + S.boss.map((b, i) => `attempt ${i + 1} ${mmss(b.dur)} ${b.won ? 'won' : 'died'}`).join('  ·  '));
+  const st = Object.entries(S.struck).sort((a, b) => b[1].dmg - a[1].dmg);
+  if (st.length) out.push(`took ${S.dmgTaken} damage:\n` + st.map(([k, o]) => `  ${k.padEnd(18)} hit ${String(o.hit).padStart(2)} (${o.dmg})  blocked ${o.blocked}  dodged ${o.dodged}`).join('\n'));
+  out.push(`swings ${S.swung}, landed ${S.landed} (${S.swung ? Math.round(100 * S.landed / S.swung) : 0}%), ${S.dmgDealt} damage dealt:  ` + Object.entries(S.swings).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join('  '));
+  out.push(`rolls ${S.rolls} (${S.dodged} dodged a blow)  ·  heals ${S.heals}  ·  shield up ${Math.round(100 * S.guard / Math.max(1, S.samples))}% of the time  ·  stamina under 15 for ${Math.round(100 * S.lowStam / Math.max(1, S.samples))}%`);
+  return out.join('\n');
+}
+
+if (!fs.existsSync(RUNS)) { console.log('No runs recorded yet: play a level first (feedback/runs is empty).'); process.exit(0); }
+const files = fs.readdirSync(RUNS).filter((n) => n.endsWith('.jsonl')).sort();
+const arg = process.argv[2];
+if (arg === '--all') { for (const f of files) console.log(oneLine(f.replace('.jsonl', ''), summarise(load(path.join(RUNS, f))))); process.exit(0); }
+const pick = arg ? (fs.existsSync(arg) ? arg : path.join(RUNS, arg.replace(/\.jsonl$/, '') + '.jsonl')) : files.length ? path.join(RUNS, files[files.length - 1]) : null;
+if (!pick || !fs.existsSync(pick)) { console.log(arg ? `No such run: ${arg}` : 'No runs recorded yet.'); process.exit(arg ? 1 : 0); }
+console.log(report(path.basename(pick, '.jsonl'), summarise(load(pick))));

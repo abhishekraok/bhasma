@@ -34,8 +34,8 @@ export class HUD {
   }
   controls(dev) {
     if (dev === this._dev) return; this._dev = dev;
-    const G = GLYPH[dev], rows = [['Move', G.move], ['Camera', G.look], ['Light attack', G.light], ['Heavy attack', G.heavy], ['Roll / backstep', G.dodge], ['Sprint', G.sprint], ['Raise shield', G.block], ['Drink tirtha', G.heal], ['Lock on', G.lock], ['Interact', G.interact], ['Leave a note (screenshot + voice)', G.note]];
-    const html = rows.map((r) => `<div><span>${r[0]}</span><span>${r[1]}</span></div>`).join('');
+    const G = GLYPH[dev], rows = [['Move', G.move], ['Camera', G.look], ['Light attack', G.light], ['Heavy attack', G.heavy], ['Combos', `${G.light}${G.light}${G.light} &nbsp;·&nbsp; ${G.light}${G.light}${G.heavy} &nbsp;·&nbsp; ${G.heavy}${G.light}${G.light}`, 'wide'], ['Roll / backstep', G.dodge], ['Sprint', G.sprint], ['Raise shield', G.block], ['Drink tirtha', G.heal], ['Lock on', G.lock], ['Interact', G.interact], ['Leave a note (screenshot + voice)', G.note]];
+    const html = rows.map((r) => `<div${r[2] ? ` class="${r[2]}"` : ''}><span>${r[0]}</span><span>${r[1]}</span></div>`).join('');
     $('ctl').innerHTML = html; $('ctl2').innerHTML = html;
   }
   pad(name) { this.padnote.textContent = name ? '◆ Controller connected' : ''; this.padnote.classList.toggle('on', !!name); if (name) setTimeout(() => this.padnote.classList.remove('on'), 5000); }

@@ -8,7 +8,7 @@ import { buildBody, headGeometry, fistGeometry, footGeometry, pleatGeometry } fr
 
 // Every joint carries several small meshes (limb, joint ball, ornaments). Merging them per material
 // keeps the look and roughly halves draw calls, which is what the frame time is actually bound by.
-function mergeJointMeshes(root) {
+export function mergeJointMeshes(root) {
   const stack = [root];
   while (stack.length) {
     const g = stack.pop(), meshes = [];

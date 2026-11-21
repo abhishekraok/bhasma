@@ -25,6 +25,14 @@ const ROUTES = { 1: [
   { go: [0, -75.4] }, { go: [0, -79] }, { go: [-2.3, -81.9] }, { use: 'shrine' }, { use: 'rest', cp: 'manor' },
   { go: [0, -84] }, { go: [0, -92.6] }, { go: [0, -99.4] }, { go: [0, -106.6] }, { go: [0, -113.4] }, { go: [0, -120.6] }, { go: [2.7, -125.4] }, { use: 'shrine' }, { use: 'rest', cp: 'stair' },
   { go: [0, -128.4] }, { go: [0, -133.6] }, { boss: true },
+], 3: [
+  { go: [0, 5.4] }, { use: 'shrine' }, { go: [0, -1] }, { go: [-4, -12] }, { go: [-9, -24] },
+  { go: [-12.6, -26.6], explore: true }, { use: 'pickup', explore: true }, { go: [-9, -24.5], explore: true },
+  { go: [-4.5, -36] }, { go: [4, -44] }, { go: [9, -53] }, { go: [9.5, -58.6] },
+  { go: [11.9, -57.6], explore: true }, { use: 'pickup', explore: true }, { go: [9.5, -60], explore: true },
+  { go: [8, -64] }, { go: [3.6, -69.6] }, { go: [1.9, -70.4] }, { use: 'shrine' }, { use: 'rest', cp: 'ledge' },
+  { go: [2.4, -72.6] }, { go: [0.5, -77] }, { go: [0, -85] }, { go: [-1, -92] }, { go: [-5, -99] }, { go: [-3, -106.5] }, { go: [-0.6, -110.4] }, { use: 'shrine' }, { use: 'rest', cp: 'grove' },
+  { go: [-1, -122] }, { go: [0, -128] }, { go: [0, -135.4] }, { boss: true },
 ] };
 
 class Bot {
@@ -83,6 +91,14 @@ class Bot {
       if (e.dead || !e.active || e.state !== 'attack') continue;
       const A = e.cur, d = Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z);
       if (A.id === 'shoot') continue;
+      if (A.charge) { // a run: what matters is when it arrives, not when it starts, and whether we stand in its lane
+        if (e.t >= A.charge[1]) continue;
+        const fx = Math.sin(e.yaw), fz = Math.cos(e.yaw), rx = p.pos.x - e.pos.x, rz = p.pos.z - e.pos.z, ahead = rx * fx + rz * fz, off = rx * fz - rz * fx;
+        if (ahead < 0 || Math.abs(off) > e.radius * A.body[1] + 1.6) continue;
+        const eta = Math.max(0, (A.charge[0] - e.t) / e.ts) + Math.max(0, ahead - e.radius * A.body[0] - 0.5) / (A.charge[2] * e.ts);
+        if (eta < 0.55 && eta < tw) { tw = eta; threat = e; tkey = e.atkSeq + ':run:' + e.spawn.x; this.lane = off >= 0 ? 1 : -1; }
+        continue;
+      }
       const starts = A.act.map((a) => a[0]); if (A.aoe && !A.act.some((a) => Math.abs(a[0] - A.aoe.t) < 0.3)) starts.push(A.aoe.t - 0.02);
       const reach = (A.aoe ? Math.max(A.range, A.aoe.r + 2) : A.range) + (A.leap ? 99 : 1.4);
       if (d > reach) continue;
@@ -115,7 +131,8 @@ class Bot {
         // roll across the line of attack, biased away for area blows
         const dx = threat.pos.x - p.pos.x, dz = threat.pos.z - p.pos.z, side = Math.random() < 0.5 ? 1 : -1;
         let rx = -dz * side, rz = dx * side;
-        if (threat.cur && threat.cur.aoe) { rx -= dx * 1.2; rz -= dz * 1.2; } else if (threat.wave) { /* straight sideways */ } else { rx += dx * 0.35; rz += dz * 0.35; }
+        if (threat.cur && threat.cur.charge) { const fx = Math.sin(threat.yaw), fz = Math.cos(threat.yaw); rx = fz * this.lane; rz = -fx * this.lane; } // out of its lane by the nearer side
+        else if (threat.cur && threat.cur.aoe) { rx -= dx * 1.2; rz -= dz * 1.2; } else if (threat.wave) { /* straight sideways */ } else { rx += dx * 0.35; rz += dz * 0.35; }
         // keep the roll inside the walkable area
         const L = Math.hypot(rx, rz) || 1; if (!w.level.inside(p.pos.x + rx / L * 3.5, p.pos.z + rz / L * 3.5, 0.4)) { rx = -rx; rz = -rz; }
         this.move(rx, rz); v.press.push('dodge'); this.plan.fired = true; this.m.rolls++; (this.dbg ||= []).push(`${this.t.toFixed(2)} roll pressed tw=${tw.toFixed(2)} p=${p.state}@${p.t.toFixed(2)}`);
@@ -147,7 +164,7 @@ class Bot {
     let st = this.R[this.i];
     while (st && st.explore && !this.explore) st = this.R[++this.i];
     // a fight can carry the bot past steps of its route: drop the ones already behind it (the levels run toward -z)
-    while (this.lv !== 1 && st && st.go && this.R[this.i + 1] && this.R[this.i + 1].go && p.pos.z < st.go[1] - 2.5) st = this.R[++this.i];
+    while (this.lv !== 1 && st && st.go && !st.explore && this.R[this.i + 1] && this.R[this.i + 1].go && p.pos.z < st.go[1] - 2.5) st = this.R[++this.i]; // (never the way back out of a side room)
     if (!st) { this.done = true; this.note('route finished'); return; }
     if (this.lv === 1 && p.pos.y > 0.25 && p.pos.x > 9 && p.pos.z > -67 && p.pos.z < -52) { // on the archer's terrace: leave by the stairs
       const tz = p.pos.x < 11.6 && p.pos.z < -57.5 ? p.pos.z : -52.6; this.move(13.2 - p.pos.x, tz - p.pos.z); this.checkStuck(dt, 'leaving terrace'); return;
@@ -209,9 +226,9 @@ class Bot {
     if (p.hp < p.maxHp * S.healAt && p.soma > 0 && p.state === 'move' && (d > 5 || recovering || st === 'stun') && !winding) { v.press.push('heal'); this.move(-dx, -dz, 0.6); return; }
     if (p.state === 'heal') { this.move(-dx, -dz, 0.8); return; }
     if (p.state === 'attack') {
-      // chain while the opening lasts
+      // chain while the opening lasts; sometimes end the chain on a heavy
       const A = p.atk;
-      if (this.swings < S.greed && open && p.stam > 14 && p.t > A.combo - 0.12 && this.thinkT <= 0 && d < reach + 1.2) { v.press.push('light'); this.swings++; this.thinkT = 0.25; this.m.swingChains = (this.m.swingChains || 0) + 1; }
+      if (this.swings < S.greed && open && p.stam > 14 && p.t > A.combo - 0.12 && this.thinkT <= 0 && d < reach + 1.2) { v.press.push(this.swings === S.greed - 1 && A.nextH && p.stam > 34 && Math.random() < 0.4 ? 'heavy' : 'light'); this.swings++; this.thinkT = 0.25; this.m.swingChains = (this.m.swingChains || 0) + 1; }
       return;
     }
     if (open && p.stam > 26 && this.waitT <= 0) {
