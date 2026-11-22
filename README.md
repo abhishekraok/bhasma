@@ -1,7 +1,10 @@
 # Bhasma (ಭಸ್ಮ)
 
-A souls-like set in ancient Tulunadu (coastal Karnataka, the Udupi country) and the Ghats behind it. Three levels,
-about 10 minutes each for a first run; the start menu lets you begin at any of them.
+A souls-like set in ancient Karnataka. Thirteen levels in three acts: from the Tulunadu coast up the Ghats, across
+the Deccan, and to a summit above the clouds. About 10 minutes each on a first run; the start menu lets you begin at
+any of them, and the browser remembers how far you have come. The story is in [STORY.md](STORY.md).
+
+**Act one: the coast**
 
 1. **The Sunken Kalyani.** You wake on a cremation ground by the sea, kindle homa fires as checkpoints, fight up
    a banyan path past the serpent stones and through a ruined laterite temple forecourt, descend a kalyani
@@ -14,10 +17,41 @@ about 10 minutes each for a first run; the start menu lets you begin at any of t
    Bhūdāra, the Earth-Render, a boar the size of a hut with Khara's ash burning in its hide. It cannot stop once
    it runs; make it run into the trees. Wild boars on the trail teach the same lesson at a smaller size.
 
-The frame is the sthala purana of Shankaranarayana: the sage Kroda's penance while the demons Khara and Ratta
-held the land. The bosses of the first two levels are of Khara's host; Khara and Ratta themselves are left for Shankara and Narayana.
+**Act two: Mahiṣa**
+
+4. **Kodachadri.** The bare peak above the forest: wind-bent gold grass, a narrow spine over a sea of cloud, an
+   iron pillar against the moon. Kamhāsura, the Mute, makes no sound at all; you read the ash lines on his body.
+5. **Yana.** Black limestone spires, a cave, a bowl of ash between two crags. Bhasmāsura's touch burns anything
+   to ash. Roll into it, and his hand comes down on his own head.
+6. **The War Camp.** Mahiṣa's host camped on the plateau's rim, tents to the horizon. Two generals on one bar:
+   Cikṣura with the bow, then sword and shield, and after him Cāmara on a war elephant that cannot turn once it runs.
+7. **Chamundi Hill.** A thousand steps up a granite hill, past a stone bull at rest. Mahiṣāsura has five bodies
+   in one fight: buffalo, lion, the king himself, elephant, and the buffalo again.
+
+**Act three: the twin kings**
+
+8. **Badami.** A gorge of red sandstone round a jade lake. Caṇḍa and Muṇḍa fight together and take turns pressing;
+   when one falls the other takes up his rage, and which falls first is yours to choose.
+9. **Banashankari.** A forest a hundred years without rain, where a fire gives back little tirtha and water has to
+   be found. Durgama holds the rain; when he falls, it comes.
+10. **Hampi.** Boulder hills on the Tungabhadra. Every drop of Raktabīja's blood that reaches rock grows another of
+    him, and blood that falls in water grows nothing: fight him in the river.
+11. **Kateel.** Back on the coast in the monsoon, across a river in spate on bamboo bridges. Nothing on two legs or
+    four can kill Aruṇa. Bees have six: lead him into the hives round his rock.
+12. **The Fort.** Gate inside gate under a storm that never leaves it. Niśumbha, the younger king, is struck down,
+    and gets up.
+13. **The Summit.** Out of the cloud and along a knife ridge while the east lightens. Śumbha goes through his
+    weapons one after another, then the summit tears loose and rises. When he falls, the sun comes up.
+
+The first act's frame is the sthala purana of Shankaranarayana: the sage Kroda's penance while the demons Khara and
+Ratta held the land. Its bosses are of Khara's host; Khara and Ratta themselves are left for Shankara and Narayana.
 The third level borrows from the daiva country of Tulunadu, where a forest belongs to the spirit that keeps it and
-the boar is that spirit's animal. The keeper here is the game's own invention, not any worshipped daiva.
+the boar is that spirit's animal. The keeper there is the game's own invention, not any worshipped daiva.
+
+The whole game follows the Devi Mahatmya, the Goddess's war on the asura kings: Khara holds the coast for those
+kings, and you are one of her troops. She is never shown. Levels 4, 5, 9 and 11 take their demons from legends of
+the places themselves. Three people from the text's own frame (a king who lost his kingdom, a merchant cast out by
+his family, and the sage who tells them the tale) sit at a fire in each level and speak when you come to them.
 
 ## Run
 
@@ -31,14 +65,15 @@ change under you while fixes are being made. `npm run dev` (port 5190) serves th
 Chrome or Edge recommended. Plug in the Xbox controller and press any button on it once.
 
 On the start menu, ◀ ▶ (D-pad, stick, A / D, or a click) picks the level and A / Enter starts it. Another level is
-another page load, so `?level=2` in the URL opens the second level's menu and `?level=3&go` drops straight into the third.
-Starting at a later level gives you what clearing the ones before leaves you with (two offerings and both keepsakes per level).
-Finishing a level offers the next one.
+another page load, so `?level=7` in the URL opens the seventh level's menu and `?level=7&go` drops straight into it.
+Starting at a later level gives you what clearing the ones before leaves you with (two offerings a level).
+Finishing a level offers the next one, and walking on that way you keep any offerings you made beyond that and your
+tejas. The browser remembers the furthest level you have reached and opens there next time.
 
 `npm run demo` opens the same build with the game playing itself: the playtest bot runs the whole level in real time
 (about 6 minutes), then hands the controls back. With `npm start` already running, open
 http://localhost:5191/?demo instead. `?demo=novice` or `?demo=average` makes it play worse (default `good`), and
-`?demo&level=2` or `?demo&level=3` plays another level. Click the page once for sound. Notes (below) still work while it plays.
+`?demo&level=N` plays another level. Click the page once for sound. Notes (below) still work while it plays.
 
 ## Controls
 
@@ -63,9 +98,11 @@ http://localhost:5191/?demo instead. `?demo=novice` or `?demo=average` makes it 
 - Stamina-bound combat: light and heavy attacks that chain into each other (light·light·light, light·light·heavy
   finisher, heavy·light·light), running thrust, roll with i-frames, backstep, shield block and guard break,
   input buffering, lock-on, soft aim assist, hit-stop, camera shake, weapon trails, controller rumble.
-- Seven enemy types (Preta, Preta archer, Dvārapāla with a shield you must break or flank, Piśāca, Gadādhara, from
-  level 2 the spear-carrying Śūlin, and from level 3 the wild boar, which charges and can be stopped with a shield or
-  led into a tree) and a two-phase boss per level.
+- Seven enemy types in the first act (Preta, Preta archer, Dvārapāla with a shield you must break or flank, Piśāca,
+  Gadādhara, from level 2 the spear-carrying Śūlin, and from level 3 the wild boar, whose charge no shield stops:
+  roll aside, or lead it into a tree), and more later: a piśāca that lies flat in tall grass, the host's soldiers
+  in formation, wall archers nobody can reach, dust that stands up and walks.
+- A boss per level, and from level 3 on each one has a rule of its own to learn.
 - Nowhere is closed off by an invisible wall alone: where you cannot go there is a fence, a rail, rock or brush.
 - Three homa fires per level (checkpoints). Resting refills tirtha and respawns enemies. Tejas from kills is dropped on death and can be
   reclaimed; offer it at a lit homa fire to grow stronger.
@@ -122,15 +159,27 @@ level machinery and level 1) · `level2.js` · `level3.js` · `data.js` (level 1
 `player.js` · `enemies.js` · `rig.js` + `anims.js` (procedural two-legged rig and clips) · `boar.js` (the four-legged
 rig, its poses, and the two boars; not in the Unreal export yet) ·
 `fx.js` (particles, post) · `camera.js` · `input.js` · `audio.js` · `hud.js` · `feedback.js` (the note box, a plug-in;
-its inbox API is in `vite.config.js`) · `record.js` (the gameplay log, another plug-in; read with `tools/run-summary.mjs`) · `bot.js` (dev-only playtest bot and
+its inbox API is in `vite.config.js`) · `people.js` (the three people who sit at the fires and what they say, another plug-in) · `record.js` (the gameplay log, another plug-in; read with `tools/run-summary.mjs`) · `bot.js` (dev-only playtest bot and
 animation contact sheets, loaded with `?bot`).
+
+Levels 4 and up are **packs**: one folder each, `src/l4/` to `src/l13/`, loaded only when that level is played.
+[BUILDING-LEVELS.md](BUILDING-LEVELS.md) is the contract a pack is built to, and [STORY.md](STORY.md) the story it serves.
 
 ## Playtest bot
 
-`http://localhost:5190/?bot` (add `&level=2` or `&level=3` for the others), then in the console:
+`http://localhost:5190/?bot` (add `&level=N` for another level), then in the console:
 `__g.runBot({ skill: 'novice' | 'average' | 'good' })` and `__g.botBrief()` for the result. `__g.runSync(opt)` does
 the same inside the call, for pages whose timers are throttled; `{ from: 'boss' }` starts at the last fire. The bot plays through the same virtual-input layer as a controller, with reaction
 jitter and missed dodges per skill level.
+
+Without a visible browser (headless Edge, on the source as it is on disk):
+
+```
+node tools/play.mjs --level 4 --check          # loads the level: page errors, floating props, frame cost
+node tools/play.mjs --level 4 --map            # shots/l4/map.jpg: the walkable ground from above
+node tools/play.mjs --level 4 --bot average    # a whole playthrough; add --from boss for the boss alone
+node tools/review.mjs --level 4                # the check, a contact sheet of nine views, and a matrix of bot runs
+```
 
 ## Unreal export and bot baseline
 

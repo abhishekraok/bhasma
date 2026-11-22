@@ -34,7 +34,7 @@ export class HUD {
   }
   controls(dev) {
     if (dev === this._dev) return; this._dev = dev;
-    const G = GLYPH[dev], rows = [['Move', G.move], ['Camera', G.look], ['Light attack', G.light], ['Heavy attack', G.heavy], ['Combos', `${G.light}${G.light}${G.light} &nbsp;·&nbsp; ${G.light}${G.light}${G.heavy} &nbsp;·&nbsp; ${G.heavy}${G.light}${G.light}`, 'wide'], ['Roll / backstep', G.dodge], ['Sprint', G.sprint], ['Raise shield', G.block], ['Drink tirtha', G.heal], ['Lock on', G.lock], ['Interact', G.interact], ['Leave a note (screenshot + voice)', G.note]];
+    const G = GLYPH[dev], rows = [['Move', G.move], ['Camera', G.look], ['Light attack', G.light], ['Heavy attack', G.heavy], ['Combos', `${G.light}${G.light}${G.light} &nbsp;·&nbsp; ${G.light}${G.light}${G.heavy} &nbsp;·&nbsp; ${G.heavy}${G.light}${G.light}`, 'wide'], ['Roll / backstep', G.dodge], ['Sprint', G.sprint], ['Raise shield', G.block], ['Drink tirtha', G.heal], ['Lock on', G.lock], ['Interact', G.interact], ['Leave a note (screenshot + voice)', G.note, 'noterow']];
     const html = rows.map((r) => `<div${r[2] ? ` class="${r[2]}"` : ''}><span>${r[0]}</span><span>${r[1]}</span></div>`).join('');
     $('ctl').innerHTML = html; $('ctl2').innerHTML = html;
   }
@@ -42,7 +42,11 @@ export class HUD {
   // start menu: one card per level; `on` is the one chosen, `here` the one this page has loaded
   levels(list, on, here, click) {
     const el = $('levels');
-    if (click) { el.innerHTML = list.map((l) => `<div class="lv" data-id="${l.id}"><b>${l.num}</b><i class="kn">${l.kn}</i><span>${l.name}</span></div>`).join(''); for (const c of el.children) c.addEventListener('click', () => click(list.find((l) => l.id === +c.dataset.id))); }
+    if (click) { // more than four levels: numeral tiles, the chosen one opened out to its name; a gap where an act begins
+      el.classList.toggle('many', list.length > 4);
+      el.innerHTML = list.map((l, i) => `<div class="lv${i && (l.act || 1) !== (list[i - 1].act || 1) ? ' act' : ''}" data-id="${l.id}"><b>${l.num}</b><i class="kn">${l.kn}</i><span>${l.name}</span></div>`).join('');
+      for (const c of el.children) c.addEventListener('click', () => click(list.find((l) => l.id === +c.dataset.id)));
+    }
     for (const c of el.children) c.classList.toggle('on', +c.dataset.id === on.id);
     $('tsub').textContent = on.name; $('tlore').innerHTML = on.lore;
     $('lvkeys').style.visibility = list.length > 1 ? 'visible' : 'hidden';

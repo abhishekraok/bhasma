@@ -105,13 +105,14 @@ class Recorder {
   // send what has piled up; `last` = the page is going away, so use a beacon that outlives it
   flush(last) {
     this.lastFlush = performance.now();
+    if (this.off) { this.lines.length = 0; return; } // nowhere to send it (the game hosted as plain files)
     if (!this.lines.length) return;
     const batch = this.lines; this.lines = [];
     const body = batch.join('\n') + '\n', url = '/api/run?id=' + this.id;
     const ok = () => { this.sentLines += batch.length; this.sentBytes += body.length; };
     if (last && navigator.sendBeacon) { if (navigator.sendBeacon(url, new Blob([body], { type: 'text/plain' }))) ok(); else this.lines = batch.concat(this.lines); return; }
     return fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body, keepalive: body.length < 60000 })
-      .then((r) => { if (!r.ok) throw new Error(r.status); ok(); })
+      .then((r) => { if (r.status === 404 || r.status === 405) { this.off = true; this.lines.length = 0; return; } if (!r.ok) throw new Error(r.status); ok(); })
       .catch(() => { this.failed++; if (this.lines.length < 40000) this.lines = batch.concat(this.lines); }); // keep it for the next try, within reason
   }
 }

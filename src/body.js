@@ -137,8 +137,9 @@ export function buildBody(kind, K, D) {
 
   // ------------------------------- cloth -------------------------------
   // wrapped round the waist and each thigh (a dhoti when long, rags when short); pleats ripple the surface
-  const len = { player: 1.2, boss: 1.12, sentinel: 0.66, brute: 0.56, archer: 0.46, preta: 0.38, pishacha: 0.3 }[kind] ?? 0.5;
-  const ragged = kind === 'preta' || kind === 'archer' || kind === 'pishacha';
+  // a look outside this table sets its own in KINDS: dhoti (length, 1.1 reaches the ankle) and ragged
+  const len = K.dhoti ?? { player: 1.2, boss: 1.12, sentinel: 0.66, brute: 0.56, archer: 0.46, preta: 0.38, pishacha: 0.3 }[kind] ?? 0.5;
+  const ragged = K.ragged ?? (kind === 'preta' || kind === 'archer' || kind === 'pishacha');
   B.strip([0.105, 0.06, 0.0, -0.06, -0.1].map((yr) => (th) => torsoPoint(yr, th, 1.0, 0.014 + 0.004 * Math.sin(th * 9))), 22, wTorso, MAT.cloth);
   for (const side of [-1, 1]) {
     const cx = side * D.hipW, w = wLeg(side), n = 9, bottom = -tl * len;

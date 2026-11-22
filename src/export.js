@@ -217,7 +217,7 @@ function textData() {
     big: BIG,
     title: { kn: t('#title .kn'), h1: t('#title h1') },
     pause: { kn: t('#pause .kn'), h2: t('#pause h2') },
-    levels: LEVELS.map((l) => ({ id: l.id, num: l.num, kn: l.kn, name: l.name, lore: l.lore })), // the start menu's list
+    levels: LEVELS.filter((l) => !l.pack).map((l) => ({ id: l.id, num: l.num, kn: l.kn, name: l.name, lore: l.lore })), // the start menu's list
   };
 }
 
@@ -477,7 +477,7 @@ export function install(world) {
     const chars = first ? Object.keys(KINDS).map((k) => 'char_' + k + '.glb') : [];
     const sounds = first ? audioJobs() : {};
     X.selfTest = selfTest(world, sweeps); // last: it moves the player and some enemies
-    X.level = world.LV.id; X.levels = LEVELS.map((l) => l.id);
+    X.level = world.LV.id; X.levels = LEVELS.filter((l) => !l.pack).map((l) => l.id);
     X.names = Object.keys(json).concat(parts.map((p) => p.name + '.glb')); X.shared = Object.keys(shared).concat(chars, Object.keys(sounds));
     X.get = async (name) => {
       const j = json[name] || shared[name];

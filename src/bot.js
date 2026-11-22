@@ -37,7 +37,7 @@ const ROUTES = { 1: [
 
 class Bot {
   constructor(world, opt = {}) {
-    this.w = world; this.lv = world.LV ? world.LV.id : 1; this.R = ROUTES[this.lv]; this.S = Object.assign({}, SKILLS[opt.skill || 'average']); this.explore = opt.explore ?? true; this.maxT = opt.maxT ?? 1500;
+    this.w = world; this.lv = world.LV ? world.LV.id : 1; this.R = (world.LV && world.LV.route) || ROUTES[this.lv]; this.H = (world.LV && world.LV.bot) || {}; this.S = Object.assign({}, SKILLS[opt.skill || 'average']); this.explore = opt.explore ?? true; this.maxT = opt.maxT ?? 1500;
     this.v = { moveX: 0, moveY: 0, lookDX: 0, lookDY: 0, sprint: false, block: false, press: [] };
     world.input.virtual = this.v;
     this.i = 0; this.t = 0; this.done = false; this.plan = null; this.thinkT = 0; this.swings = 0; this.waitT = 0; this.stuckT = 0; this.lastPos = world.player.pos.clone(); this.useT = 0;
@@ -120,7 +120,7 @@ class Bot {
         this.planKey = tkey;
         const r = Math.random(), S = this.S;
         const lead = 0.13 + (Math.random() + Math.random() - 1) * S.jitter * 1.6;
-        const canBlock = !threat.cur.heavyHit && !(threat.cur.aoe && threat.cur.aoe.heavyHit) && !threat.wave && !threat.bolt && p.stam > 25;
+        const canBlock = !threat.cur.heavyHit && !threat.cur.unblockable &&!(threat.cur.aoe && threat.cur.aoe.heavyHit) && !threat.wave && !threat.bolt && p.stam > 25;
         if (r < S.dodge && p.stam > 5) this.plan = { kind: 'roll', lead };
         else if (r < S.dodge + S.block && canBlock) this.plan = { kind: 'block' };
         else if (threat.arrow && canBlock && r < 0.8) this.plan = { kind: 'block' };
@@ -134,7 +134,11 @@ class Bot {
         if (threat.cur && threat.cur.charge) { const fx = Math.sin(threat.yaw), fz = Math.cos(threat.yaw); rx = fz * this.lane; rz = -fx * this.lane; } // out of its lane by the nearer side
         else if (threat.cur && threat.cur.aoe) { rx -= dx * 1.2; rz -= dz * 1.2; } else if (threat.wave) { /* straight sideways */ } else { rx += dx * 0.35; rz += dz * 0.35; }
         // keep the roll inside the walkable area
-        const L = Math.hypot(rx, rz) || 1; if (!w.level.inside(p.pos.x + rx / L * 3.5, p.pos.z + rz / L * 3.5, 0.4)) { rx = -rx; rz = -rz; }
+        const L = Math.hypot(rx, rz) || 1, ok = (cx, cz) => w.level.inside(p.pos.x + cx / L * 3.5, p.pos.z + cz / L * 3.5, 0.4);
+        if (!ok(rx, rz)) {
+          if (threat.cur && threat.cur.aoe && !threat.cur.charge) { const c = ok(-rz, rx) ? [-rz, rx] : ok(rz, -rx) ? [rz, -rx] : [-rx, -rz]; rx = c[0]; rz = c[1]; } // an area blow at an edge: along the edge, not back into the blow
+          else { rx = -rx; rz = -rz; }
+        }
         this.move(rx, rz); v.press.push('dodge'); this.plan.fired = true; this.m.rolls++; (this.dbg ||= []).push(`${this.t.toFixed(2)} roll pressed tw=${tw.toFixed(2)} p=${p.state}@${p.t.toFixed(2)}`);
         return;
       }
@@ -142,6 +146,7 @@ class Bot {
     }
     if (p.state === 'roll' || p.state === 'stagger' || p.state === 'kd' || p.state === 'gbreak') return;
 
+    if (this.H.tick && this.H.tick(this, dt)) return; // a pack's own move this tick (after the dodge and block decisions above)
     // ---- pick a fight ----
     let tgt = null, bd = 1e9;
     for (const e of w.enemies) {
@@ -204,6 +209,7 @@ class Bot {
 
   fight(e, dt) {
     const w = this.w, p = w.player, v = this.v, S = this.S;
+    if (this.H.fight && this.H.fight(this, e, dt)) return; // a pack's own way to fight this foe
     w.lock = e.def.stationary && Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) > 12 ? null : e;
     let dx = e.pos.x - p.pos.x, dz = e.pos.z - p.pos.z; const d = Math.hypot(dx, dz);
     if (!w.lock) this.lookToward(yawOf(dx, dz), 0.1);

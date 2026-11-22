@@ -10,7 +10,8 @@ export const arg = (name, fallback) => { const i = process.argv.indexOf(name); r
 export async function open() {
   // Its own port and no project config, so other dev servers are left alone. No file watching: a page must not
   // reload halfway through a ten-minute bot run because someone saved a file.
-  const server = await createServer({ root, configFile: false, logLevel: 'warn', server: { port: 5197, strictPort: false, open: false, watch: null } });
+  // Its own dependency cache too: several of these run at once, and they must not fight the dev servers over one.
+  const server = await createServer({ root, configFile: false, logLevel: 'warn', cacheDir: path.join(root, 'node_modules/.vite-tools'), server: { port: 5200 + Math.floor(Math.random() * 700), strictPort: false, open: false, watch: null } }); // a random port: several of these start at once
   await server.listen();
   const url = server.resolvedUrls.local[0];
   const launch = () => chromium.launch({
@@ -26,7 +27,7 @@ export async function open() {
     p.errors = [];
     p.on('pageerror', (e) => p.errors.push(String(e)));
     if (own) p.on('close', () => browser.close().catch(() => {}));
-    await p.goto(url + query);
+    await p.goto(url + query, { waitUntil: 'commit', timeout: 120000 }); // callers wait for window.__g themselves; a loaded machine can take a while to build a level
     return p;
   };
   const close = async () => { if (shared) await shared.close(); await server.close(); };

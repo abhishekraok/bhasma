@@ -80,6 +80,7 @@ class Feedback {
 
   // ---- open / send / cancel ----
   async open(byPad) {
+    if (this.off) return; // no inbox to send to
     const w = this.w;
     if (this.isOpen || this.busy || w.state === 'title') return;
     this.isOpen = true; this.typed = false; this.heard = '';
@@ -177,7 +178,12 @@ class Feedback {
   // ---- replies and new builds ----
   async poll() {
     let d;
-    try { const r = await fetch('/api/feedback', { cache: 'no-store' }); if (!r.ok) return; d = await r.json(); } catch { return; }
+    if (this.off) return;
+    let r; try { r = await fetch('/api/feedback', { cache: 'no-store' }); } catch { return; }
+    // No inbox behind this page (the game hosted as plain files): the note box switches itself off for good.
+    if (r.status === 404 || r.status === 405) { this.off = true; document.body.classList.add('nonotes'); return; }
+    if (!r.ok) return;
+    try { d = await r.json(); } catch { this.off = true; document.body.classList.add('nonotes'); return; }
     this.notes = d.notes || [];
     for (const n of this.notes) {
       const was = this.seen.get(n.id);

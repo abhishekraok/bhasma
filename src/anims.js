@@ -449,3 +449,7 @@ export const EC = {
     ], base),
   };
 }
+
+// For level packs (BUILDING-LEVELS.md): R(t, base, extra) is a key that returns to a base pose, P(o) a full pose,
+// stag(base) and death(base) the shared stagger and death clips. A pack adds its own kinds to EB and EC.
+export { R, P, stag, death };

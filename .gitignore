@@ -1,5 +1,7 @@
 node_modules/
 dist/
+# Screenshots from tools/play.mjs
+shots/
 # Player notes: screenshots and voice recordings stay local
 feedback/
 # Generated grey-box meshes: rebuilt by `npm run export`

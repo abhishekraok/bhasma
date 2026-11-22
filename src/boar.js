@@ -286,7 +286,7 @@ function boarHits(e, dist, dy) {
     if (_d.lengthSq() < 1e-6) _d.set(fx, 0, fz); _d.normalize();
     const res = p.takeHit({ dmg: A.dmg * e.dmgK, stam: A.stam, dir: _d, kb: A.kb, heavy: !!A.heavyHit, unblockable: !!A.unblockable, from: e });
     if (res !== 'dodged') e.hitDone[i] = true;
-    if (res === 'blocked' && d.bounce) { e.release(); e.setState('stagger', 0.05); e.cd = rand(0.6, 1.1); e.knock.addScaledVector(_d, -3); return; } // a shield stops a small one dead
+    if (res === 'blocked' && d.bounce) { e.release(); e.setState('stagger', 0.05); e.cd = rand(0.6, 1.1); e.knock.addScaledVector(_d, -3); return; } // a shield turns a small one's tusks (never its run, which is unblockable)
     if (res === 'hit' || res === 'dead') w.onPlayerHit(e, A);
   }
   if (e.trail && A.cone && t >= A.act[0][0] - 0.06 && t <= A.act[A.act.length - 1][1] + 0.08) e.trail.push(e.rig.tuskL, e.rig.tuskR);
@@ -360,7 +360,7 @@ export class Bhudara extends Quad(Boss) {
 EDEF.handi = {
   rig: 'handi', quad: true, name: 'Kāḍu Handi', hp: 76, speed: 4.4, walk: 1.9, turn: 5.5, radius: 0.55, aggro: 11, poise: 40, tejas: 65, circle: [4.2, 6.2], hitR: 0.2, bounce: true,
   attacks: [
-    { id: 'charge', dur: 2.35, act: [[0.85, 1.55]], body: [1.9, 1.0], dmg: 21, stam: 34, range: 9.5, min: 3.2, track: 0.8, charge: [0.85, 1.55, 9.5], steer: 0.9, over: 2.2, cd: [1.4, 2.4], w: 3, kb: 6 },
+    { id: 'charge', dur: 2.35, act: [[0.85, 1.55]], body: [1.9, 1.0], dmg: 21, stam: 34, range: 9.5, min: 3.2, track: 0.8, charge: [0.85, 1.55, 9.5], steer: 0.9, over: 2.2, cd: [1.4, 2.4], w: 3, kb: 6, unblockable: true }, // no shield stops a run: get out of the lane (note fb-0003)
     { id: 'gore', dur: 1.2, act: [[0.5, 0.68]], cone: { off: 0.75, r: 0.95 }, dmg: 14, stam: 18, range: 2.3, track: 0.46, lunge: [[0.44, 0.62, 0.9]], cd: [0.6, 1.3], w: 2, kb: 3.5 },
   ],
 };

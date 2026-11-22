@@ -69,5 +69,5 @@ function feedbackApi() {
 export default defineConfig({
   plugins: [feedbackApi()],
   server: { watch: { ignored: ['**/feedback/**', '**/dist/**'] } },
-  build: { chunkSizeWarningLimit: 1500 },
+  build: { chunkSizeWarningLimit: 1500, target: 'es2022' }, // es2022: main.js awaits the level it loads
 });

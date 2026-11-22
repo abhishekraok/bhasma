@@ -560,3 +560,6 @@ export class Ribbon {
     this.mesh.geometry.computeVertexNormals();
   }
 }
+
+// For level packs (BUILDING-LEVELS.md): the mesh helpers above, to dress a rig or build a new one in the same style.
+export { limb, ball, box, at, std, bladeGeo, makeWeapon, makeShield, sph, boneQuat, aimQuat, solve2 };

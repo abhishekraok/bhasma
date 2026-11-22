@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { Input, GLYPH } from './input.js';
 import { GameAudio } from './audio.js';
 import { FX } from './fx.js';
-import { LEVELS, levelById } from './levels.js';
+import { LEVELS, loadLevel } from './levels.js';
 import { Player } from './player.js';
 import { Enemy, BOSSES, KLASS, Projectiles } from './enemies.js';
 import { CameraRig } from './camera.js';
@@ -22,6 +22,11 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(54, innerWidth / innerHeight, 0.12, 900);
 const params = new URLSearchParams(location.search);
+// What the browser remembers between levels: the furthest level reached (the game opens there next time), and, while
+// you walk on from a cleared level, the offerings you made beyond what the next level's table gives anyway.
+const TESTING = params.has('skip') || params.has('bot') || params.has('demo'); // test runs neither read nor write it
+const KEEP = { get(k) { try { return JSON.parse(localStorage.getItem('bhasma.' + k)); } catch { return null; } }, set(k, v) { if (TESTING) return; try { localStorage.setItem('bhasma.' + k, JSON.stringify(v)); } catch { /* a private window */ } } };
+const OFFER = { hp: 12, stam: 5, dmg: 0.05 }; // what one offering at a fire gives
 let prScale = 1; // lowered by the governor below when frames run long
 const PR = () => Math.min(devicePixelRatio || 1, +(params.get('pr') || 1.5)) * prScale;
 renderer.setPixelRatio(PR()); renderer.setSize(innerWidth, innerHeight, false);
@@ -31,7 +36,7 @@ const fx = new FX(scene, renderer, camera, LOW ? { ao: false, vol: false, fireSh
 const hud = new HUD();
 const input = new Input(canvas);
 const audio = new GameAudio();
-const LV = levelById(params.get('level')); // ?level=2 loads the second level; the start menu does the same
+const LV = await loadLevel(params.get('level') ?? (TESTING ? null : KEEP.get('reached'))); // ?level=2 loads the second level; the start menu does the same
 const SPAWNS = LV.spawns, HINTS = LV.hints.map((h) => ({ ...h })), AREAS = LV.areas, START = LV.start;
 document.title = 'Bhasma — ' + LV.name;
 const level = new LV.Level(scene, fx, renderer, LOW ? { grass: 0.4, shadow: 2048 } : {});
@@ -41,22 +46,30 @@ const world = {
   scene, level, fx, hud, input, audio, cam, camera, renderer, LV, tier: LV.tier || { hp: 1, dmg: 1 },
   enemies: [], tokens: new Set(), lock: null, time: 0, real: 0, slow: 1, stopT: 0,
   state: 'title', timers: [], fadeT: 0, desatT: 0, checkpoint: null, bossDead: false, bossState: 0,
-  stats: { deaths: 0, kills: 0, t: 0 }, stain: null, seenArea: [false, false, false], manual: false, noRender: false,
+  stats: { deaths: 0, kills: 0, t: 0, offerings: 0 }, stain: null, seenArea: [false, false, false], manual: false, noRender: false,
   hitstop(d) { this.stopT = Math.max(this.stopT, d); },
   shake(a) { fx.shake(a); },
   after(t, fn) { this.timers.push({ t, fn }); },
-  onEnemyHit(e) { if (e.def.boss) hud.bossHp(e.hp / e.def.hp); },
+  onEnemyHit(e) { if (e.def.boss) hud.bossHp(e.barFrac ? e.barFrac() : e.hp / e.def.hp); },
+  // ---- for level packs (BUILDING-LEVELS.md) ----
+  onTick: [], // plug-ins (people.js) that want a turn each tick: fn(dt)
+  emit(name, ...a) { const h = LV.hooks && LV.hooks[name]; return h ? h(world, ...a) : undefined; }, // the pack's own say at each turn of the game
+  spawn(kind, x, z, opt = {}) { // a foe that joins mid-fight (called help, a copy of itself); it is gone again at the next rest or death
+    const e = new (KLASS[kind] || Enemy)(world, kind, { x, z, yaw: 0, ...opt }); e.temp = true; world.enemies.push(e); return e;
+  },
+  bossBar(frac, name) { if (name) hud.boss(true, name); if (frac != null) hud.bossHp(frac); }, // a fight of several bodies or names draws its own bar
   onPlayerHit() {},
   onDodge() { audio.whoosh(0.7); },
   onEnemyDeath(e) {
     this.stats.kills++;
     fx.motes(e.pos, e.def.boss ? 60 : 8 + Math.round(e.def.tejas / 12), player.pos);
-    const amt = e.def.tejas; this.after(1.0, () => { player.tejas += amt; });
+    const amt = Math.round(e.def.tejas * (e.def.boss ? 1 : this.tier.tejas || 1)); this.after(1.0, () => { player.tejas += amt; });
+    this.emit('enemyDeath', e);
     if (this.lock === e) this.lock = null, this.after(0.25, () => { if (!this.lock && !player.dead) this.lock = pickLock(0, 9); });
-    if (e.def.boss) bossSlain();
+    if (e.def.boss && !this.bossDead) bossSlain();
   },
-  onPlayerDeath() { playerDied(); },
-  onBossPhase() { this.bossState = 2; hud.hint(LV.phase2, 3.5); },
+  onPlayerDeath() { playerDied(); this.emit('playerDeath'); },
+  onBossPhase() { this.bossState = 2; if (LV.phase2) hud.hint(LV.phase2, 3.5); this.emit('bossPhase'); },
   onBossStun() {},
 };
 const player = world.player = new Player(world);
@@ -64,10 +77,20 @@ const proj = world.proj = new Projectiles(world);
 for (const s of SPAWNS) world.enemies.push(s.k === 'boss' ? new BOSSES[LV.bossKind](world, LV.bossKind, s) : new (KLASS[s.k] || Enemy)(world, s.k, s));
 const boss = world.boss = world.enemies.find((e) => e.def.boss);
 window.__g = world;
+world.emit('init');
 
 // ---------------- flow ----------------
 if (LV.id !== 1) { player.pos.set(START.x, level.height(START.x, START.z), START.z); player.yaw = START.yaw; }
 if (LV.arrive) LV.arrive(player);
+{ // arriving on foot from the level before: offerings made beyond the table come with you, and your tejas
+  const kept = TESTING ? null : KEEP.get('carry');
+  if (kept && kept.to === LV.id && params.has('go')) {
+    const extra = Math.max(0, Math.min(40, (kept.level | 0) - player.level));
+    player.level += extra; player.maxHp += OFFER.hp * extra; player.maxStam += OFFER.stam * extra; player.dmgMul += OFFER.dmg * extra;
+    player.hp = player.maxHp; player.stam = player.maxStam; player.tejas = Math.max(0, kept.tejas | 0);
+  }
+  if (kept) KEEP.set('carry', null);
+}
 player.state = 'wake'; player.t = 0;
 cam.mode = 'orbit'; cam.orbitFocus = new THREE.Vector3(LV.orbit[0], level.height(LV.orbit[0], LV.orbit[1] - 0.5), LV.orbit[1]);
 hud.controls('kbm');
@@ -107,10 +130,15 @@ function pickLock(sw = 0, maxD = 20) {
 }
 
 function resetEnemies() {
+  for (let i = world.enemies.length - 1; i >= 0; i--) { // foes that joined mid-fight leave
+    const e = world.enemies[i]; if (!e.temp) continue;
+    world.tokens.delete(e); scene.remove(e.rig.root); if (e.rig.dispose) e.rig.dispose(); if (e.trail && e.trail.mesh) scene.remove(e.trail.mesh); if (e.removed) e.removed(); world.enemies.splice(i, 1);
+  }
   for (const e of world.enemies) { if (e.def.boss && world.bossDead) continue; e.reset(); }
   world.tokens.clear(); proj.clear(); world.lock = null;
   level.gate.on = false; level.setArenaFires(false); hud.boss(false); world.bossState = 0;
   if (boss.bladeLight) boss.bladeLight.on = false;
+  world.emit('reset');
 }
 function kindle(s) {
   player.yaw = yawOf(s.pos.x - player.pos.x, s.pos.z - player.pos.z);
@@ -121,6 +149,7 @@ function kindle(s) {
     fx.glow({ x: s.pos.x, y: s.pos.y + 1, z: s.pos.z }, 9, 1.4, 0.7, 0.25, 0.7, 0.6);
     hud.big(...BIG.kindled, 'small', 3.6);
     world.checkpoint = s; player.hp = player.maxHp; player.soma = player.somaMax;
+    world.emit('kindle', s);
   });
 }
 function rest(s) {
@@ -128,14 +157,14 @@ function rest(s) {
   player.startScripted('rest', null);
   world.checkpoint = s;
   world.after(0.7, () => { world.fadeT = 0.92; });
-  world.after(1.35, () => { player.hp = player.maxHp; player.stam = player.maxStam; player.soma = player.somaMax; resetEnemies(); audio.bell(); world.fadeT = 0; });
+  world.after(1.35, () => { player.hp = player.maxHp; player.stam = player.maxStam; player.soma = player.somaMax; resetEnemies(); audio.bell(); world.fadeT = 0; world.emit('rest', s); });
 }
 const offerCost = () => 200 + (player.level - 1) * 150;
 function offer() {
   const c = offerCost(); if (player.tejas < c) return;
-  player.tejas -= c; player.level++; player.maxHp += 12; player.hp = player.maxHp; player.maxStam += 5; player.dmgMul += 0.05;
+  player.tejas -= c; player.level++; player.maxHp += OFFER.hp; player.hp = player.maxHp; player.maxStam += OFFER.stam; player.dmgMul += OFFER.dmg; world.stats.offerings++;
   audio.pickup(); fx.heal = 0.9; fx.glow({ x: player.pos.x, y: player.pos.y + 1, z: player.pos.z }, 5, 1.4, 1.0, 0.4, 0.8, 0.6);
-  hud.hint('The fire takes your offering. Body, breath and edge grow stronger.', 4.5);
+  hud.hint('The fire carries your offering to her. Body, breath and edge grow stronger.', 4.5);
 }
 function playerDied() {
   world.stats.deaths++; world.slow = 0.4; world.lock = null;
@@ -151,15 +180,18 @@ function respawn() {
   resetEnemies();
   if (s) { const z = s.pos.z + 2.3; player.revive(s.pos.x + 0.2, z, yawOf(-0.2, -2.3)); } else player.revive(START.x, START.z, START.yaw);
   cam.snap(player); world.fadeT = 0;
+  world.emit('respawn');
 }
 function bossSlain() {
   world.bossDead = true; world.bossState = 0; world.slow = 0.25; world.lock = null;
+  KEEP.set('reached', Math.max(KEEP.get('reached') || 1, NEXT ? NEXT.id : LV.id));
   hud.boss(false); level.gate.on = false;
+  world.emit('bossSlain');
   world.after(1.3, () => { world.slow = 1; });
   world.after(2.6, () => { audio.conch(); hud.big(...LV.slain, 'win', 6.5); });
   world.after(11, () => {
     const t = Math.round(world.stats.t), mm = Math.floor(t / 60), ss = String(t % 60).padStart(2, '0');
-    hud.end([['time', `${mm}:${ss}`], ['deaths', world.stats.deaths], ['foes unmade', world.stats.kills], ['offerings', player.level - LV.level0]], LV.end, NEXT);
+    hud.end([['time', `${mm}:${ss}`], ['deaths', world.stats.deaths], ['foes unmade', world.stats.kills], ['offerings', world.stats.offerings]], LV.end, NEXT);
     world.state = 'end';
   });
 }
@@ -179,7 +211,7 @@ function tick(raw) {
     else { player.t = 0; player._animate(raw); level.update(raw, cam.orbitFocus, camera); cam.update(raw, world); fx.fade = damp(fx.fade, 0, 2, raw); fx.update(raw, raw, cam.orbitFocus); return; }
   }
   if (world.state === 'end') {
-    if (input.pressed.has('confirm') || input.pressed.has('interact')) { if (NEXT) return gotoLevel(NEXT); hud.endEl.classList.add('hidden'); world.state = 'play'; }
+    if (input.pressed.has('confirm') || input.pressed.has('interact')) { if (NEXT) { KEEP.set('carry', { to: NEXT.id, level: player.level, tejas: player.tejas }); return gotoLevel(NEXT); } hud.endEl.classList.add('hidden'); world.state = 'play'; }
   }
   if (input.pressed.has('pause') && (world.state === 'play' || world.state === 'pause')) {
     world.state = world.state === 'pause' ? 'play' : 'pause'; hud.pauseEl.classList.toggle('hidden', world.state !== 'pause'); audio.ui();
@@ -207,6 +239,8 @@ function tick(raw) {
   player.update(dt, input);
   for (const e of world.enemies) e.update(dt);
   proj.update(dt);
+  world.emit('tick', dt);
+  for (const f of world.onTick) f(dt);
 
   // ---- triggers ----
   const p = player.pos, zn = level.zone(p.z);
@@ -217,6 +251,7 @@ function tick(raw) {
       level.gate.on = true; boss.wake(); level.setArenaFires(true); world.bossState = 1;
       hud.boss(true, LV.bossKn + '  ·  ' + boss.def.name); hud.bossHp(1);
       world.after(1.6, () => { if (!player.dead && !boss.dead) world.lock = boss; });
+      world.emit('bossWake');
     }
     if (world.stain) {
       const st = world.stain;
@@ -258,9 +293,9 @@ function tick(raw) {
   fx.update(dt, raw, p);
   // arena reacts to the fight
   const hot = world.bossState === 2 ? 1 : world.bossState === 1 ? 0.45 : 0;
-  level.water.material.uniforms.uFire.value = damp(level.water.material.uniforms.uFire.value, hot, 1.5, raw);
-  level.arenaDecal.material.opacity = damp(level.arenaDecal.material.opacity, 0.06 + hot * 0.34, 1.5, raw);
-  level.veil.material.uniforms.uA.value = damp(level.veil.material.uniforms.uA.value, world.bossDead ? 0 : level.gate.on ? 1 : 0.6, 2, raw);
+  if (level.water) level.water.material.uniforms.uFire.value = damp(level.water.material.uniforms.uFire.value, hot, 1.5, raw); // a level may have no mirror water, mandala or veil
+  if (level.arenaDecal) level.arenaDecal.material.opacity = damp(level.arenaDecal.material.opacity, 0.06 + hot * 0.34, 1.5, raw);
+  if (level.veil) level.veil.material.uniforms.uA.value = damp(level.veil.material.uniforms.uA.value, world.bossDead ? 0 : level.gate.on ? 1 : 0.6, 2, raw);
 
   hud.bars(player); hud.update(raw);
   if (world.lock) { _v.copy(world.lock.rig.chestPos).project(camera); hud.lock((_v.x * 0.5 + 0.5) * innerWidth, (-_v.y * 0.5 + 0.5) * innerHeight, _v.z < 1); } else hud.lock(0, 0, false);
@@ -293,6 +328,7 @@ function resize() {
   renderer.setPixelRatio(PR()); renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   fx.resize(innerWidth, innerHeight, PR());
+  if (!level.water) return;
   const rt = level.water.getRenderTarget(), rw = Math.min(1920, Math.max(640, Math.round(innerWidth * PR() * 0.5))); rt.setSize(rw, Math.max(360, Math.round(rw * innerHeight / Math.max(1, innerWidth))));
 }
 addEventListener('resize', resize); resize();

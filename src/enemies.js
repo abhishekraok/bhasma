@@ -118,7 +118,7 @@ export class Enemy {
   alert(silent) {
     if (this.aggro || this.dead) return;
     this.aggro = true; this.setState('alert', 0.2);
-    if (!silent) this.w.audio.growl(this.kind);
+    if (!silent) this.w.audio.growl(this.kind, false, this.def.voice);
     for (const e of this.w.enemies) if (e !== this && !e.dead && !e.aggro && e.spawn.group != null && e.spawn.group === this.spawn.group) e.alertSoon = 0.25 + Math.random() * 0.5;
   }
 
@@ -147,7 +147,7 @@ export class Enemy {
     if (A.leap) this.leapDist = clamp(dist - (this.def.boss ? 2.2 : 1.3), 0.5, this.def.boss ? 15 : 6.5);
     if (!this.def.boss && !this.hasToken) { this.w.tokens.add(this); this.hasToken = true; }
     this.setState('attack', 0.14);
-    this.w.audio.growl(this.kind, true);
+    this.w.audio.growl(this.kind, true, this.def.voice);
   }
 
   takeHit(h) {
@@ -187,7 +187,7 @@ export class Enemy {
   die(dir) {
     this.dead = true; this.release(); this.airborne = false;
     this.setState('dead', 0.08); this.knock.addScaledVector(dir, 2.5);
-    this.w.audio.enemyDie(this.kind);
+    this.w.audio.enemyDie(this.kind, this.def.voice);
     this.w.onEnemyDeath(this);
     this.rig.setEyeGlow(0.25);
   }
