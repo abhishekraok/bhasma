@@ -57,11 +57,13 @@ his family, and the sage who tells them the tale) sit at a fire in each level an
 
 ```
 npm install
+npm run build
 npm start
 ```
 
-`npm start` serves the last published build (`dist/`) at http://localhost:5191, so the game you are playing does not
-change under you while fixes are being made. `npm run dev` (port 5190) serves the live source for development.
+You need Node 18 or newer. `npm run build` makes the game in `dist/` (run it once after cloning, and again whenever
+you want what you play to catch up with the source). `npm start` serves that build at http://localhost:5191, so the
+game you are playing does not change under you while fixes are being made. `npm run dev` (port 5190) serves the live source for development.
 Chrome or Edge recommended. Plug in the Xbox controller and press any button on it once.
 
 On the start menu, ◀ ▶ (D-pad, stick, A / D, or a click) picks the level and A / Enter starts it. Another level is
