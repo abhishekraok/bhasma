@@ -3,12 +3,13 @@ const SA = 146.83; // tonic (D3)
 const BHAIRAV = [1, 16 / 15, 5 / 4, 4 / 3, 3 / 2, 8 / 5, 15 / 8, 2];
 
 export class GameAudio {
-  constructor() { this.ctx = null; this.thr = {}; this.zone = 0; this.fireNear = 0; this.boss = 0; this.t = 0; this.muted = false; }
+  constructor() { this.ctx = null; this.thr = {}; this.zone = 0; this.fireNear = 0; this.boss = 0; this.t = 0; this.muted = false; this.vol = 1; }
+  setVolume(v) { this.vol = v; if (this.master) this.master.gain.value = 0.85 * v; } // the settings menu's volume, 0 to 1
   init() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     const c = this.ctx = new AC();
-    this.master = c.createGain(); this.master.gain.value = 0.85;
+    this.master = c.createGain(); this.master.gain.value = 0.85 * this.vol;
     const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5; comp.attack.value = 0.004; comp.release.value = 0.2;
     this.master.connect(comp); comp.connect(c.destination);
     this.sfx = c.createGain(); this.sfx.gain.value = 0.9; this.sfx.connect(this.master);

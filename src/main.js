@@ -13,6 +13,7 @@ import { CameraRig } from './camera.js';
 import { HUD } from './hud.js';
 import { yawOf, angDiff, sat, damp } from './util.js';
 import { N, BIG, fillGlyphs } from './data.js';
+import { Menu } from './menu.js';
 
 
 const canvas = document.getElementById('c');
@@ -27,15 +28,24 @@ const params = new URLSearchParams(location.search);
 const TESTING = params.has('skip') || params.has('bot') || params.has('demo'); // test runs neither read nor write it
 const KEEP = { get(k) { try { return JSON.parse(localStorage.getItem('bhasma.' + k)); } catch { return null; } }, set(k, v) { if (TESTING) return; try { localStorage.setItem('bhasma.' + k, JSON.stringify(v)); } catch { /* a private window */ } } };
 const OFFER = { hp: 12, stam: 5, dmg: 0.05 }; // what one offering at a fire gives
+// The settings menu's choices, kept like progress (test runs use the defaults). vol and cam run 0 to 10.
+const SET = { vol: 10, cam: 5, invert: false, rumble: true, gfx: 'high', ...(TESTING ? {} : KEEP.get('settings')) };
+const GFX = SET.gfx; // what this page was built with: a change waits for the next level load
 let prScale = 1; // lowered by the governor below when frames run long
 const PR = () => Math.min(devicePixelRatio || 1, +(params.get('pr') || 1.5)) * prScale;
 renderer.setPixelRatio(PR()); renderer.setSize(innerWidth, innerHeight, false);
 
-const LOW = params.get('q') === 'low'; // ?q=low turns the heavy passes off for weak GPUs
+const LOW = params.has('q') ? params.get('q') === 'low' : GFX === 'low'; // ?q=low turns the heavy passes off for weak GPUs
 const fx = new FX(scene, renderer, camera, LOW ? { ao: false, vol: false, fireShadow: false } : {});
 const hud = new HUD();
 const input = new Input(canvas);
 const audio = new GameAudio();
+function applySettings() {
+  audio.setVolume(SET.vol / 10);
+  const k = SET.cam / 5; input.sens.mouse = 0.0024 * k; input.sens.padYaw = 2.9 * k; input.sens.padPitch = 1.7 * k;
+  input.invertY = SET.invert; input.noRumble = !SET.rumble;
+}
+applySettings();
 const LV = await loadLevel(params.get('level') ?? (TESTING ? null : KEEP.get('reached'))); // ?level=2 loads the second level; the start menu does the same
 const SPAWNS = LV.spawns, HINTS = LV.hints.map((h) => ({ ...h })), AREAS = LV.areas, START = LV.start;
 document.title = 'Bhasma — ' + LV.name;
@@ -94,10 +104,11 @@ if (LV.arrive) LV.arrive(player);
 player.state = 'wake'; player.t = 0;
 cam.mode = 'orbit'; cam.orbitFocus = new THREE.Vector3(LV.orbit[0], level.height(LV.orbit[0], LV.orbit[1] - 0.5), LV.orbit[1]);
 hud.controls('kbm');
+input.menu = true; // the start menu is up
 
 function startGame() {
   if (world.state !== 'title') return;
-  audio.init(); input.wantLock = true;
+  audio.init(); input.wantLock = true; input.menu = false;
   world.state = 'play'; hud.title.classList.add('out'); hud.show(true); setTimeout(() => hud.title.classList.add('hidden'), 1600);
   fx.fade = 1; world.fadeT = 0;
   cam.mode = 'play'; cam.snap(player); cam.yaw = N; cam.pitch = 0.3;
@@ -108,13 +119,101 @@ function startGame() {
   player.t = 0.6;
 }
 const G = () => GLYPH[input.device];
-// ---- levels: the start menu lists them; another level is another page load (?level=N&go skips the title) ----
+// ---- levels: another level is another page load (?level=N&go skips the start menu). replace(), not a new history
+// entry: a tab that has only ever held the game is one the game is allowed to close (Quit to desktop) ----
 const NEXT = LEVELS[LEVELS.indexOf(LV) + 1] || null;
-let chosen = LV;
-function gotoLevel(L) { const q = new URLSearchParams(location.search); q.set('level', L.id); q.set('go', '1'); world.state = 'leaving'; fx.fade = 1; world.fadeT = 1; location.search = q.toString(); }
-function pickLevel(L) { chosen = L; hud.levels(LEVELS, L, LV); }
-function enterLevel() { if (chosen === LV) startGame(); else gotoLevel(chosen); }
-hud.levels(LEVELS, LV, LV, (L) => { pickLevel(L); enterLevel(); });
+function leave(q) { world.state = 'leaving'; fx.fade = 1; world.fadeT = 1; location.replace('?' + q); }
+function gotoLevel(L) { const q = new URLSearchParams(location.search); q.set('level', L.id); q.set('go', '1'); leave(q); }
+function toTitle() { const q = new URLSearchParams(location.search); q.delete('level'); q.delete('go'); leave(q); } // opens on the furthest level reached
+function enterLevel(L) { if (L === LV && (SET.gfx === GFX || params.has('q'))) startGame(); else gotoLevel(L); }
+function quitGame() {
+  world.state = 'leaving'; world.noRender = true; if (audio.ctx) audio.ctx.suspend();
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  window.close(); // browsers allow it for a tab that has held only this page; otherwise the farewell screen asks
+  setTimeout(() => {
+    for (const el of [hud.title, hud.pauseEl, hud.endEl]) el.classList.add('hidden');
+    hud.show(false); document.getElementById('bye').classList.remove('hidden'); world.state = 'bye'; byeMenu.root(byeRoot);
+  }, 300);
+}
+
+// ---------------- menus: start, pause, end ----------------
+const $ = (id) => document.getElementById(id);
+const menuSound = () => { audio.init(); audio.ui(); };
+const titleMenu = new Menu($('tmenu'), hud.title, menuSound), pauseMenu = new Menu($('pmenu'), hud.pauseEl, menuSound);
+const endMenu = new Menu($('emenu'), hud.endEl, menuSound), byeMenu = new Menu($('bmenu'), null, menuSound);
+const MENUS = [titleMenu, pauseMenu, endMenu, byeMenu];
+const ACTS = { 1: 'Act one · The coast', 2: 'Act two · Mahiṣa', 3: 'Act three · The twin kings' };
+const backItem = (m) => ({ label: 'Back', act: () => m.back() });
+const confirmScreen = (m, title, text, yes, act) => ({ title, body: () => `<p class="lore">${text}</p>`, items: () => [{ label: yes, act }, { label: 'Stay', act: () => m.back() }], start: 1 });
+function levelsScreen(m, pick) {
+  const items = () => LEVELS.flatMap((L, i) => [
+    ...(!i || (L.act || 1) !== (LEVELS[i - 1].act || 1) ? [{ head: true, label: ACTS[L.act || 1] }] : []),
+    { label: `<i class="num">${L.num}</i>${L.name}`, L, act: () => pick(L) },
+  ]).concat([backItem(m)]);
+  return {
+    kn: 'ಹಂತಗಳು', title: 'Choose a level', cls: 'levels', items, start: items().findIndex((it) => it.L === LV),
+    detail: (it) => it && it.L ? `<div class="kn">${it.L.kn}</div><h3>${it.L.name}</h3><p class="lore">${it.L.lore}</p>${it.L === LV && world.state !== 'title' ? '<div class="here">◆ You are here</div>' : ''}` : '',
+  };
+}
+let fsFail = false;
+function toggleFull() {
+  const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  if (p && p.catch) p.catch(() => { fsFail = true; for (const m of MENUS) if (m.top) m.render(); }); // a controller button is not a gesture the browser accepts
+}
+document.addEventListener('fullscreenchange', () => { fsFail = false; for (const m of MENUS) if (m.top) m.render(); });
+function settingsScreen(m) {
+  const set = (k, v) => { SET[k] = v; applySettings(); KEEP.set('settings', SET); };
+  const meter = (v) => `<span class="meter"><span style="width:${v * 10}%"></span></span>`;
+  return {
+    kn: 'ಆಯ್ಕೆಗಳು', title: 'Settings', cls: 'settings', items: () => [
+      { label: 'Volume', value: () => meter(SET.vol), step: (d) => set('vol', Math.max(0, Math.min(10, SET.vol + d))) },
+      { label: 'Camera speed', value: () => meter(SET.cam), step: (d) => set('cam', Math.max(1, Math.min(10, SET.cam + d))) },
+      { label: 'Invert camera', value: () => SET.invert ? 'On' : 'Off', step: () => set('invert', !SET.invert) },
+      { label: 'Controller rumble', value: () => SET.rumble ? 'On' : 'Off', step: () => set('rumble', !SET.rumble) },
+      { label: 'Graphics', sub: SET.gfx !== GFX && !params.has('q') ? 'when a level next loads' : '', value: () => SET.gfx === 'low' ? 'Low' : 'High', step: () => set('gfx', SET.gfx === 'low' ? 'high' : 'low') },
+      { label: 'Full screen', hidden: !document.fullscreenEnabled, sub: fsFail ? 'press F11, or choose this with a key or a click' : '', value: () => document.fullscreenElement ? 'On' : 'Off', step: toggleFull },
+      backItem(m),
+    ],
+  };
+}
+const controlsScreen = (m) => ({ kn: 'ನಿಯಂತ್ರಣ', title: 'Controls', cls: 'controls', body: () => hud.ctlHtml, items: () => [backItem(m)] });
+const notesOn = () => { const f = world.feedback; return !!(f && !f.off && f.notes && f.notes.length); };
+const notesScreen = (m) => ({ kn: 'ಟಿಪ್ಪಣಿ', title: 'Your notes', body: () => `<div class="notes">${$('notes').innerHTML}</div>`, items: () => [backItem(m)] });
+
+$('tsub').textContent = LV.name; $('psub').textContent = `${LV.num} · ${LV.name}`;
+titleMenu.root({ items: () => [
+  { label: LV.id > 1 ? 'Continue' : 'Begin', act: () => enterLevel(LV) },
+  { label: 'Choose a level', act: () => titleMenu.open(levelsScreen(titleMenu, enterLevel)) },
+  { label: 'Settings', act: () => titleMenu.open(settingsScreen(titleMenu)) },
+  { label: 'Controls', act: () => titleMenu.open(controlsScreen(titleMenu)) },
+  { label: 'Quit to desktop', act: quitGame },
+] });
+const lost = () => world.bossDead ? 'You go back to the start menu.' : 'Your progress in this level will be lost.';
+const pauseRoot = { onBack: resume, items: () => [
+  { label: 'Resume', act: resume },
+  { label: 'Settings', act: () => pauseMenu.open(settingsScreen(pauseMenu)) },
+  { label: 'Controls', act: () => pauseMenu.open(controlsScreen(pauseMenu)) },
+  { label: 'Your notes', hidden: !notesOn(), act: () => pauseMenu.open(notesScreen(pauseMenu)) },
+  { label: 'Choose a level', act: () => pauseMenu.open(levelsScreen(pauseMenu, (L) => pauseMenu.open(L === LV
+    ? confirmScreen(pauseMenu, 'Start over?', 'The level starts again from the beginning.', 'Start over', () => gotoLevel(L))
+    : confirmScreen(pauseMenu, 'Leave this level?', `You go to ${L.name}. ${lost()}`, 'Leave', () => gotoLevel(L))))) },
+  { label: 'Quit level', act: () => pauseMenu.open(confirmScreen(pauseMenu, 'Quit level?', `You go back to the start menu. ${world.bossDead ? '' : lost()}`, 'Quit level', toTitle)) },
+  { label: 'Quit to desktop', act: () => pauseMenu.open(confirmScreen(pauseMenu, 'Quit to desktop?', world.bossDead ? 'The game closes.' : lost(), 'Quit', quitGame)) },
+] };
+const endRoot = { items: () => [
+  { label: 'Go on', sub: NEXT ? `${NEXT.num} · ${NEXT.name}` : '', hidden: !NEXT, act: () => { KEEP.set('carry', { to: NEXT.id, level: player.level, tejas: player.tejas }); gotoLevel(NEXT); } },
+  { label: 'Keep wandering', act: () => { hud.endEl.classList.add('hidden'); world.state = 'play'; input.menu = false; } },
+  { label: 'Start menu', act: toTitle },
+] };
+const byeRoot = { items: () => [{ label: 'Back to the start menu', act: toTitle }] };
+function openPause() {
+  world.state = 'pause'; input.menu = true; hud.pauseEl.classList.remove('hidden'); pauseMenu.root(pauseRoot); audio.ui();
+  if (document.pointerLockElement) document.exitPointerLock();
+}
+function resume() {
+  world.state = 'play'; input.menu = false; hud.pauseEl.classList.add('hidden'); audio.ui();
+  if (input.device === 'kbm' && input.wantLock) { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch { /* the next click on the game takes the mouse */ } }
+}
 
 function pickLock(sw = 0, maxD = 20) {
   const p = player; let best = null, bs = 1e9;
@@ -191,8 +290,8 @@ function bossSlain() {
   world.after(2.6, () => { audio.conch(); hud.big(...LV.slain, 'win', 6.5); });
   world.after(11, () => {
     const t = Math.round(world.stats.t), mm = Math.floor(t / 60), ss = String(t % 60).padStart(2, '0');
-    hud.end([['time', `${mm}:${ss}`], ['deaths', world.stats.deaths], ['foes unmade', world.stats.kills], ['offerings', world.stats.offerings]], LV.end, NEXT);
-    world.state = 'end';
+    hud.end([['time', `${mm}:${ss}`], ['deaths', world.stats.deaths], ['foes unmade', world.stats.kills], ['offerings', world.stats.offerings]], LV.end);
+    world.state = 'end'; input.menu = true; endMenu.root(endRoot);
   });
 }
 
@@ -201,23 +300,22 @@ const _v = new THREE.Vector3();
 function tick(raw) {
   input.poll(raw);
   world.real += raw;
-  hud.controls(input.device);
+  if (hud.controls(input.device)) for (const m of MENUS) if (m.top && m.top.cls === 'controls') m.render(); // the controls page follows the device in hand
   if (input.padConnected !== world._pad) { world._pad = input.padConnected; hud.pad(input.padConnected ? input.padName : ''); }
+  const lockLost = input.lockLost; input.lockLost = false;
   if (world.state === 'title') {
-    const sx = input.pressed.has('targetRight') || (input.move.x > 0.6 && !world._selHeld) ? 1 : input.pressed.has('targetLeft') || (input.move.x < -0.6 && !world._selHeld) ? -1 : 0;
-    world._selHeld = Math.abs(input.move.x) > 0.4;
-    if (sx) { pickLevel(LEVELS[Math.max(0, Math.min(LEVELS.length - 1, LEVELS.indexOf(chosen) + sx))]); audio.init(); audio.ui(); }
-    if (input.pressed.has('confirm') || input.pressed.has('interact') || input.pressed.has('light') || input.pressed.has('pause')) enterLevel();
-    else { player.t = 0; player._animate(raw); level.update(raw, cam.orbitFocus, camera); cam.update(raw, world); fx.fade = damp(fx.fade, 0, 2, raw); fx.update(raw, raw, cam.orbitFocus); return; }
+    titleMenu.update(input.nav);
+    if (world.state === 'title') { player.t = 0; player._animate(raw); level.update(raw, cam.orbitFocus, camera); cam.update(raw, world); fx.fade = damp(fx.fade, 0, 2, raw); fx.update(raw, raw, cam.orbitFocus); }
+    return;
   }
-  if (world.state === 'end') {
-    if (input.pressed.has('confirm') || input.pressed.has('interact')) { if (NEXT) { KEEP.set('carry', { to: NEXT.id, level: player.level, tejas: player.tejas }); return gotoLevel(NEXT); } hud.endEl.classList.add('hidden'); world.state = 'play'; }
+  if (world.state === 'bye') { byeMenu.update(input.nav); return; }
+  if (world.state === 'pause') { if (input.nav.size) pauseMenu.update(input.nav); else if (input.pressed.has('pause')) resume(); return; } // Esc is back; Menu or P resumes from anywhere
+  if (world.state === 'end') { // the world goes on behind the end screen, but the sticks and buttons are the menu's
+    endMenu.update(input.nav);
+    input.pressed.clear(); input.move.x = input.move.y = 0; input.lookDX = input.lookDY = 0; input.sprint = input.block = false;
   }
-  if (input.pressed.has('pause') && (world.state === 'play' || world.state === 'pause')) {
-    world.state = world.state === 'pause' ? 'play' : 'pause'; hud.pauseEl.classList.toggle('hidden', world.state !== 'pause'); audio.ui();
-    if (world.state === 'pause' && document.pointerLockElement) document.exitPointerLock();
-  }
-  if (world.state === 'pause' || world.state === 'leaving') return;
+  if (world.state === 'play' && (input.pressed.has('pause') || lockLost)) { openPause(); return; } // losing the mouse (Esc in the browser, alt-tab) pauses too
+  if (world.state === 'leaving') return;
 
   let dt = raw * world.slow;
   if (world.stopT > 0) { world.stopT -= raw; dt *= 0.04; }

@@ -66,7 +66,12 @@ you want what you play to catch up with the source). `npm start` serves that bui
 game you are playing does not change under you while fixes are being made. `npm run dev` (port 5190) serves the live source for development.
 Chrome or Edge recommended. Plug in the Xbox controller and press any button on it once.
 
-On the start menu, ◀ ▶ (D-pad, stick, A / D, or a click) picks the level and A / Enter starts it. Another level is
+The start menu has Continue (Begin on the first level), Choose a level, Settings, Controls and Quit to desktop.
+Menus work with the D-pad or left stick, A and B, the arrow keys or WASD with Enter and Esc, or the mouse. The pause
+menu (Menu, or Esc) adds Resume, Quit level (back to the start menu) and, when there are notes, Your notes; leaving
+a level mid-run asks first. Settings (volume, camera speed, invert camera, rumble, graphics, full screen) are kept
+in the browser; graphics applies when a level next loads. Quit to desktop closes the tab when the browser allows it
+(a tab that has only held the game, as `npm start` opens it); otherwise it says to close the tab. Another level is
 another page load, so `?level=7` in the URL opens the seventh level's menu and `?level=7&go` drops straight into it.
 Starting at a later level gives you what clearing the ones before leaves you with (two offerings a level).
 Finishing a level offers the next one, and walking on that way you keep any offerings you made beyond that and your
@@ -92,8 +97,8 @@ http://localhost:5191/?demo instead. `?demo=novice` or `?demo=average` makes it 
 | Lock on / switch target | R3 / flick right stick or D-pad | Q or Tab / Z, X |
 | Interact (kindle, rest, take) | A | E |
 | Offer tejas at a homa fire (level up) | Y | T |
-| Leave a note (screenshot + voice) | View | Enter, or N |
-| Pause | Menu | Esc |
+| Leave a note (screenshot + voice) | View | Enter while playing, or N |
+| Pause menu | Menu | Esc (or losing the mouse: alt-tab) |
 
 ## What is in it
 
@@ -116,7 +121,7 @@ http://localhost:5191/?demo instead. `?demo=novice` or `?demo=average` makes it 
 
 ## Feedback loop
 
-Press View (or Enter) at any moment. The game freezes, the frame is captured, and the microphone listens; the
+Press View (or Enter while playing, N in a menu) at any moment. The game freezes, the frame is captured, and the microphone listens; the
 browser turns speech into text as you talk (in Chrome and Edge the audio goes to the browser vendor for that).
 View / A / Enter sends, B / Esc cancels. Each note is saved as `feedback/fb-NNNN/`:
 
@@ -134,7 +139,7 @@ For the agent working the inbox:
 4. Fix the source, run a bot playthrough (`?bot`, then `__g.runBot({skill:'average'})` and `__g.botBrief()`), and only
    then `npm run build` to publish. Do not build while another session is mid-edit in `src/`.
 5. Set `status` to `done` (or `skipped`) and `reply` to one line saying what changed. The game shows it as a toast,
-   lists it on the pause screen, and tells the player a new build is ready.
+   lists it in the pause menu under Your notes, and tells the player a new build is ready.
 
 ## Gameplay log
 
@@ -160,7 +165,7 @@ two on one clock.
 level machinery and level 1) · `level2.js` · `level3.js` · `data.js` (level 1 tables, also read by the Unreal export) ·
 `player.js` · `enemies.js` · `rig.js` + `anims.js` (procedural two-legged rig and clips) · `boar.js` (the four-legged
 rig, its poses, and the two boars; not in the Unreal export yet) ·
-`fx.js` (particles, post) · `camera.js` · `input.js` · `audio.js` · `hud.js` · `feedback.js` (the note box, a plug-in;
+`fx.js` (particles, post) · `camera.js` · `input.js` · `audio.js` · `hud.js` · `menu.js` (the start, pause and end menus' list widget; main.js builds the screens) · `feedback.js` (the note box, a plug-in;
 its inbox API is in `vite.config.js`) · `people.js` (the three people who sit at the fires and what they say, another plug-in) · `record.js` (the gameplay log, another plug-in; read with `tools/run-summary.mjs`) · `bot.js` (dev-only playtest bot and
 animation contact sheets, loaded with `?bot`).
 

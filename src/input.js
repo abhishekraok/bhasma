@@ -12,6 +12,11 @@ export class Input {
     this.lookDX = 0; this.lookDY = 0;
     this.sprint = false; this.block = false;
     this.pressed = new Set();
+    this.nav = new Set(); // menu steps this frame: up, down, left, right, ok, back
+    this.menu = false; // set while a menu is open: B there means back, not a roll on release
+    this.invertY = false; this.noRumble = false; // settings
+    this.lockLost = false; // the mouse lock went away during play (Esc in the browser, alt-tab): main.js pauses
+    this._navDir = ''; this._navT = 0;
     this.anyPressed = false;
     this.virtual = null;
     this.padConnected = false;
@@ -54,6 +59,7 @@ export class Input {
     addEventListener('gamepadconnected', (e) => { this.padConnected = true; this.padName = e.gamepad.id; });
     addEventListener('gamepaddisconnected', () => { this.padConnected = false; });
     this.wantLock = false;
+    document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== canvas && this._locked && !this.capture) this.lockLost = true; this._locked = document.pointerLockElement === canvas; });
   }
 
   _readPad() {
@@ -69,7 +75,9 @@ export class Input {
 
   poll(dt) {
     const P = this.pressed; P.clear();
+    const NV = this.nav; NV.clear();
     this.anyPressed = false;
+    let nx = 0, ny = 0; // the direction held for menus
     let mx = 0, my = 0, ldx = 0, ldy = 0, sprint = false, block = false;
 
     // ---- virtual (bot) ----
@@ -79,6 +87,7 @@ export class Input {
       this.lookDX = v.lookDX || 0; this.lookDY = v.lookDY || 0;
       this.sprint = !!v.sprint; this.block = !!v.block;
       if (v.press) { for (const a of v.press) P.add(a); v.press.length = 0; }
+      if (P.has('confirm')) NV.add('ok');
       this._kPressed.clear(); this._mouseDX = this._mouseDY = 0;
       return;
     }
@@ -107,6 +116,11 @@ export class Input {
     if (KP.has('Enter')) P.add('confirm');
     if (KP.has('KeyZ')) P.add('targetLeft');
     if (KP.has('KeyX')) P.add('targetRight');
+    if (KP.has('Enter') || KP.has('NumpadEnter') || KP.has('Space') || KP.has('KeyE')) NV.add('ok');
+    if (KP.has('Escape') || KP.has('Backspace')) NV.add('back');
+    if (K.has('KeyW') || K.has('ArrowUp')) ny = 1; else if (K.has('KeyS') || K.has('ArrowDown')) ny = -1;
+    if (K.has('KeyA') || K.has('ArrowLeft')) nx = -1; else if (K.has('KeyD') || K.has('ArrowRight')) nx = 1;
+    const tap = KP.has('KeyW') || KP.has('ArrowUp') ? 'up' : KP.has('KeyS') || KP.has('ArrowDown') ? 'down' : KP.has('KeyA') || KP.has('ArrowLeft') ? 'left' : KP.has('KeyD') || KP.has('ArrowRight') ? 'right' : ''; // a key let go within the frame
     if (KP.size) this.anyPressed = true;
     KP.clear();
 
@@ -158,6 +172,11 @@ export class Input {
       if (edge(9)) { P.add('pause'); }
       if (edge(14)) P.add('targetLeft');
       if (edge(15)) P.add('targetRight');
+      if (edge(0)) NV.add('ok');
+      if (edge(1)) { NV.add('back'); if (this.menu) this._bHeld = 1; } // a B that closes a menu is not a roll when it is let go
+      if (down(12)) ny = 1; else if (down(13)) ny = -1;
+      if (down(14)) nx = -1; else if (down(15)) nx = 1;
+      if (Math.abs(ly) > 0.55 && Math.abs(ly) >= Math.abs(lx)) ny = ly < 0 ? 1 : -1; else if (Math.abs(lx) > 0.55) nx = lx > 0 ? 1 : -1;
       for (let i = 0; i < b.length; i++) {
         const d = down(i);
         if (d && !this._prevBtn[i]) { this.anyPressed = true; this.device = 'pad'; }
@@ -167,14 +186,20 @@ export class Input {
       this._prevBtn.length = 0;
     }
 
+    // menus: one step when a direction is pressed, then repeating while it is held
+    const dir = ny ? (ny > 0 ? 'up' : 'down') : nx ? (nx > 0 ? 'right' : 'left') : '';
+    if (dir !== this._navDir) { this._navDir = dir; this._navT = 0.4; if (dir) NV.add(dir); }
+    else if (dir && (this._navT -= dt) <= 0) { this._navT = 0.11; NV.add(dir); }
+    if (tap) NV.add(tap);
+
     this.move.x = mx; this.move.y = my;
-    this.lookDX = ldx; this.lookDY = ldy;
+    this.lookDX = ldx; this.lookDY = this.invertY ? -ldy : ldy;
     this.sprint = sprint; this.block = block;
   }
 
   rumble(weak, strong, ms) {
     const p = this._pad;
-    if (!p || this.virtual) return;
+    if (!p || this.virtual || this.noRumble) return;
     try {
       const act = p.vibrationActuator;
       if (act && act.playEffect) {

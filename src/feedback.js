@@ -1,7 +1,7 @@
 // Leave a note while playing: one button freezes the game, grabs the frame, and listens.
 // What you say is turned into text by the browser (in Chrome and Edge the audio goes to the browser vendor for
 // that); the raw recording, the screenshot and a snapshot of the game state are saved with it in ./feedback.
-// Replies written back into a note show up here: a toast while playing, a list on the pause screen.
+// Replies written back into a note show up here: a toast while playing, a list in the pause menu (Your notes).
 //
 // This file is a plug-in: it finds the running game on window.__g and needs nothing from main.js.
 //   open:  View (gamepad) · Enter or N (keyboard)        send: View / A / Enter        cancel: B / Esc
@@ -29,8 +29,8 @@ class Feedback {
       if (e.repeat) return;
       if (this.isOpen) { if (document.activeElement !== this.text) { if (e.key === 'Enter') { e.preventDefault(); this.send(); } else if (e.key === 'Escape') this.cancel(); } return; }
       const st = world.state;
-      if (e.code === 'KeyN' && st !== 'title') this.open(false);
-      else if (e.code === 'Enter' && (st === 'play' || st === 'pause')) this.open(false);
+      if (e.code === 'KeyN' && (st === 'play' || st === 'pause' || st === 'end')) this.open(false);
+      else if (e.code === 'Enter' && st === 'play') this.open(false); // in a menu Enter chooses
     }, true);
     this._hookTrace();
     const loop = () => { requestAnimationFrame(loop); this._pad(); };

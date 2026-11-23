@@ -26,34 +26,42 @@
   <div id="chip"></div>
 </div>
 
+<!-- the start, pause and end screens: a heading, and a menu (src/menu.js) that main.js fills -->
 <div id="title">
   <div class="tw">
-    <div class="kn">ಭಸ್ಮ</div>
-    <h1>BHASMA</h1>
-    <div class="sub" id="tsub">The Sunken Kalyani</div>
-    <p class="lore" id="tlore">The asura kings have taken the three worlds, and Khara holds this coast for them: Tulunadu, between the Ghats and the sea. His host has put out the fires below Kroda's hill, and something with smoke for eyes squats in the sage's tirtha.<br>You burned on this ground once already. The Goddess breathed, and the ash stood up.</p>
-    <div id="levels"></div>
-    <div id="lvkeys"><i class="pb rb">◀ ▶</i> or <i class="kb">A</i> <i class="kb">D</i> to choose a level</div>
-    <div class="start">Press <i class="pb a">A</i> or <i class="kb">Enter</i> to rise</div>
-    <div class="ctl" id="ctl"></div>
+    <div class="ph">
+      <div class="kn">ಭಸ್ಮ</div>
+      <h1>BHASMA</h1>
+      <div class="sub" id="tsub">The Sunken Kalyani</div>
+    </div>
+    <div id="tmenu" class="menu"></div>
   </div>
 </div>
 
 <div id="pause" class="hidden">
   <div class="tw">
-    <div class="kn">ವಿರಾಮ</div><h2>Paused</h2>
-    <div class="ctl" id="ctl2"></div>
-    <div id="notes"></div>
-    <div class="start">Press <i class="pb rb">☰</i> or <i class="kb">Esc</i> to return</div>
+    <div class="ph"><div class="kn">ವಿರಾಮ</div><h2>Paused</h2><div class="sub" id="psub"></div></div>
+    <div id="pmenu" class="menu"></div>
+    <div id="notes" class="notes hidden"></div>
   </div>
 </div>
 
 <div id="end" class="hidden">
   <div class="tw">
-    <div class="kn" id="endkn">ಅಧರ್ಮ ನಾಶ</div><h2 id="endtitle">The Smoke-Eyed is unmade</h2>
-    <p class="lore" id="endlore">The tirtha runs clear again, and a lamp burns on Kroda's hill. The Smoke-Eyed was only the first the kings sent. Khara and Ratta still walk the Ghats; they are not yours to kill.</p>
-    <div id="stats"></div>
-    <div class="start" id="endnext">Thank you for playing. Press <i class="pb a">A</i> or <i class="kb">Enter</i> to keep wandering.</div>
+    <div class="ph">
+      <div class="kn" id="endkn">ಅಧರ್ಮ ನಾಶ</div><h2 id="endtitle">The Smoke-Eyed is unmade</h2>
+      <p class="lore" id="endlore">The tirtha runs clear again, and a lamp burns on Kroda's hill. The Smoke-Eyed was only the first the kings sent. Khara and Ratta still walk the Ghats; they are not yours to kill.</p>
+      <div id="stats"></div>
+    </div>
+    <div id="emenu" class="menu"></div>
+  </div>
+</div>
+
+<div id="bye" class="hidden">
+  <div class="tw">
+    <div class="kn">ಹೋಗಿ ಬನ್ನಿ</div><h2>The fire is banked</h2>
+    <p class="lore">The browser would not let the game close this tab. You can close it now.</p>
+    <div id="bmenu" class="menu"></div>
   </div>
 </div>
 <div id="say" class="hidden">
