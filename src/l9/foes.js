@@ -64,6 +64,7 @@ function dressDurgama(rig) {
   add(S, new THREE.Mesh(pot, M.gold), 0, 0, 1.13, Math.PI / 2);
   for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; add(S, new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.16, 4), M.gold), Math.cos(a) * 0.04, Math.sin(a) * 0.04, 1.43, Math.PI / 2 - Math.sin(a) * 0.5, 0, Math.cos(a) * 0.5); } // dead leaves of gold in its mouth
   rig.wLen = 1.36; rig.wBaseOff = 0.3;
+  rig.wShaftBaseOff = -0.86;
   mergeJointMeshes(rig.body);
   return rig;
 }
@@ -75,8 +76,8 @@ const DB = EB.durgama = P({ hipYaw: -12, spYaw: -6, hdYaw: 14, hipY: -0.06, spPi
   const sweepKeys = [
     { t: 0.36, e: 'out', hipYaw: -36, spYaw: -50, hdYaw: 80, hipY: -0.17, rAz: 120, rEl: 8, rR: 0.85, bAz: 170, bEl: 8, lAz: -10, lEl: -10, lR: 0.6 },
     { t: 0.72, e: 'io', spYaw: -58, rAz: 128, bAz: 178 },
-    { t: 0.83, e: 'in', hipYaw: 0, spYaw: 6, hdYaw: -6, rAz: 20, rEl: -6, rR: 1, bAz: 15, bEl: -6, hipZ: 0.14, fLz: 0.45 },
-    { t: 0.95, e: 'lin', hipYaw: 18, spYaw: 58, hdYaw: -64, rAz: -66, rEl: -12, bAz: -118, bEl: -12 },
+    { t: 0.83, e: 'in', hipYaw: 0, spYaw: 6, spPitch: 22, hdYaw: -6, hipY: -0.37, rAz: 20, rEl: -35, rR: 1, bAz: 15, bEl: -10, hipZ: 0.2, fLz: 0.45 },
+    { t: 0.95, e: 'lin', hipYaw: 18, spYaw: 58, hdYaw: -64, rAz: -66, rEl: -32, bAz: -118, bEl: -13 },
   ];
   const sit = { hipY: -0.62, hipYaw: 0, spYaw: 0, hdYaw: 0, spPitch: 8, hdPitch: 18, fLz: 0.3, fRz: 0.3, fLx: 0.3, fRx: -0.3, rAz: 30, rEl: -22, rR: 0.7, bAz: 0, bEl: 88, lAz: 20, lEl: -50, lR: 0.7 };
   const C0 = EC.boss;
@@ -107,16 +108,16 @@ const DB = EB.durgama = P({ hipYaw: -12, spYaw: -6, hdYaw: 14, hipY: -0.06, spPi
       { t: 0.45, e: 'out', hipYaw: -26, spYaw: -34, hdYaw: 50, hipY: -0.12, spPitch: -12, rAz: 60, rEl: 96, rR: 0.86, bAz: 140, bEl: 120, lAz: 20, lEl: -20, lR: 0.7, fLz: 0.2, fRz: -0.24 },
       { t: 0.84, e: 'io', spYaw: -42, spPitch: -18, rEl: 106, bEl: 136 },
       { t: 0.94, e: 'in', hipYaw: -4, spYaw: 4, hdYaw: 0, spPitch: 12, rAz: 24, rEl: 40, rR: 1.0, bAz: 10, bEl: 30, hipZ: 0.14, fLz: 0.45 },
-      { t: 1.06, e: 'lin', hipYaw: 10, spYaw: 26, hdYaw: -20, spPitch: 32, hipY: -0.3, hipZ: 0.24, rAz: -12, rEl: -26, rR: 0.95, bAz: -24, bEl: -46 },
+      { t: 1.06, e: 'lin', hipYaw: 10, spYaw: 26, hdYaw: -20, spPitch: 38, hipY: -0.38, hipZ: 0.24, rAz: -12, rEl: -40, rR: 0.95, bAz: -24, bEl: -42 },
       { t: 1.4, e: 'out', rEl: -32, bEl: -54 },
       R(1.85, b),
     ], base),
     combo: clip([ // swept out level, then back the other way
       ...sweepKeys,
-      { t: 1.27, e: 'out', hipYaw: 20, spYaw: 64, hdYaw: -70, rAz: -84, rEl: 6, rR: 0.8, bAz: -160, bEl: 10 },
+      { t: 1.27, e: 'out', hipYaw: 20, spYaw: 64, spPitch: 3, hdYaw: -70, hipY: -0.17, rAz: -84, rEl: 6, rR: 0.8, bAz: -160, bEl: 10 },
       { t: 1.45, e: 'io', spYaw: 68, rAz: -88 },
-      { t: 1.53, e: 'in', hipYaw: 0, spYaw: 0, hdYaw: 0, rAz: 10, rEl: 0, rR: 1, bAz: 5, bEl: 0, hipZ: 0.24, fRz: 0.3 },
-      { t: 1.65, e: 'lin', hipYaw: -20, spYaw: -54, hdYaw: 70, rAz: 90, rEl: -6, bAz: 125, bEl: -6 },
+      { t: 1.53, e: 'in', hipYaw: 0, spYaw: 0, spPitch: 22, hdYaw: 0, hipY: -0.38, rAz: 10, rEl: -35, rR: 1, bAz: 5, bEl: -9, hipZ: 0.24, fRz: 0.3 },
+      { t: 1.65, e: 'lin', hipYaw: -20, spYaw: -54, hdYaw: 70, rAz: 90, rEl: -30, bAz: 125, bEl: -12 },
       { t: 1.99, e: 'out', rAz: 104, bAz: 150 },
       R(2.6, b),
     ], base),
@@ -124,7 +125,7 @@ const DB = EB.durgama = P({ hipYaw: -12, spYaw: -6, hdYaw: 14, hipY: -0.06, spPi
       { t: 0.55, e: 'out', spPitch: -20, hipY: -0.04, hipYaw: 0, spYaw: 0, hdYaw: 0, hdPitch: -14, rAz: 16, rEl: 112, rR: 0.88, bAz: 6, bEl: 158, lAz: 12, lEl: 104, lR: 0.84 },
       { t: 1.08, e: 'io', spPitch: -27, rEl: 120, bEl: 168, lEl: 112 },
       { t: 1.16, e: 'in', spPitch: 6, rEl: 62, rR: 1, bEl: 60, lEl: 52, hipZ: 0.12 },
-      { t: 1.25, e: 'lin', spPitch: 44, hipY: -0.34, hipZ: 0.26, rAz: 5, rEl: -30, bAz: 0, bEl: -52, lAz: 5, lEl: -34, lR: 0.9, fLz: 0.46 },
+      { t: 1.25, e: 'lin', spPitch: 44, hipY: -0.38, hipZ: 0.26, rAz: -16, rEl: -40, bAz: 0, bEl: -23, lAz: 5, lEl: -34, lR: 0.9, fLz: 0.46 },
       { t: 1.8, e: 'out' },
       R(2.5, b),
     ], base),
@@ -179,9 +180,9 @@ EC.dhuli = {
 EDEF.durgama = {
   rig: 'durgama', name: 'Durgama, Who Holds the Rain', hp: 1950, speed: 3.0, walk: 1.4, turn: 3.4, radius: 1.0, aggro: 99, poise: 185, tejas: 4200, circle: [4.8, 6.6], hitR: 0.32, heavy: true, boss: true, trail: 0xe0b878, voice: [46, true],
   attacks: [
-    { id: 'strike', dur: 1.85, act: [[0.89, 1.07]], dmg: 64, stam: 72, range: 5.4, track: 0.8, lunge: [[0.82, 1.04, 1.8]], cd: [0.8, 1.4], w: 2, kb: 6.5 },
-    { id: 'combo', dur: 2.6, act: [[0.78, 0.96], [1.48, 1.66]], dmg: 52, stam: 60, range: 5.2, track: 0.7, track2: [1.0, 1.44], lunge: [[0.72, 0.94, 1.7], [1.44, 1.64, 1.9]], cd: [0.9, 1.5], w: 1.8, kb: 6 },
-    { id: 'fall', dur: 2.5, act: [[1.15, 1.27]], dmg: 92, stam: 72, range: 5.4, track: 1.02, lunge: [[1.1, 1.25, 1.3]], aoe: { t: 1.26, r: 2.8, dmg: 40, stam: 50, at: 'tip', kb: 6.5 }, cd: [0.9, 1.5], w: 1.3, kb: 7, heavyHit: true },
+    { id: 'strike', dur: 1.85, act: [[0.89, 1.07]], dmg: 52, stam: 72, range: 5.4, track: 0.8, lunge: [[0.82, 1.04, 1.8]], cd: [0.8, 1.4], w: 2, kb: 6.5 },
+    { id: 'combo', dur: 2.6, act: [[0.78, 0.96], [1.48, 1.66]], dmg: 42, stam: 60, range: 5.2, track: 0.7, track2: [1.0, 1.44], lunge: [[0.72, 0.94, 1.7], [1.44, 1.64, 1.9]], cd: [1.15, 1.75], w: 1.8, kb: 6 },
+    { id: 'fall', dur: 2.5, act: [[1.15, 1.27]], dmg: 78, stam: 72, range: 5.4, track: 1.02, lunge: [[1.1, 1.25, 1.3]], aoe: { t: 1.26, r: 2.8, dmg: 40, stam: 50, at: 'tip', kb: 6.5 }, cd: [0.9, 1.5], w: 1.3, kb: 7, heavyHit: true },
     { id: 'ride', dur: 2.4, act: [], range: 17, min: 7.5, track: 0.55, leap: [0.6, 1.25], air: [0.62, 1.2], aoe: { t: 1.25, r: 3.6, dmg: 60, stam: 70, at: 'self', kb: 7.5, heavyHit: true }, cd: [0.8, 1.3], w: 2.4 },
     { id: 'burst', dur: 1.6, act: [], range: 3.0, track: 0.1, aoe: { t: 0.86, r: 3.7, dmg: 30, stam: 40, at: 'self', kb: 12, heavyHit: true }, cd: [0.8, 1.2], w: 0, close: true }, // index 4: the close one (Boss.pick); a long, plain lift before it
     { id: 'whirl', dur: 2.1, act: [], range: 20, min: 4.5, track: 1.0, whirl: 0.95, cd: [1.0, 1.6], w: 2.2 },

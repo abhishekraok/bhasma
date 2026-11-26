@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { Enemy, Boss } from '../enemies.js';
 import { mergeJointMeshes } from '../rig.js';
-import { DEG, clamp, lerp, sat, smooth, damp, angDiff, turnToward, yawOf } from '../util.js';
+import { DEG, clamp, lerp, sat, smooth, damp, angDiff, turnToward, yawOf, segSegDist } from '../util.js';
 
 const V3 = THREE.Vector3;
 const _a = new V3(), _b = new V3(), _d = new V3(), _up = new V3(0, 1, 0), _q = new THREE.Quaternion();
@@ -343,7 +343,14 @@ export function quadHits(e, dist, dy) {
   for (let i = 0; i < A.act.length; i++) {
     const a = A.act[i]; if (t < a[0] || t > a[1] || e.hitDone[i] || Math.abs(dy) > 2.6) continue;
     let hit = false;
-    if (A.body) hit = along > -0.4 * e.radius && along < e.radius * A.body[0] + p.radius && Math.abs(side) < e.radius * A.body[1] + p.radius;
+    if (A.body) {
+      hit = along > -0.4 * e.radius && along < e.radius * A.body[0] + p.radius && Math.abs(side) < e.radius * A.body[1] + p.radius;
+      if (!hit && e.rig.hornL) { // the lowered muzzle reaches ahead of the body during a charge
+        _a.copy(p.pos); _a.y += 0.15;
+        _b.copy(p.pos); _b.y += p.state === 'roll' ? 0.9 : p.height;
+        hit = segSegDist(e.rig.wBase, e.rig.wTip, _a, _b) < p.radius + 0.11 * e.rig.scale;
+      }
+    }
     else if (A.cone) hit = along > -0.3 && Math.hypot(rx - fx * A.cone.off, rz - fz * A.cone.off) < A.cone.r + p.radius;
     if (!hit) continue;
     if (A.body) { const sg = side >= 0 ? 1 : -1; _d.set(fx * 0.6 + fz * sg * 0.8, 0, fz * 0.6 - fx * sg * 0.8); } else _d.set(rx, 0, rz);

@@ -9,6 +9,24 @@ const V3 = THREE.Vector3;
 const _a = new V3(), _b = new V3(), _d = new V3(), _hit = new V3(), _p0 = new V3(), _p1 = new V3(), _g = new V3();
 const rand = (a, b) => a + Math.random() * (b - a);
 
+function sweptContact(fromA, toA, fromB, toB, u, radius) {
+  _a.lerpVectors(fromA, toA, u); _b.lerpVectors(fromB, toB, u);
+  return segSegDist(_a, _b, _p0, _p1) < radius;
+}
+
+function shieldContact(shield, radius) {
+  const strike = shield?.userData.strike;
+  if (!strike || !shield.visible || !shield.parent?.visible) return false;
+  shield.updateWorldMatrix(true, false);
+  const matrix = shield.matrixWorld, reach = radius + strike.thickness * _a.setFromMatrixScale(matrix).x;
+  return strike.segments.some(([start, end]) => segSegDist(_a.copy(start).applyMatrix4(matrix), _b.copy(end).applyMatrix4(matrix), _p0, _p1) < reach);
+}
+
+function rememberArm(prev, arm, hand) {
+  if (!prev) return;
+  prev.shoulder.copy(arm.shoulderPos); prev.elbow.copy(arm.elbowPos); prev.hand.copy(hand);
+}
+
 export const EDEF = {
   preta: {
     rig: 'preta', name: 'Preta', hp: 62, speed: 2.7, walk: 1.2, turn: 5.5, radius: 0.4, aggro: 9, poise: 20, tejas: 30, circle: [2.3, 3.4], hitR: 0.15, bounce: true,
@@ -51,11 +69,11 @@ export const EDEF = {
     ],
   },
   boss: {
-    rig: 'boss', name: 'Dhūmrākṣa, the Smoke-Eyed', hp: 800, speed: 3.1, walk: 1.5, turn: 3.6, radius: 1.15, aggro: 99, poise: 170, tejas: 1200, circle: [4.6, 6.2], hitR: 0.4, heavy: true, boss: true, trail: 0xff7a3a,
+    rig: 'boss', name: 'Dhūmrākṣa, the Smoke-Eyed', hp: 840, speed: 3.1, walk: 1.5, turn: 3.6, radius: 1.15, aggro: 99, poise: 170, tejas: 1200, circle: [4.6, 6.2], hitR: 0.4, heavy: true, boss: true, trail: 0xff7a3a,
     attacks: [
-      { id: 'sweep', dur: 1.8, act: [[0.77, 0.96]], dmg: 27, stam: 46, range: 4.9, track: 0.68, lunge: [[0.72, 0.93, 1.7]], cd: [1.0, 1.7], w: 2, kb: 6.5 },
-      { id: 'combo', dur: 2.55, act: [[0.77, 0.96], [1.47, 1.66]], dmg: 23, stam: 42, range: 4.9, track: 0.68, track2: [1.0, 1.42], lunge: [[0.72, 0.93, 1.7], [1.44, 1.63, 1.9]], cd: [1.1, 1.8], w: 2, kb: 6 },
-      { id: 'slam', dur: 2.35, act: [[1.07, 1.21]], dmg: 34, stam: 70, range: 5.0, track: 0.96, lunge: [[1.04, 1.19, 1.3]], aoe: { t: 1.19, r: 2.6, dmg: 20, stam: 50, at: 'tip', kb: 6 }, cd: [1.1, 1.8], w: 1.7, kb: 6, heavyHit: true },
+      { id: 'sweep', dur: 1.8, act: [[0.77, 0.96]], dmg: 27, stam: 46, range: 4.9, track: 0.4, lunge: [[0.72, 0.93, 0.95]], cd: [1.5, 2.15], w: 2, kb: 6.5 },
+      { id: 'combo', dur: 2.55, act: [[0.77, 0.96], [1.47, 1.66]], dmg: 23, stam: 42, range: 4.9, track: 0.4, track2: [1.0, 1.16], lunge: [[0.72, 0.93, 0.95], [1.44, 1.63, 1.1]], cd: [1.7, 2.3], w: 1.5, kb: 6 },
+      { id: 'slam', dur: 2.35, act: [[1.07, 1.21]], dmg: 34, stam: 70, range: 5.0, track: 0.68, lunge: [[1.04, 1.19, 0.85]], aoe: { t: 1.19, r: 2.6, dmg: 20, stam: 50, at: 'tip', kb: 6 }, cd: [1.4, 2.0], w: 1.7, kb: 6, heavyHit: true },
       { id: 'leap', dur: 2.3, act: [], range: 17, min: 7.5, track: 0.5, leap: [0.55, 1.15], air: [0.58, 1.1], aoe: { t: 1.15, r: 4.0, dmg: 30, stam: 70, at: 'self', kb: 7, heavyHit: true }, cd: [1.0, 1.6], w: 3.2 },
       { id: 'stomp', dur: 1.2, act: [], range: 2.9, track: 0.1, aoe: { t: 0.55, r: 3.1, dmg: 13, stam: 34, at: 'self', kb: 9 }, cd: [0.8, 1.3], w: 0, close: true },
       { id: 'wave', dur: 1.9, act: [[0.87, 1.0]], dmg: 24, stam: 44, range: 15, min: 4.5, track: 0.8, wave: 0.96, cd: [1.0, 1.6], w: 0, kb: 6, phase: 2 },
@@ -63,11 +81,11 @@ export const EDEF = {
   },
   // level 2 boss: a trident's reach, three thrusts for three heads, and in the second half bolts out of a clear sky
   trishira: {
-    rig: 'trishira', name: 'Triśiras, the Three-Headed', hp: 940, speed: 3.3, walk: 1.6, turn: 3.9, radius: 1.0, aggro: 99, poise: 180, tejas: 2000, circle: [5.0, 6.8], hitR: 0.34, heavy: true, boss: true, trail: 0x9fd0ff,
+    rig: 'trishira', name: 'Triśiras, the Three-Headed', hp: 900, speed: 3.3, walk: 1.6, turn: 3.9, radius: 1.0, aggro: 99, poise: 180, tejas: 2000, circle: [5.0, 6.8], hitR: 0.34, heavy: true, boss: true, trail: 0x9fd0ff,
     attacks: [
-      { id: 'thrust', dur: 1.7, act: [[0.74, 0.92]], dmg: 34, stam: 44, range: 6.6, track: 0.66, lunge: [[0.68, 0.88, 2.6]], cd: [0.9, 1.6], w: 2, kb: 7 },
-      { id: 'triple', dur: 3.0, act: [[0.7, 0.86], [1.3, 1.46], [2.05, 2.24]], dmg: 24, stam: 34, range: 6.2, track: 0.62, track2: [0.92, 1.24], track3: [1.5, 1.98], lunge: [[0.64, 0.82, 2.0], [1.24, 1.42, 1.7], [1.98, 2.2, 2.6]], cd: [1.2, 1.9], w: 1.8, kb: 5 },
-      { id: 'spin', dur: 2.2, act: [[0.94, 1.36]], dmg: 31, stam: 52, range: 4.4, track: 0.84, lunge: [[0.7, 0.9, 1.4]], spin: [0.94, 1.36, Math.PI * 2], cd: [1.0, 1.7], w: 1.7, kb: 8 },
+      { id: 'thrust', dur: 1.7, act: [[0.74, 0.92]], dmg: 31, stam: 44, range: 6.6, track: 0.66, lunge: [[0.68, 0.88, 2.6]], cd: [0.9, 1.6], w: 2, kb: 7 },
+      { id: 'triple', dur: 3.0, act: [[0.7, 0.86], [1.3, 1.46], [2.05, 2.24]], dmg: 22, stam: 34, range: 6.2, track: 0.62, track2: [0.92, 1.24], track3: [1.5, 1.98], lunge: [[0.64, 0.82, 2.0], [1.24, 1.42, 1.7], [1.98, 2.2, 2.6]], cd: [1.2, 1.9], w: 1.8, kb: 5 },
+      { id: 'spin', dur: 2.2, act: [[0.94, 1.36]], dmg: 29, stam: 52, range: 4.4, track: 0.84, lunge: [[0.7, 0.9, 1.4]], spin: [0.94, 1.36, Math.PI * 2], cd: [1.0, 1.7], w: 1.7, kb: 8 },
       { id: 'plunge', dur: 2.4, act: [], range: 16, min: 7.2, track: 0.55, leap: [0.6, 1.2], air: [0.62, 1.15], aoe: { t: 1.2, r: 3.7, dmg: 36, stam: 70, at: 'self', kb: 7, heavyHit: true }, cd: [1.0, 1.6], w: 3 },
       { id: 'butt', dur: 1.15, act: [], range: 2.8, track: 0.12, aoe: { t: 0.52, r: 3.0, dmg: 13, stam: 34, at: 'self', kb: 9 }, cd: [0.8, 1.3], w: 0, close: true },
       { id: 'bolts', dur: 2.7, act: [], range: 24, min: 4.5, track: 2.2, bolts: [0.85, 1.25, 1.65], cd: [1.3, 1.9], w: 0, phase: 2 },
@@ -109,6 +127,9 @@ export class Enemy {
     this.pos = new V3(); this.vel = new V3(); this.knock = new V3();
     this.pose = newPose(this.base); this.from = newPose(this.base); this.tgt = newPose(this.base);
     this.prevBase = new V3(); this.prevTip = new V3(); this.prevL0 = new V3(); this.prevL1 = new V3();
+    this.prevShaftBase = this.rig.wShaftBase ? new V3() : null;
+    this.prevArmR = this.rig.armR ? { shoulder: new V3(), elbow: new V3(), hand: new V3() } : null;
+    this.prevArmL = this.rig.armL ? { shoulder: new V3(), elbow: new V3(), hand: new V3() } : null;
     this.trail = this.def.trail ? new Trail(world.scene, this.def.trail) : null;
     this.strafe = Math.random() < 0.5 ? 1 : -1;
     this.reset();
@@ -378,19 +399,32 @@ export class Enemy {
     }
   }
   _hits(dist, dy) {
+    const A = this.cur, t = this.t;
+    if (this.trail && A.act.length && t >= A.act[0][0] - 0.06 && t <= A.act[A.act.length - 1][1] + 0.08) this.trail.push(this.rig.wBase, this.rig.wTip);
+    this._meleeHits(dist, dy);
+  }
+  _meleeHits(dist, dy) {
     const A = this.cur, t = this.t, rig = this.rig, w = this.w, p = w.player, d = this.def;
+    const shaft = rig.wShaftBaseOff != null;
     let liveIdx = -1;
     for (let i = 0; i < A.act.length; i++) if (t >= A.act[i][0] && t <= A.act[i][1]) liveIdx = i;
-    if (this.trail && A.act.length && t >= A.act[0][0] - 0.06 && t <= A.act[A.act.length - 1][1] + 0.08) this.trail.push(rig.wBase, rig.wTip);
     if (liveIdx >= 0 && !this.hitDone[liveIdx] && this.hadPrev && dist < 9 && Math.abs(dy) < 2.5) {
       const hand = A.hands ? A.hands[liveIdx] : 'R';
       _p0.copy(p.pos); _p0.y += 0.15; _p1.copy(p.pos); _p1.y += p.state === 'roll' ? 0.9 : p.height;
       let hit = false; const R = p.radius + d.hitR;
       for (let k = 1; k <= 4 && !hit; k++) {
         const u = k / 4;
-        if (hand !== 'L') { _a.lerpVectors(this.prevBase, rig.wBase, u); _b.lerpVectors(this.prevTip, rig.wTip, u); if (segSegDist(_a, _b, _p0, _p1, _hit) < R) hit = true; }
-        if (!hit && hand !== 'R') { _a.lerpVectors(this.prevL0, rig.handL, u); _b.lerpVectors(this.prevL1, rig.lTip, u); if (segSegDist(_a, _b, _p0, _p1, _hit) < R) hit = true; }
+        if (hand !== 'L') {
+          hit = sweptContact(this.prevBase, rig.wBase, this.prevTip, rig.wTip, u, R)
+            || (shaft && sweptContact(this.prevShaftBase, rig.wShaftBase, this.prevBase, rig.wBase, u, p.radius + 0.04 * rig.scale))
+            || this._armContact(this.prevArmR, rig.armR, rig.handR, u);
+        }
+        if (!hit && hand !== 'R') {
+          hit = sweptContact(this.prevL0, rig.handL, this.prevL1, rig.lTip, u, R)
+            || this._armContact(this.prevArmL, rig.armL, rig.handL, u);
+        }
       }
+      if (!hit && hand !== 'R') hit = shieldContact(rig.shield, p.radius);
       if (hit) {
         _d.set(p.pos.x - this.pos.x, 0, p.pos.z - this.pos.z).normalize();
         const parryable = !d.boss && !d.heavy && !d.quad && !A.heavyHit && !A.unblockable;
@@ -400,7 +434,18 @@ export class Enemy {
         if (res === 'hit' || res === 'dead') w.onPlayerHit(this, A);
       }
     }
-    this.prevBase.copy(rig.wBase); this.prevTip.copy(rig.wTip); this.prevL0.copy(rig.handL); this.prevL1.copy(rig.lTip); this.hadPrev = true;
+    this.prevBase.copy(rig.wBase); this.prevTip.copy(rig.wTip); this.prevL0.copy(rig.handL); this.prevL1.copy(rig.lTip);
+    if (shaft) this.prevShaftBase.copy(rig.wShaftBase);
+    rememberArm(this.prevArmR, rig.armR, rig.handR);
+    rememberArm(this.prevArmL, rig.armL, rig.handL);
+    this.hadPrev = true;
+  }
+  _armContact(prev, arm, hand, u) {
+    if (!prev) return false;
+    // Match the thickness of the skinned upper arm and forearm.
+    const size = this.rig.K.limb * this.rig.scale, radius = this.w.player.radius;
+    return sweptContact(prev.shoulder, arm.shoulderPos, prev.elbow, arm.elbowPos, u, radius + 0.07 * size)
+      || sweptContact(prev.elbow, arm.elbowPos, prev.hand, hand, u, radius + 0.05 * size);
   }
 
   _animate(dt, speed) {

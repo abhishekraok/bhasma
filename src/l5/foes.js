@@ -11,10 +11,10 @@ import * as THREE from 'three';
 import { Enemy, Boss, EDEF, BOSSES } from '../enemies.js';
 import { Rig, KINDS, ball, box, at, limb } from '../rig.js';
 import { EC, EB, sample, clip, R, P, stag } from '../anims.js';
-import { sat, smooth, angDiff, turnToward, yawOf, segSegDist } from '../util.js';
+import { sat, smooth, angDiff, turnToward, yawOf } from '../util.js';
 
 const V3 = THREE.Vector3;
-const _a = new V3(), _d = new V3(), _p0 = new V3(), _p1 = new V3(), _hit = new V3();
+const _a = new V3(), _d = new V3();
 export const TOUCH = 0.75;     // of the player's health bar, when the touch lands
 export const TURN_DMG = 0.06;  // of his own, when it is turned back on him (and he kneels, open, a while after)
 export const TURN_STUN = 4.0;  // seconds he kneels after burning himself
@@ -100,19 +100,19 @@ EC.bhasmasura = {
   swipe: clip([
     K(0.36, 'out', { hipYaw: -26, spYaw: -42, hdYaw: 50, hipY: -0.14, lAz: -66, lEl: 14, lR: 0.7, sAz: 0, sEl: 40, rAz: 70, rEl: -40, rR: 0.7, fLz: 0.24, fRz: -0.22 }),
     K(0.7, 'io', { spYaw: -48, lAz: -74 }),
-    K(0.78, 'in', { hipYaw: 0, spYaw: 0, hdYaw: 0, lAz: 20, lEl: 2, lR: 1.0, hipZ: 0.12, fLz: 0.44 }),
-    K(0.92, 'lin', { hipYaw: 16, spYaw: 50, hdYaw: -50, lAz: 112, lEl: -4, lR: 0.95 }),
+    K(0.78, 'in', { hipYaw: 0, spYaw: 0, spPitch: 26, hdYaw: 0, hipY: -0.39, lAz: 20, lEl: -35, lR: 1.0, hipZ: 0.23, fLz: 0.44 }),
+    K(0.92, 'lin', { hipYaw: 16, spYaw: 50, hdYaw: -50, lAz: 112, lEl: -35, lR: 0.95 }),
     K(1.1, 'out', { lAz: 122, lEl: -12 }), R(1.45, b),
   ], base),
   // the backhand, then the burning palm driven into your chest (a strike, not the touch)
   combo: clip([
     K(0.36, 'out', { hipYaw: -26, spYaw: -42, hdYaw: 50, hipY: -0.14, lAz: -66, lEl: 14, lR: 0.7, sAz: 0, sEl: 40, rAz: 70, rEl: -40, rR: 0.7, fLz: 0.24, fRz: -0.22 }),
     K(0.7, 'io', { spYaw: -48, lAz: -74 }),
-    K(0.78, 'in', { hipYaw: 0, spYaw: 0, hdYaw: 0, lAz: 20, lEl: 2, lR: 1.0, hipZ: 0.12, fLz: 0.44 }),
-    K(0.92, 'lin', { hipYaw: 16, spYaw: 50, hdYaw: -50, lAz: 112, lEl: -4, lR: 0.95 }),
-    K(1.2, 'io', { hipYaw: -24, spYaw: -36, hdYaw: 44, rAz: 112, rEl: 26, rR: 0.6, bAz: 150, bEl: 50, lAz: 40, lEl: -30, lR: 0.8, fLz: 0.2, fRz: -0.26, hipZ: -0.06 }),
+    K(0.78, 'in', { hipYaw: 0, spYaw: 0, spPitch: 26, hdYaw: 0, hipY: -0.39, lAz: 20, lEl: -35, lR: 1.0, hipZ: 0.23, fLz: 0.44 }),
+    K(0.92, 'lin', { hipYaw: 16, spYaw: 50, hdYaw: -50, lAz: 112, lEl: -35, lR: 0.95 }),
+    K(1.2, 'io', { hipYaw: -24, spYaw: -36, spPitch: 3, hdYaw: 44, hipY: -0.14, rAz: 112, rEl: 26, rR: 0.6, bAz: 150, bEl: 50, lAz: 40, lEl: -30, lR: 0.8, fLz: 0.2, fRz: -0.26, hipZ: -0.06 }),
     K(1.4, 'io', { rAz: 118, spYaw: -40 }),
-    K(1.48, 'snap', { hipYaw: 6, spYaw: 18, hdYaw: -14, spPitch: 18, hipY: -0.26, hipZ: 0.26, rAz: 4, rEl: -14, rR: 1.0, bAz: 0, bEl: -10, fRz: 0.34, fLz: -0.1 }),
+    K(1.48, 'snap', { hipYaw: 6, spYaw: 18, hdYaw: -14, spPitch: 26, hipY: -0.36, hipZ: 0.26, rAz: 4, rEl: -34, rR: 1.0, bAz: 0, bEl: -12, fRz: 0.34, fLz: -0.1 }),
     K(1.7, 'lin'), R(2.15, b),
   ], base),
   // the dancer's stamp: the foot raised high and brought down
@@ -296,31 +296,13 @@ class Bhasmasura extends Boss {
 
   // ---- the touch ----
   _hits(dist, dy) {
-    const A = this.cur, t = this.t, rig = this.rig, w = this.w, p = w.player, d = this.def;
+    const A = this.cur, t = this.t, rig = this.rig;
     if (A.touch) return this._touchHits(dy);
     if (this.trail && A.act.length) { // the trail follows whichever hand is striking
       let k = 0; while (k < A.act.length - 1 && t > A.act[k][1] + 0.08) k++;
       const a = A.act[k]; if (t >= a[0] - 0.06 && t <= a[1] + 0.08) { if ((A.hands ? A.hands[k] : 'R') === 'L') this.trail.push(rig.handL, rig.lTip); else this.trail.push(rig.wBase, rig.wTip); }
     }
-    let live = -1;
-    for (let i = 0; i < A.act.length; i++) if (t >= A.act[i][0] && t <= A.act[i][1]) live = i;
-    if (live >= 0 && !this.hitDone[live] && this.hadPrev && dist < 9 && Math.abs(dy) < 2.5) {
-      const hand = A.hands ? A.hands[live] : 'R';
-      _p0.copy(p.pos); _p0.y += 0.15; _p1.copy(p.pos); _p1.y += p.state === 'roll' ? 0.9 : p.height;
-      let hit = false; const Rr = p.radius + d.hitR;
-      for (let k = 1; k <= 4 && !hit; k++) {
-        const u = k / 4;
-        if (hand !== 'L') { _a.lerpVectors(this.prevBase, rig.wBase, u); _d.lerpVectors(this.prevTip, rig.wTip, u); if (segSegDist(_a, _d, _p0, _p1, _hit) < Rr) hit = true; }
-        if (!hit && hand !== 'R') { _a.lerpVectors(this.prevL0, rig.handL, u); _d.lerpVectors(this.prevL1, rig.lTip, u); if (segSegDist(_a, _d, _p0, _p1, _hit) < Rr) hit = true; }
-      }
-      if (hit) {
-        _d.set(p.pos.x - this.pos.x, 0, p.pos.z - this.pos.z).normalize();
-        const res = p.takeHit({ dmg: A.dmg * this.dmgK, stam: A.stam, dir: _d, kb: A.kb, heavy: !!A.heavyHit, from: this });
-        if (res !== 'dodged') this.hitDone[live] = true;
-        if (res === 'hit' || res === 'dead') w.onPlayerHit(this, A);
-      }
-    }
-    this.prevBase.copy(rig.wBase); this.prevTip.copy(rig.wTip); this.prevL0.copy(rig.handL); this.prevL1.copy(rig.lTip); this.hadPrev = true;
+    this._meleeHits(dist, dy);
   }
   // The reach covers a long lane in front of him. A roll that is inside the lane while its i-frames run turns the hand.
   _touchHits(dy) {

@@ -115,7 +115,7 @@ function bladeGeo(len, w0, w1, tip, thick) { // along +Z, edges ±Y
 }
 function makeWeapon(kind, M) {
   const g = new THREE.Group();
-  let len = 0.9, base = 0.15;
+  let len = 0.9, base = 0.15, shaftBase;
   const add = (m) => { m.castShadow = true; g.add(m); return m; };
   if (kind === 'khanda') {
     add(at(new THREE.Mesh(bladeGeo(0.82, 0.062, 0.1, 0.11, 0.012), M.steel), 0, 0, 0.1));
@@ -133,7 +133,7 @@ function makeWeapon(kind, M) {
     add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.02, 2.0, 6), M.dark), 0, 0, 0.45, Math.PI / 2));
     add(at(new THREE.Mesh(bladeGeo(0.36, 0.05, 0.09, 0.22, 0.012), M.steel), 0, 0, 1.44));
     add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.06, 6), M.gold), 0, 0, 1.42, Math.PI / 2));
-    len = 1.8; base = 0.7;
+    len = 1.8; base = 0.7; shaftBase = -0.55;
   } else if (kind === 'gada') {
     add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 1.0, 6), M.dark), 0, 0, 0.4, Math.PI / 2));
     const head = add(at(ball(0.21, M.steel, 1), 0, 0, 0.98)); head.scale.set(1, 1, 1.15);
@@ -142,7 +142,7 @@ function makeWeapon(kind, M) {
       add(at(box(0.03, 0.1, 0.3, M.gold), Math.cos(a) * 0.19, Math.sin(a) * 0.19, 0.98, 0, 0, a + Math.PI / 2));
     }
     add(at(new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.16, 6), M.gold), 0, 0, 1.26, Math.PI / 2));
-    len = 1.25; base = 0.55;
+    len = 1.25; base = 0.55; shaftBase = -0.1;
   } else if (kind === 'cleaver') { // the Smoke-Eyed's great khanda
     add(at(new THREE.Mesh(bladeGeo(1.3, 0.13, 0.26, 0.2, 0.022), M.steel), 0, 0, 0.14));
     add(at(box(0.05, 0.34, 0.05, M.gold), 0, 0, 0.13));
@@ -157,7 +157,7 @@ function makeWeapon(kind, M) {
     for (const sy of [-1, 1]) add(at(new THREE.Mesh(bladeGeo(0.38, 0.045, 0.06, 0.18, 0.012), M.steel), 0, sy * 0.235, 1.7, -sy * 0.14));
     for (const z of [0.2, 0.9, 1.3]) add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.05, 8), M.gold), 0, 0, z, Math.PI / 2));
     add(at(new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.16, 6), M.steel), 0, 0, -0.72, -Math.PI / 2));
-    len = 2.18; base = 0.35;
+    len = 2.18; base = 0.35; shaftBase = -0.8;
   } else if (kind === 'claws') {
     for (let i = -1; i <= 1; i++) add(at(new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.17, 4), M.bone), i * 0.028, -0.03, 0.09, Math.PI / 2));
     len = 0.3; base = -0.1;
@@ -165,14 +165,28 @@ function makeWeapon(kind, M) {
     len = 0.3; base = 0;
   }
   g.userData.len = len; g.userData.base = base;
+  if (shaftBase != null) g.userData.shaftBase = shaftBase;
   return g;
 }
 function makeShield(kind, M) {
   const g = new THREE.Group();
+  const strikeArc = (radius, angle, steps, thickness, rotate) => {
+    const points = Array.from({ length: steps + 1 }, (_, i) => {
+      const a = i * angle / steps;
+      const point = V().set(Math.cos(a) * radius, Math.sin(a) * radius, 0);
+      return rotate ? point.applyQuaternion(rotate) : point;
+    });
+    const segments = points.slice(1).map((point, i) => [points[i], point]);
+    g.userData.strike = { segments, thickness };
+    return points;
+  };
   if (kind === 'dhal') {
     const dome = new THREE.Mesh(new THREE.SphereGeometry(0.44, 12, 3, 0, Math.PI * 2, 0, 0.68), M.leather);
     dome.rotation.x = Math.PI / 2; dome.position.z = -0.343; dome.castShadow = true; g.add(dome);
     const rim = new THREE.Mesh(new THREE.TorusGeometry(0.277, 0.016, 5, 16), M.gold); g.add(rim);
+    const edge = strikeArc(0.277, Math.PI * 2, 8, 0.035);
+    const center = V().set(0, 0, 0.09);
+    for (const point of edge.slice(0, -1)) g.userData.strike.segments.push([center, point]);
     g.add(at(ball(0.05, M.gold, 0), 0, 0, 0.09));
     for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; g.add(at(ball(0.026, M.gold, 0), Math.cos(a) * 0.15, Math.sin(a) * 0.15, 0.066)); }
   } else if (kind === 'tall') {
@@ -182,6 +196,7 @@ function makeShield(kind, M) {
   } else if (kind === 'bow') {
     const arc = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.016, 5, 14, Math.PI * 0.9), M.dark);
     arc.rotation.set(0, Math.PI / 2, Math.PI * 0.55); arc.castShadow = true; g.add(arc);
+    strikeArc(0.5, Math.PI * 0.9, 10, 0.022, arc.quaternion);
   }
   return g;
 }
@@ -303,7 +318,7 @@ export class Rig {
         const ring = add(up, new THREE.Mesh(new THREE.TorusGeometry(0.069 * L, 0.012, 6, 18), M.gold), 0, -armU * 0.36, 0); ring.rotation.x = Math.PI / 2;
         add(fo, new THREE.Mesh(new THREE.CylinderGeometry(0.0435 * L, 0.038 * L, 0.058, 14), M.gold), 0, -armF + 0.075, 0);
       }
-      return { up, fo, hand };
+      return { up, fo, hand, shoulderPos: V(), elbowPos: V() };
     };
     this.armR = mkArm(-1); this.armL = mkArm(1);
     const mkLeg = (side) => {
@@ -349,6 +364,7 @@ export class Rig {
     // weapon & shield
     this.weapon = makeWeapon(K.weapon, M); this.armR.hand.add(this.weapon);
     this.wLen = this.weapon.userData.len; this.wBaseOff = this.weapon.userData.base;
+    this.wShaftBaseOff = this.weapon.userData.shaftBase;
     if (K.claws) { const c2 = makeWeapon('claws', M); c2.rotation.x = Math.PI / 2; this.armL.hand.add(c2); }
     if (K.shield) {
       this.shield = makeShield(K.shield, M);
@@ -364,6 +380,7 @@ export class Rig {
     }
 
     this.wBase = V(); this.wTip = V(); this.handR = V(); this.handL = V(); this.lTip = V(); this.bladeDir = V(0, 0, 1);
+    this.wShaftBase = V();
     this.headPos = V(); this.chestPos = V();
     this.flash = 0; this._flashOn = false;
     mergeJointMeshes(body); // rigid parts only: the skin hangs off the root
@@ -452,6 +469,7 @@ export class Rig {
     vT.copy(vS).addScaledVector(vDir, armLen * P.rR);
     vPole.set(-0.55, -0.7, -0.45).applyQuaternion(qBody);
     solve2(vS, vT, r.armU * ws, r.armF * ws, vPole, vE, vH);
+    r.armR.shoulderPos.copy(vS); r.armR.elbowPos.copy(vE);
     vHint.set(0, 0, 1).applyQuaternion(qBody);
     boneQuat(qA, _d.subVectors(vE, vS), vHint);
     r.armR.up.quaternion.copy(qInv.copy(qChest).invert()).multiply(qA);
@@ -464,6 +482,7 @@ export class Rig {
     r.handR.copy(vH);
     r.wBase.copy(vH).addScaledVector(r.bladeDir, r.wBaseOff * ws);
     r.wTip.copy(vH).addScaledVector(r.bladeDir, r.wLen * ws);
+    if (r.wShaftBaseOff != null) r.wShaftBase.copy(vH).addScaledVector(r.bladeDir, r.wShaftBaseOff * ws);
 
     // ---- left arm + shield ----
     r.armL.up.getWorldPosition(vS);
@@ -471,6 +490,7 @@ export class Rig {
     vT.copy(vS).addScaledVector(vDir, armLen * P.lR);
     vPole.set(0.55, -0.7, -0.45).applyQuaternion(qBody);
     solve2(vS, vT, r.armU * ws, r.armF * ws, vPole, vE, vH);
+    r.armL.shoulderPos.copy(vS); r.armL.elbowPos.copy(vE);
     boneQuat(qA, _d.subVectors(vE, vS), vHint);
     r.armL.up.quaternion.copy(qInv.copy(qChest).invert()).multiply(qA);
     vF.subVectors(vH, vE);

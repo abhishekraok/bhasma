@@ -78,7 +78,7 @@ class MundaRig extends Rig {
     for (const z of [1.02, 1.32]) for (let i = 0; i < 6; i++) { const a = (i / 6) * PI * 2 + z * 3, c = add(new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.12, 4), M.steel)); c.position.set(Math.cos(a) * (0.1 + (z - 0.8) * 0.08), Math.sin(a) * (0.1 + (z - 0.8) * 0.08), z); c.rotation.z = a - PI / 2; }
     add(at(new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.16, 8), M.gold), 0, 0, 1.6, PI / 2));
     mergeJointMeshes(g);
-    this.armR.hand.add(g); this.weapon = g; this.wLen = 1.62; this.wBaseOff = 0.8;
+    this.armR.hand.add(g); this.weapon = g; this.wLen = 1.68; this.wBaseOff = 0.8; this.wShaftBaseOff = -0.2;
     for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.016, 12), M.gold); e.rotation.z = PI / 2; e.position.set(sx * 0.122, 0.06, 0); e.castShadow = true; this.head.add(e); } // ear discs
     const tl = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.012, 0.012), M.cloth2); tl.position.set(0, 0.17, 0.115); this.head.add(tl); // a line of red across the brow
   }
@@ -183,15 +183,15 @@ const big = (b) => ({ // what both share: falling, rising, roaring, reeling
       { t: 0.55, e: 'out', spPitch: -20, hipY: -0.05, hipYaw: 0, spYaw: 0, hdYaw: 0, rAz: 18, rEl: 108, rR: 0.86, bAz: 8, bEl: 152, lAz: 10, lEl: 98, lR: 0.82 },
       { t: 0.96, e: 'io', spPitch: -26, rEl: 116, bEl: 164, lEl: 106 },
       { t: 1.04, e: 'in', spPitch: 6, rEl: 60, rR: 1, bEl: 60, lEl: 50, hipZ: 0.12 },
-      { t: 1.13, e: 'lin', spPitch: 34, hipY: -0.32, hipZ: 0.26, rAz: 5, rEl: -22, bAz: 0, bEl: -24, lAz: 5, lEl: -26, lR: 0.9, fLz: 0.45 },
+      { t: 1.13, e: 'lin', spPitch: 42, hipY: -0.38, hipZ: 0.26, rAz: -16, rEl: -42, bAz: 0, bEl: -22, lAz: 5, lEl: -32, lR: 0.9, fLz: 0.45 },
       { t: 1.7, e: 'out', rEl: -26, bEl: -30 },
       R(2.3, bM),
     ], { base: bM }),
     sweep: clip([
       { t: 0.42, e: 'out', hipYaw: -32, spYaw: -48, hdYaw: 72, hipY: -0.16, rAz: 118, rEl: 10, rR: 0.86, bAz: 168, bEl: 14, lAz: -18, lEl: -2, lR: 0.62 },
       { t: 0.82, e: 'io', spYaw: -56, rAz: 126 },
-      { t: 0.92, e: 'in', hipYaw: 0, spYaw: 10, hdYaw: -10, rAz: 12, rEl: 0, rR: 1, bAz: 8, bEl: 0, hipZ: 0.12, fLz: 0.42 },
-      { t: 1.04, e: 'lin', hipYaw: 16, spYaw: 56, hdYaw: -60, rAz: -66, rEl: -6, bAz: -116, bEl: -6 },
+      { t: 0.92, e: 'in', hipYaw: 0, spYaw: 10, spPitch: 24, hdYaw: -10, hipY: -0.4, rAz: 12, rEl: -36, rR: 1, bAz: 8, bEl: -7, hipZ: 0.22, fLz: 0.42 },
+      { t: 1.04, e: 'lin', hipYaw: 16, spYaw: 56, hdYaw: -60, rAz: -66, rEl: -32, bAz: -116, bEl: -12 },
       { t: 1.45, e: 'out', rAz: -80, bAz: -150 },
       R(2.1, bM),
     ], { base: bM }),
@@ -222,7 +222,7 @@ const big = (b) => ({ // what both share: falling, rising, roaring, reeling
 }
 
 // ---------------- numbers ----------------
-// They arrive at a level-15 player: 268 health, damage x1.7. Caṇḍa's cuts take about a seventh each and come in twos
+// They arrive at a level-15 player: 268 health, damage x1.7. Caṇḍa's cuts take under a tenth each and come in twos
 // and threes; Muṇḍa's blows a quarter; the quake, the one he raises the club over his head for (the stone glows in a
 // ring where it will break), a little over a quarter. Between them
 // they carry about 2100 health: less than one boss of this level would, because there are two of them to watch.
@@ -230,7 +230,7 @@ EDEF.munda = {
   rig: 'munda', name: 'Caṇḍa and Muṇḍa', hp: 1100, speed: 2.7, walk: 1.3, turn: 3.1, radius: 1.25, aggro: 99, poise: 260, tejas: 3600,
   circle: [4.8, 6.6], hitR: 0.42, heavy: true, boss: true, trail: 0xffa860, voice: [40, true],
   attacks: [
-    { id: 'smash', dur: 2.3, act: [[1.0, 1.14]], dmg: 76, stam: 60, range: 5.4, track: 0.92, lunge: [[0.98, 1.12, 1.3]], aoe: { t: 1.14, r: 2.6, dmg: 38, stam: 50, at: 'tip', kb: 6 }, cd: [1.2, 1.9], w: 2, kb: 7, heavyHit: true },
+    { id: 'smash', dur: 2.3, act: [[1.0, 1.19]], dmg: 76, stam: 60, range: 5.4, track: 0.92, lunge: [[0.98, 1.12, 1.3]], aoe: { t: 1.14, r: 2.6, dmg: 38, stam: 50, at: 'tip', kb: 6 }, cd: [1.2, 1.9], w: 2, kb: 7, heavyHit: true },
     { id: 'sweep', dur: 2.1, act: [[0.88, 1.08]], dmg: 64, stam: 52, range: 5.2, track: 0.8, lunge: [[0.84, 1.04, 1.2]], cd: [1.1, 1.8], w: 2, kb: 8 },
     { id: 'quake', dur: 3.05, act: [], range: 5.0, track: 1.1, aoe: { t: 1.7, r: 5.0, dmg: 75, stam: 90, at: 'self', kb: 9, heavyHit: true }, cd: [1.4, 2.0], w: 1.3, ring: 0.6 },
     { id: 'stomp', dur: 1.25, act: [], range: 3.0, track: 0.1, aoe: { t: 0.6, r: 3.3, dmg: 30, stam: 40, at: 'self', kb: 9 }, cd: [0.9, 1.4], w: 0, close: true },
@@ -241,8 +241,8 @@ EDEF.canda = {
   rig: 'canda', name: 'Caṇḍa', hp: 980, speed: 5.0, walk: 2.3, turn: 6.5, radius: 0.62, aggro: 99, poise: 220, tejas: 900,
   circle: [3.0, 4.6], hitR: 0.2, heavy: true, trail: 0xffe2a8, voice: [92, true],
   attacks: [
-    { id: 'twin', dur: 1.35, act: [[0.5, 0.62], [0.76, 0.88]], hands: ['R', 'L'], dmg: 37, stam: 34, range: 3.4, track: 0.46, track2: [0.62, 0.74], lunge: [[0.46, 0.6, 1.2], [0.72, 0.86, 1.0]], cd: [0.9, 1.5], w: 2.2, kb: 4 },
-    { id: 'flurry', dur: 1.9, act: [[0.42, 0.52], [0.7, 0.8], [1.0, 1.14]], hands: ['R', 'L', 'R'], dmg: 32, stam: 28, range: 3.2, track: 0.38, track2: [0.52, 0.66], track3: [0.8, 0.96], lunge: [[0.38, 0.5, 0.9], [0.66, 0.78, 0.9], [0.96, 1.1, 1.2]], cd: [1.0, 1.6], w: 1.8, kb: 4 },
+    { id: 'twin', dur: 1.35, act: [[0.5, 0.62], [0.76, 0.88]], hands: ['R', 'L'], dmg: 25, stam: 34, range: 3.4, track: 0.46, track2: [0.62, 0.74], lunge: [[0.46, 0.6, 1.2], [0.72, 0.86, 1.0]], cd: [1.1, 1.7], w: 2.2, kb: 4 },
+    { id: 'flurry', dur: 1.9, act: [[0.42, 0.52], [0.7, 0.8], [1.0, 1.14]], hands: ['R', 'L', 'R'], dmg: 22, stam: 28, range: 3.2, track: 0.38, track2: [0.52, 0.66], track3: [0.8, 0.96], lunge: [[0.38, 0.5, 0.9], [0.66, 0.78, 0.9], [0.96, 1.1, 1.2]], cd: [1.2, 1.8], w: 1.8, kb: 4 },
     { id: 'dash', dur: 1.55, act: [[0.6, 0.84]], hands: ['B'], dmg: 45, stam: 46, range: 9.5, min: 4.2, track: 0.5, lunge: [[0.56, 0.82, 6.5]], cd: [0.9, 1.5], w: 2.4, kb: 6 },
     { id: 'disc', dur: 2.7, act: [[1.0, 1.1]], thrown: true, release: 0.62, dmg: 44, stam: 40, range: 22, min: 6, track: 0.6, cd: [1.0, 1.6], w: 2.6, kb: 4 },
     { id: 'whirl', dur: 2.3, act: [[0.72, 1.17], [1.17, 1.62]], hands: ['B', 'B'], dmg: 36, stam: 40, range: 6.5, track: 0.7, spin: [0.72, 1.62, Math.PI * 4], whirl: [0.72, 1.62, 4.5], cd: [1.0, 1.6], w: 2.6, kb: 5, phase: 2 },

@@ -91,14 +91,14 @@ export class ElephantRig {
       add(ear, ball, M.paint, sx * 0.1, -0.08, -0.3, 0, 0, 0, 0.02, 0.36, 0.26);
     }
     // tusks: out from under the lip, forward and up, capped in iron points
-    const tuskTip = [];
+    this.tusks = [];
     for (const sx of [-1, 1]) {
       const g = G(head, sx * 0.24, -0.46, 0.6); g.rotation.set(2.0, 0, -sx * 0.22); // out of the jaw, forward and down, then (g2) curving up
-      const t1 = add(g, new THREE.CylinderGeometry(0.06, 0.1, 0.9, 8), M.tusk, 0, 0.45, 0);
+      add(g, new THREE.CylinderGeometry(0.06, 0.1, 0.9, 8), M.tusk, 0, 0.45, 0);
       const g2 = G(g, 0, 0.9, 0); g2.rotation.set(-0.6, 0, 0);
       add(g2, new THREE.CylinderGeometry(0.03, 0.06, 0.5, 8), M.tusk, 0, 0.25, 0);
       add(g2, new THREE.ConeGeometry(0.04, 0.24, 6), M.iron, 0, 0.6, 0);
-      tuskTip.push(G(g2, 0, 0.7, 0)); void t1;
+      this.tusks.push({ base: g, bend: g2, tip: G(g2, 0, 0.7, 0) });
     }
     // the trunk: four lengths, each a group, hanging from below the brow
     const seg = [], lens = [0.5, 0.45, 0.42, 0.4], rads = [[0.22, 0.18], [0.18, 0.14], [0.14, 0.1], [0.1, 0.065]];
@@ -125,7 +125,7 @@ export class ElephantRig {
     this.legs = { fl: leg(0.55, this.zF), fr: leg(-0.55, this.zF), bl: leg(0.55, this.zR), br: leg(-0.55, this.zR) };
 
     // points the game reads back each frame
-    this.rTusk = G(head, 0, -0.5, 0.9); this.rTL = tuskTip[1]; this.rTR = tuskTip[0];
+    this.rTusk = G(head, 0, -0.5, 0.9);
     this.rHead = G(head, 0, 0.3, 0.3); this.rChest = G(body, 0, 2.7, 0.6); this.rHump = G(body, 0, 3.0, 0.4); this.rRump = G(body, 0, 2.7, -1.2);
     this.wBase = new V3(); this.wTip = new V3(); this.tuskL = new V3(); this.tuskR = new V3(); this.handL = new V3(); this.lTip = new V3();
     this.headPos = new V3(); this.chestPos = new V3(); this.hump = new V3(); this.rump = new V3(); this.trunkMid = new V3();
@@ -156,11 +156,22 @@ export class ElephantRig {
     L.bl.up.rotation.x = cR - P.bl * D; L.bl.lo.rotation.x = P.blb * D;
     L.br.up.rotation.x = cR - P.br * D; L.br.lo.rotation.x = P.brb * D;
     this.root.updateMatrixWorld(true);
-    this.rTusk.getWorldPosition(this.wBase); this.rTip.getWorldPosition(this.wTip); this.rTL.getWorldPosition(this.tuskL); this.rTR.getWorldPosition(this.tuskR);
+    this.rTusk.getWorldPosition(this.wBase); this.rTip.getWorldPosition(this.wTip);
+    this.tusks[1].tip.getWorldPosition(this.tuskL); this.tusks[0].tip.getWorldPosition(this.tuskR);
     this.trunk[2].getWorldPosition(this.trunkMid);
     this.rHead.getWorldPosition(this.headPos); this.rChest.getWorldPosition(this.chestPos); this.rHump.getWorldPosition(this.hump); this.rRump.getWorldPosition(this.rump);
     L.fl.foot.getWorldPosition(this.handL); this.lTip.copy(this.handL);
     this.rider.apply(this.RP);
+  }
+  tusksTouch(p) {
+    _p0.copy(p.pos); _p0.y += 0.15;
+    _p1.copy(p.pos); _p1.y += p.state === 'roll' ? 0.9 : p.height;
+    for (const { base, bend, tip } of this.tusks) {
+      bend.getWorldPosition(_b);
+      if (segSegDist(base.getWorldPosition(_a), _b, _p0, _p1) < p.radius + 0.1
+        || segSegDist(_b, tip.getWorldPosition(_a), _p0, _p1) < p.radius + 0.06) return true;
+    }
+    return false;
   }
   updateFlash(dt) {
     if (this.flash > 0 || this._flashOn) {
@@ -292,7 +303,7 @@ function riderPose(e, dt) {
   e.rig.jav.visible = !((e.state === 'attack' && e.cur.jav && e.cur.jav.some((tj) => e.t > tj && e.t < tj + 0.38)) || (e.rThrow != null && e.rThrow > 0.6 && e.rThrow < 0.98));
 }
 
-// What the elephant's attacks touch. Tusks and trunk reach a patch in front of the head; a run hits whatever is in its lane.
+// A running elephant's tusks extend ahead of its body lane.
 function elephantHits(e, dist, dy) {
   const A = e.cur, t = e.t, w = e.w, p = w.player, dt = e._dt || 1 / 60;
   const fx = Math.sin(e.yaw), fz = Math.cos(e.yaw), rx = p.pos.x - e.pos.x, rz = p.pos.z - e.pos.z, along = rx * fx + rz * fz, side = rx * fz - rz * fx;
@@ -312,7 +323,8 @@ function elephantHits(e, dist, dy) {
   for (let i = 0; i < A.act.length; i++) {
     const a = A.act[i]; if (t < a[0] || t > a[1] || e.hitDone[i] || Math.abs(dy) > 2.6) continue;
     let hit = false;
-    if (A.body) hit = along > -0.4 * e.radius && along < e.radius * A.body[0] + p.radius && Math.abs(side) < e.radius * A.body[1] + p.radius;
+    if (A.body) hit = (along > -0.4 * e.radius && along < e.radius * A.body[0] + p.radius && Math.abs(side) < e.radius * A.body[1] + p.radius)
+      || e.rig.tusksTouch(p);
     else if (A.cone) hit = along > 0 && Math.hypot(rx - fx * A.cone.off, rz - fz * A.cone.off) < A.cone.r + p.radius;
     if (!hit) continue;
     if (A.body) { const sg = side >= 0 ? 1 : -1; _d.set(fx * 0.6 + fz * sg * 0.8, 0, fz * 0.6 - fx * sg * 0.8); }

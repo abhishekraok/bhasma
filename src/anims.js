@@ -304,11 +304,12 @@ export const EC = {
   },
   boss: (() => {
     const b = B.boss;
+    // He drops into the cut so the forearm passes at the player's height.
     const sweepKeys = [
       { t: 0.35, e: 'out', hipYaw: -36, spYaw: -50, hdYaw: 80, hipY: -0.17, rAz: 120, rEl: 10, rR: 0.85, bAz: 170, bEl: 12, lAz: -10, lEl: -10, lR: 0.6 },
       { t: 0.72, e: 'io', spYaw: -58, rAz: 128, bAz: 178 },
-      { t: 0.82, e: 'in', hipYaw: 0, spYaw: 6, hdYaw: -6, rAz: 20, rEl: -4, rR: 1, bAz: 15, bEl: -4, hipZ: 0.14, fLz: 0.45 },
-      { t: 0.94, e: 'lin', hipYaw: 18, spYaw: 58, hdYaw: -64, rAz: -66, rEl: -12, bAz: -118, bEl: -12 },
+      { t: 0.82, e: 'in', hipYaw: 0, spYaw: 6, spPitch: 20, hdYaw: -6, hipY: -0.37, rAz: 20, rEl: -32, rR: 1, bAz: 15, bEl: -5, hipZ: 0.21, fLz: 0.45 },
+      { t: 0.94, e: 'lin', hipYaw: 18, spYaw: 58, hdYaw: -64, rAz: -66, rEl: -30, bAz: -118, bEl: -12 },
     ];
     return {
       stag: stag(b), death: clip([
@@ -330,10 +331,10 @@ export const EC = {
       sweep: clip([...sweepKeys, { t: 1.28, e: 'out', rAz: -80, bAz: -150, bEl: -20 }, R(1.8, b)], { base: b }),
       combo: clip([
         ...sweepKeys,
-        { t: 1.26, e: 'out', hipYaw: 20, spYaw: 64, hdYaw: -70, rAz: -84, rEl: 6, rR: 0.8, bAz: -160, bEl: 10 },
+        { t: 1.26, e: 'out', hipYaw: 20, spYaw: 64, spPitch: 0, hdYaw: -70, hipY: -0.17, rAz: -84, rEl: 6, rR: 0.8, bAz: -160, bEl: 10 },
         { t: 1.44, e: 'io', spYaw: 68, rAz: -88 },
-        { t: 1.52, e: 'in', hipYaw: 0, spYaw: 0, hdYaw: 0, rAz: 10, rEl: 0, rR: 1, bAz: 5, bEl: 0, hipZ: 0.24, fRz: 0.3 },
-        { t: 1.64, e: 'lin', hipYaw: -20, spYaw: -54, hdYaw: 70, rAz: 90, rEl: -6, bAz: 125, bEl: -6 },
+        { t: 1.52, e: 'in', hipYaw: 0, spYaw: 0, spPitch: 20, hdYaw: 0, hipY: -0.37, rAz: 10, rEl: -32, rR: 1, bAz: 5, bEl: -5, hipZ: 0.24, fRz: 0.3 },
+        { t: 1.64, e: 'lin', hipYaw: -20, spYaw: -54, hdYaw: 70, rAz: 90, rEl: -30, bAz: 125, bEl: -12 },
         { t: 1.98, e: 'out', rAz: 104, bAz: 150 },
         R(2.55, b),
       ], { base: b }),
@@ -341,7 +342,7 @@ export const EC = {
         { t: 0.5, e: 'out', spPitch: -20, hipY: -0.06, hipYaw: 0, spYaw: 0, hdYaw: 0, rAz: 18, rEl: 105, rR: 0.85, bAz: 8, bEl: 150, lAz: 10, lEl: 95, lR: 0.8 },
         { t: 1.02, e: 'io', spPitch: -26, rEl: 116, bEl: 164, lEl: 105 },
         { t: 1.1, e: 'in', spPitch: 6, rEl: 60, rR: 1, bEl: 60, lEl: 50, hipZ: 0.12 },
-        { t: 1.18, e: 'lin', spPitch: 42, hipY: -0.32, hipZ: 0.25, rAz: 5, rEl: -32, bAz: 0, bEl: -50, lAz: 5, lEl: -35, lR: 0.9, fLz: 0.45 },
+        { t: 1.18, e: 'lin', spPitch: 42, hipY: -0.38, hipZ: 0.25, rAz: -16, rEl: -40, bAz: 0, bEl: -22, lAz: 5, lEl: -35, lR: 0.9, fLz: 0.45 },
         { t: 1.7, e: 'out' },
         R(2.35, b),
       ], { base: b }),
@@ -369,7 +370,8 @@ export const EC = {
       wave: clip([
         { t: 0.4, e: 'out', hipYaw: -30, spYaw: -40, hdYaw: 64, hipY: -0.3, spPitch: 20, rAz: 100, rEl: -50, rR: 0.9, bAz: 165, bEl: -40, lAz: 0, lEl: -10, lR: 0.6 },
         { t: 0.78, e: 'io', spYaw: -46, rAz: 108, bAz: 172 },
-        { t: 0.88, e: 'in', hipYaw: 0, spYaw: 10, hdYaw: -10, hipY: -0.26, rAz: 20, rEl: -50, rR: 1, bAz: 5, bEl: -50, hipZ: 0.16, fLz: 0.45 },
+        { t: 0.855, e: 'in', hipYaw: 0, spYaw: 10, spPitch: 24, hdYaw: -10, hipX: 0.025, hipY: -0.36, rAz: -23, rEl: -50, rR: 1, bAz: 5, bEl: -50, hipZ: 0.16, fLz: 0.45 },
+        { t: 0.905, e: 'lin', spYaw: 15, spPitch: 12.5, hdYaw: -15, hipX: 0, hipY: -0.22, rAz: 12.5, rEl: -22.5, bAz: -1.25, bEl: -12.5 },
         { t: 0.98, e: 'lin', spYaw: 30, spPitch: -10, hipY: -0.1, hdYaw: -30, rAz: -10, rEl: 60, bAz: -20, bEl: 100 },
         { t: 1.35, e: 'out', rAz: -20, rEl: 80, bAz: -30, bEl: 130 },
         R(1.9, b),
@@ -385,7 +387,7 @@ export const EC = {
 {
   const b = B.trishira, base = { base: b };
   const draw = (t, e = 'out') => ({ t, e, hipYaw: -46, spYaw: -36, hdYaw: 76, hipY: -0.22, hipZ: -0.14, spPitch: 8, rAz: 106, rEl: -16, rR: 0.52, bAz: 6, bEl: -12, lAz: -6, lEl: -10, lR: 0.92, fLz: 0.2, fRz: -0.2 });
-  const stab = (t, reach = 0.3) => ({ t, e: 'snap', hipYaw: 6, spYaw: 26, hdYaw: -24, hipY: -0.3, hipZ: reach, spPitch: 22, rAz: 6, rEl: -30, rR: 1.0, bAz: 0, bEl: -17, fLz: 0.62, lAz: 34, lEl: -44, lR: 0.6 });
+  const stab = (t, reach = 0.3) => ({ t, e: 'snap', hipYaw: 6, spYaw: 26, hdYaw: -24, hipY: -0.39, hipZ: reach, spPitch: 28, rAz: 6, rEl: -38, rR: 1.0, bAz: 0, bEl: -12, fLz: 0.62, lAz: 34, lEl: -44, lR: 0.6 });
   const stand = { hipY: -0.04, hipYaw: 0, spYaw: 0, hdYaw: 0, spPitch: 2, hdPitch: 16, fLz: 0.04, fRz: -0.04, fLx: 0.2, fRx: -0.2, rAz: 62, rEl: -34, rR: 0.74, bAz: 0, bEl: 88, lAz: 22, lEl: -66, lR: 0.86 };
   const C0 = EC.boss;
   EC.trishira = {
@@ -419,7 +421,7 @@ export const EC = {
     spin: clip([ // trident swung out level, then the whole body goes round once
       { t: 0.4, e: 'out', hipYaw: -30, spYaw: -40, hdYaw: 60, hipY: -0.3, spPitch: 14, rAz: 124, rEl: -22, rR: 0.86, bAz: 150, bEl: -10, lAz: -20, lEl: -8, lR: 0.7, fLx: 0.3, fRx: -0.3 },
       { t: 0.86, e: 'io', spYaw: -48, rAz: 132 },
-      { t: 0.96, e: 'in', hipYaw: 0, spYaw: 0, hdYaw: 0, rAz: 84, rEl: -30, rR: 1.0, bAz: 88, bEl: -13, lAz: 80, lEl: -4, lR: 0.9 },
+      { t: 0.96, e: 'in', hipYaw: 0, spYaw: 0, hdYaw: 0, hipY: -0.4, rAz: 84, rEl: -42, rR: 1.0, bAz: 88, bEl: -8, lAz: 80, lEl: -4, lR: 0.9 },
       { t: 1.36, e: 'lin' },
       { t: 1.62, e: 'out', hipYaw: 14, spYaw: 40, hdYaw: -40, rAz: 20, rEl: -30, bAz: -30, bEl: -12, lAz: 30, lEl: -40, lR: 0.8 },
       R(2.2, b),

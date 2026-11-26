@@ -47,9 +47,9 @@ const KB = EB.mahisha = P({ hipYaw: -18, spYaw: -8, hdYaw: 22, hipY: -0.08, fLx:
   const stand = { hipY: -0.03, hipYaw: 0, spYaw: 0, hdYaw: 0, spPitch: 2, hdPitch: 10, fLz: 0.06, fRz: -0.06, fLx: 0.2, fRx: -0.2, rAz: 14, rEl: -62, rR: 0.62, bAz: 0, bEl: -86, lAz: 14, lEl: -58, lR: 0.6, sAz: 70, sEl: 0 };
   const sweep = [
     { t: 0.35, e: 'out', hipYaw: -36, spYaw: -50, hdYaw: 70, hipY: -0.17, rAz: 120, rEl: 10, rR: 0.85, bAz: 170, bEl: 12, lAz: -10, lEl: 4, lR: 0.6 },
-    { t: 0.72, e: 'io', spYaw: -58, rAz: 128, bAz: 178 },
-    { t: 0.82, e: 'in', hipYaw: 0, spYaw: 6, hdYaw: -6, rAz: 20, rEl: -6, rR: 1, bAz: 15, bEl: -8, hipZ: 0.14, fLz: 0.45 },
-    { t: 0.94, e: 'lin', hipYaw: 18, spYaw: 58, hdYaw: -64, rAz: -66, rEl: -14, bAz: -118, bEl: -14 },
+    { t: 0.97, e: 'io', spYaw: -58, rAz: 128, bAz: 178 },
+    { t: 1.07, e: 'in', hipYaw: 0, spYaw: 6, spPitch: 20, hdYaw: -6, hipY: -0.35, rAz: 20, rEl: -34, rR: 1, bAz: 15, bEl: -8, hipZ: 0.2, fLz: 0.45 },
+    { t: 1.19, e: 'lin', hipYaw: 18, spYaw: 58, hdYaw: -64, rAz: -66, rEl: -30, bAz: -118, bEl: -14 },
   ];
   EC.mahisha = {
     stag: stag(b),
@@ -86,24 +86,24 @@ const KB = EB.mahisha = P({ hipYaw: -18, spYaw: -8, hdYaw: 22, hipY: -0.08, fLx:
       R(1.6, b),
     ], base),
     cut: clip([...sweep,
-      { t: 1.26, e: 'out', hipYaw: 20, spYaw: 64, hdYaw: -70, rAz: -84, rEl: 6, rR: 0.8, bAz: -160, bEl: 10 },
-      { t: 1.44, e: 'io', spYaw: 68, rAz: -88 },
-      { t: 1.52, e: 'in', hipYaw: 0, spYaw: 0, hdYaw: 0, rAz: 10, rEl: -4, rR: 1, bAz: 5, bEl: -6, hipZ: 0.24, fRz: 0.3 },
-      { t: 1.64, e: 'lin', hipYaw: -20, spYaw: -54, hdYaw: 70, rAz: 90, rEl: -8, bAz: 125, bEl: -8 },
-      { t: 1.98, e: 'out', rAz: 104, bAz: 150 },
-      R(2.55, b),
+      { t: 1.51, e: 'out', hipYaw: 20, spYaw: 64, spPitch: 2, hdYaw: -70, hipY: -0.17, rAz: -84, rEl: 6, rR: 0.8, bAz: -160, bEl: 10 },
+      { t: 1.69, e: 'io', spYaw: 68, rAz: -88 },
+      { t: 1.77, e: 'in', hipYaw: 0, spYaw: 0, spPitch: 22, hdYaw: 0, hipY: -0.36, rAz: 10, rEl: -34, rR: 1, bAz: 5, bEl: -8, hipZ: 0.24, fRz: 0.3 },
+      { t: 1.89, e: 'lin', hipYaw: -20, spYaw: -54, hdYaw: 70, rAz: 90, rEl: -30, bAz: 125, bEl: -12 },
+      { t: 2.23, e: 'out', rAz: 104, bAz: 150 },
+      R(2.8, b),
     ], base),
     thrust: clip([
       { t: 0.34, e: 'out', hipYaw: -46, spYaw: -36, hdYaw: 76, hipY: -0.22, hipZ: -0.14, spPitch: 8, rAz: 106, rEl: -14, rR: 0.5, bAz: 6, bEl: -10, lAz: -16, lEl: 6, lR: 0.7, fLz: 0.2, fRz: -0.2 },
       { t: 0.68, e: 'io', hipZ: -0.18, rAz: 114, rR: 0.54 },
-      { t: 0.79, e: 'snap', hipYaw: 6, spYaw: 26, hdYaw: -24, hipY: -0.3, hipZ: 0.32, spPitch: 18, rAz: 6, rEl: -22, rR: 1.0, bAz: 0, bEl: -20, fLz: 0.62, lAz: 34, lEl: -40, lR: 0.6 },
+      { t: 0.79, e: 'snap', hipYaw: 6, spYaw: 26, hdYaw: -24, hipY: -0.38, hipZ: 0.32, spPitch: 26, rAz: 6, rEl: -38, rR: 1.0, bAz: 0, bEl: -13, fLz: 0.62, lAz: 34, lEl: -40, lR: 0.6 },
       { t: 1.12, e: 'lin' },
       R(1.8, b),
     ], base),
     bash: clip([ // the shield driven into you
       { t: 0.3, e: 'out', hipYaw: 10, spYaw: 34, hdYaw: -20, hipY: -0.16, hipZ: -0.1, lAz: 46, lEl: 4, lR: 0.42, sAz: 10, sEl: 6, rAz: 70, rEl: -30, rR: 0.7, bAz: 60, bEl: 10 },
       { t: 0.44, e: 'io', spYaw: 38 },
-      { t: 0.52, e: 'snap', hipYaw: -24, spYaw: -30, hdYaw: 24, hipY: -0.22, hipZ: 0.3, lAz: -14, lEl: 2, lR: 1.0, sAz: -4, sEl: 4, fLz: 0.55 },
+      { t: 0.52, e: 'snap', hipYaw: -24, spYaw: -30, spPitch: 22, hdYaw: 24, hipY: -0.34, hipZ: 0.3, lAz: -14, lEl: -34, lR: 1.0, sAz: -4, sEl: 4, fLz: 0.55 },
       { t: 0.8, e: 'lin' },
       R(1.25, b),
     ], base),
@@ -121,8 +121,6 @@ const KB = EB.mahisha = P({ hipYaw: -18, spYaw: -8, hdYaw: 22, hipY: -0.08, fLx:
       { t: 6, e: 'lin', spPitch: 70 },
     ], base),
   };
-  // the two-cut combo was the blow that killed the most: hold the sword up a quarter second longer before it comes
-  const cut = EC.mahisha.cut; for (const k of cut.keys) if (k.t > 0.36) k.t += 0.25; cut.dur += 0.25;
 }
 
 // ---------------- Mahiṣāsura: the bodies ----------------
@@ -131,7 +129,7 @@ const ORDER = ['buffalo', 'lion', 'king', 'elephant', 'buffalo2'], SHARE = [0.21
 const CUM = SHARE.map((s, i) => SHARE.slice(0, i + 1).reduce((a, b) => a + b, 0));
 const common = { hp: TOTAL, aggro: 99, tejas: 6000, boss: true, heavy: true };
 const KING_ATTACKS = [
-  { id: 'cut', dur: 2.8, act: [[1.02, 1.21], [1.72, 1.91]], dmg: 44, stam: 46, range: 4.8, track: 0.93, track2: [1.25, 1.67], lunge: [[0.97, 1.18, 1.6], [1.69, 1.88, 1.8]], cd: [0.9, 1.5], w: 2, kb: 6 },
+  { id: 'cut', dur: 2.8, act: [[1.02, 1.21], [1.72, 1.91]], dmg: 44, stam: 46, range: 4.8, track: 0.72, track2: [1.25, 1.48], lunge: [[0.97, 1.18, 1.6], [1.69, 1.88, 1.8]], cd: [0.9, 1.5], w: 2, kb: 6 },
   { id: 'thrust', dur: 1.8, act: [[0.76, 0.92]], dmg: 60, stam: 50, range: 6.4, track: 0.66, lunge: [[0.7, 0.88, 2.8]], cd: [0.9, 1.5], w: 2, kb: 7 },
   { id: 'bash', dur: 1.25, act: [[0.48, 0.62]], hands: ['L'], dmg: 30, stam: 70, range: 2.9, track: 0.3, lunge: [[0.44, 0.6, 1.0]], cd: [0.7, 1.2], w: 0, close: true, kb: 9 },
 ];
@@ -141,8 +139,8 @@ export const FORMS = {
     ...common, key: 'buffalo', quad: true, rig: 'buffalo', name: 'Mahiṣāsura, the Buffalo', speed: 3.6, walk: 1.7, turn: 3.0, radius: 1.35, poise: 190, circle: [5.4, 7.4], hitR: 0.4, trail: 0xffc890, voice: [48, true], closeR: 3.2,
     hint: `The king is gone into the buffalo. Nothing stops its run, not even your shield: step out of its line with {dodge}, and strike as it pulls up.`,
     attacks: [
-      { id: 'horns', dur: 1.8, act: [[0.8, 1.0]], cone: { off: 2.2, r: 2.4 }, dmg: 56, stam: 50, range: 5.0, track: 0.72, lunge: [[0.74, 0.96, 1.8]], cd: [0.9, 1.5], w: 2, kb: 7 },
-      { id: 'charge', dur: 3.9, act: [[1.0, 2.3]], body: [1.7, 0.85], dmg: 66, stam: 90, range: 22, min: 4.2, track: 1.0, charge: [1.0, 2.3, 13], steer: 0.6, over: 3, cd: [0.8, 1.4], w: 2.6, kb: 9, heavyHit: true, unblockable: true, blow: true }, // pulls up and stands blowing: that is the opening
+      { id: 'horns', dur: 1.8, act: [[0.8, 1.0]], cone: { off: 2.2, r: 2.4 }, dmg: 39, stam: 50, range: 5.0, track: 0.42, lunge: [[0.74, 0.96, 1.45]], cd: [1.7, 2.3], w: 1.65, kb: 7 },
+      { id: 'charge', dur: 3.9, act: [[1.0, 2.3]], body: [1.7, 0.85], dmg: 46, stam: 90, range: 22, min: 4.2, track: 1.0, charge: [1.0, 2.3, 13], steer: 0.6, over: 3, cd: [0.8, 1.4], w: 2.6, kb: 9, heavyHit: true, unblockable: true, blow: true }, // pulls up and stands blowing: that is the opening
       { id: 'stamp', dur: 1.9, act: [], range: 3.4, track: 0.5, aoe: { t: 1.0, r: 3.4, dmg: 34, stam: 50, at: 'self', kb: 8 }, cd: [0.8, 1.3], w: 0, close: true },
     ],
   },
@@ -150,9 +148,9 @@ export const FORMS = {
     ...common, key: 'lion', quad: true, rig: 'lion', name: 'Mahiṣāsura, the Lion', speed: 4.6, walk: 2.4, turn: 5.0, radius: 1.2, poise: 150, circle: [3.0, 4.6], hitR: 0.3, trail: 0xffd070, voice: [86, true], closeR: 3.0,
     hint: `A lion now. It springs from far off and lands on you: roll as it comes down, not as it leaves the ground.`,
     attacks: [
-      { id: 'claws', dur: 2.5, act: [[0.6, 0.74], [1.0, 1.14]], paw: true, cone: { off: 1.7, r: 1.8 }, dmg: 34, stam: 34, range: 4.4, track: 0.5, track2: [0.76, 0.95], lunge: [[0.55, 0.72, 1.3], [0.95, 1.1, 1.2]], cd: [0.9, 1.5], w: 2, kb: 4 },
+      { id: 'claws', dur: 2.5, act: [[0.6, 0.74], [1.0, 1.14]], paw: true, cone: { off: 1.7, r: 1.8 }, dmg: 24, stam: 34, range: 4.4, track: 0.5, track2: [0.76, 0.95], lunge: [[0.55, 0.72, 1.3], [0.95, 1.1, 1.2]], cd: [1.3, 1.9], w: 2, kb: 4 },
       { id: 'pounce', dur: 2.6, act: [], range: 16, min: 5.6, track: 0.62, leap: [0.62, 1.1], air: [0.64, 1.06], aoe: { t: 1.1, r: 2.8, dmg: 62, stam: 70, at: 'self', kb: 7, heavyHit: true }, cd: [0.7, 1.2], w: 1.6 }, // it lands heavily and is slow to gather itself: that is the opening
-      { id: 'swipe', dur: 1.1, act: [[0.4, 0.52]], paw: true, cone: { off: 1.5, r: 1.7 }, dmg: 38, stam: 30, range: 3.0, track: 0.32, lunge: [[0.36, 0.5, 0.8]], cd: [0.6, 1.1], w: 0, close: true, kb: 4 },
+      { id: 'swipe', dur: 1.1, act: [[0.4, 0.52]], paw: true, cone: { off: 1.5, r: 1.7 }, dmg: 27, stam: 30, range: 3.0, track: 0.32, lunge: [[0.36, 0.5, 0.8]], cd: [0.6, 1.1], w: 0, close: true, kb: 4 },
     ],
   },
   king: {
@@ -166,17 +164,17 @@ export const FORMS = {
     attacks: [
       { id: 'trunk', dur: 2.85, act: [], range: 6.6, track: 1.2, lunge: [[1.35, 1.6, 1.2]], aoe: { t: 1.6, r: 2.3, dmg: 54, stam: 80, at: 'tip', kb: 7, heavyHit: true }, cd: [1.0, 1.6], w: 2 },
       { id: 'trample', dur: 3.1, act: [], range: 7.5, track: 1.2, lunge: [[1.45, 1.7, 2.4]], aoe: { t: 1.75, r: 4.0, dmg: 70, stam: 90, at: 'self', kb: 9, heavyHit: true }, cd: [1.1, 1.7], w: 1.6, big: true },
-      { id: 'sweep', dur: 1.7, act: [[0.7, 0.98]], cone: { off: 1.6, r: 3.0 }, dmg: 44, stam: 50, range: 4.2, track: 0.5, cd: [0.8, 1.3], w: 0, close: true, kb: 8 },
+      { id: 'sweep', dur: 1.7, act: [[0.7, 0.98]], cone: { off: 1.6, r: 3.0 }, dmg: 31, stam: 50, range: 4.2, track: 0.5, cd: [0.8, 1.3], w: 0, close: true, kb: 8 },
     ],
   },
   buffalo2: {
     ...common, key: 'buffalo', quad: true, rig: 'buffalo', name: 'Mahiṣāsura, the Buffalo', speed: 4.0, walk: 1.9, turn: 3.4, radius: 1.35, poise: 210, circle: [5.4, 7.4], hitR: 0.4, trail: 0xff8a50, voice: [44, true], closeR: 3.4, phase: 2, ts: 1.08,
     attacks: [
-      { id: 'horns', dur: 2.5, act: [[0.74, 0.94], [1.42, 1.62]], cone: { off: 2.2, r: 2.4 }, dmg: 46, stam: 44, range: 5.0, track: 0.66, track2: [0.98, 1.36], lunge: [[0.68, 0.9, 1.8], [1.36, 1.58, 1.9]], cd: [0.8, 1.3], w: 2, kb: 7 },
-      { id: 'charge', dur: 3.5, act: [[0.85, 2.15]], body: [1.7, 0.85], dmg: 70, stam: 90, range: 22, min: 4.2, track: 1.0, charge: [0.85, 2.15, 14], steer: 0.6, over: 3, cd: [0.9, 1.4], w: 3.0, kb: 9, heavyHit: true, unblockable: true, blow: true },
+      { id: 'horns', dur: 2.5, act: [[0.74, 0.94], [1.42, 1.62]], cone: { off: 2.2, r: 2.4 }, dmg: 32, stam: 44, range: 5.0, track: 0.42, track2: [0.98, 1.16], lunge: [[0.68, 0.9, 1.45], [1.36, 1.58, 1.55]], cd: [1.55, 2.1], w: 1.65, kb: 7 },
+      { id: 'charge', dur: 3.5, act: [[0.85, 2.15]], body: [1.7, 0.85], dmg: 49, stam: 90, range: 22, min: 4.2, track: 1.0, charge: [0.85, 2.15, 14], steer: 0.6, over: 3, cd: [0.9, 1.4], w: 3.0, kb: 9, heavyHit: true, unblockable: true, blow: true },
       { id: 'stamp', dur: 2.2, act: [], range: 3.6, track: 0.5, aoe: { t: 1.15, r: 3.8, dmg: 48, stam: 70, at: 'self', kb: 9, heavyHit: true }, cd: [0.8, 1.3], w: 0, close: true, big: true },
     ],
-    again: { id: 'again', dur: 3.55, act: [[0.9, 2.05]], body: [1.7, 0.85], dmg: 70, stam: 90, range: 22, track: 0.55, turn: 4.5, charge: [0.9, 2.05, 14.5], steer: 0.55, over: 3, cd: [1.0, 1.5], w: 0, kb: 9, heavyHit: true, unblockable: true, blow: true },
+    again: { id: 'again', dur: 3.55, act: [[0.9, 2.05]], body: [1.7, 0.85], dmg: 49, stam: 90, range: 22, track: 0.55, turn: 4.5, charge: [0.9, 2.05, 14.5], steer: 0.55, over: 3, cd: [1.0, 1.5], w: 0, kb: 9, heavyHit: true, unblockable: true, blow: true },
   },
 };
 { // the numbers above were set against an older player; tuned with the bot: a little harder and a little quicker
@@ -306,7 +304,7 @@ class Mahisha extends Boss {
     // the second run of a pair (the enraged buffalo), or a second spring (the lion)
     if (was === 'attack' && this.state === 'fight' && wasCur && !this.chained && !p.dead) {
       const dist = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z);
-      if (this.form === 'buffalo2' && wasCur.charge && Math.random() < 0.4) { this.chained = true; this.startAttack(this.def.again, dist); }
+      if (this.form === 'buffalo2' && wasCur.charge && Math.random() < 0.25) { this.chained = true; this.startAttack(this.def.again, dist); }
       else if (this.form === 'lion' && wasCur.id === 'pounce' && dist > 5.5 && Math.random() < 0.15) { this.chained = true; this.startAttack(this.def.attacks[1], dist); }
     } else if (this.state !== 'attack') this.chained = false;
   }
@@ -343,6 +341,9 @@ class Mahisha extends Boss {
     if (this.lastStand) return this._animateLast(dt);
     if (this.quad) quadAnimate(this, dt, speed); else super._animate(dt, speed);
     if (this.state === 'change' && this.swapped) { const k = smooth(sat((this.t - 0.55) / 0.45)); this.rig.root.scale.setScalar(this.rig.scale * lerp(0.6, 1, k)); }
+  }
+  _hits(dist, dy) {
+    if (this.quad) quadHits(this, dist, dy); else super._hits(dist, dy);
   }
   startAttack(A, dist) { this.side = -this.side; super.startAttack(A, dist); }
   _animateLast(dt) {

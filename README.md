@@ -206,6 +206,9 @@ The default is 20 trials per level. At average skill on UltraDesk, that takes ab
 Use `--runs N` and `--parallel N` to tune it. An owner report without a saved baseline shows current trials alone.
 Use `--record` to save the selected baseline.
 
+`node tools/melee-check.mjs --level 4` replays each melee window against a standing player at fixed gaps and bearings.
+Omit `--level` for the whole roster. Use `--hz 20` to check the longest game frame or `--json` for individual contacts. This check runs in Node without Edge.
+
 ## Unreal export and bot baseline
 
 `src/data.js` holds the spawn, hint and on-screen text tables. `npm run export` writes `unreal/export/` from the

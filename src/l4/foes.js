@@ -40,7 +40,8 @@ class KamhaRig extends Rig {
     piece(new THREE.CylinderGeometry(0.046, 0.04, 0.2, 8), iron, 1.85); piece(new THREE.CylinderGeometry(0.04, 0.046, 0.16, 8), iron, -0.56);
     for (const z of [1.62, 1.5, 1.1, 0.24, -0.3]) piece(new THREE.CylinderGeometry(0.039, 0.039, 0.035, 8), iron, z);
     const rag = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.34), M.cloth); rag.position.set(0, -0.15, 1.42); rag.castShadow = true; staff.add(rag); // a strip of his cloth tied below the head
-    this.armR.hand.add(staff); this.wLen = 1.92; this.wBaseOff = 0.25;
+    this.armR.hand.add(staff); this.wLen = 1.95; this.wBaseOff = 0.25;
+    this.wShaftBaseOff = -0.64;
 
     // the ash: three materials, so each set of lines can burn on its own
     const mk = () => new THREE.MeshBasicMaterial({ color: 0xbcbab2, fog: false });
@@ -99,11 +100,11 @@ const b = EB.kamha = P({ hipYaw: -16, spYaw: -8, hdYaw: 20, hipY: -0.08, spPitch
   const sweepKeys = (o = 0) => [
     { t: 0.42 + o, e: 'out', hipYaw: -36, spYaw: -50, hdYaw: 80, hipY: -0.17, rAz: 120, rEl: 8, rR: 0.85, bAz: 170, bEl: -8, lAz: -10, lEl: -10, lR: 0.6 },
     { t: 0.78 + o, e: 'io', spYaw: -58, rAz: 128, bAz: 178 },
-    { t: 0.9 + o, e: 'in', hipYaw: 0, spYaw: 6, hdYaw: -6, hipY: -0.24, rAz: 20, rEl: -12, rR: 1, bAz: 15, bEl: -26, hipZ: 0.14, fLz: 0.45 },
-    { t: 1.0 + o, e: 'lin', hipYaw: 18, spYaw: 58, hdYaw: -64, rAz: -66, rEl: -16, bAz: -118, bEl: -24 },
+    { t: 0.9 + o, e: 'in', hipYaw: 0, spYaw: 6, spPitch: 22, hdYaw: -6, hipY: -0.38, rAz: 20, rEl: -35, rR: 1, bAz: 15, bEl: -8, hipZ: 0.2, fLz: 0.45 },
+    { t: 1.0 + o, e: 'lin', hipYaw: 18, spYaw: 58, hdYaw: -64, rAz: -66, rEl: -30, bAz: -118, bEl: -14 },
   ];
   const draw = (t, e = 'out') => ({ t, e, hipYaw: -46, spYaw: -36, hdYaw: 76, hipY: -0.22, hipZ: -0.14, spPitch: 8, rAz: 106, rEl: -16, rR: 0.52, bAz: 6, bEl: -14, lAz: -6, lEl: -10, lR: 0.92, fLz: 0.2, fRz: -0.2 });
-  const stab = (t, reach = 0.32) => ({ t, e: 'snap', hipYaw: 6, spYaw: 26, hdYaw: -24, hipY: -0.32, hipZ: reach, spPitch: 22, rAz: 6, rEl: -30, rR: 1.0, bAz: 0, bEl: -11, fLz: 0.62, lAz: 34, lEl: -44, lR: 0.6 });
+  const stab = (t, reach = 0.32) => ({ t, e: 'snap', hipYaw: 6, spYaw: 26, hdYaw: -24, hipY: -0.39, hipZ: reach, spPitch: 28, rAz: 6, rEl: -39, rR: 1.0, bAz: 0, bEl: -9, fLz: 0.62, lAz: 34, lEl: -44, lR: 0.6 });
   EC.kamha = {
     stag: stag(b),
     death: clip([ // to his knees, the staff going down before him; then over, without a sound
@@ -138,10 +139,10 @@ const b = EB.kamha = P({ hipYaw: -16, spYaw: -8, hdYaw: 20, hipY: -0.08, spPitch
     thrust: clip([draw(0.38), { t: 0.74, e: 'io', hipZ: -0.18, rAz: 114, rR: 0.56 }, stab(0.86), { t: 1.18, e: 'lin' }, R(1.75, b)], base),
     combo: clip([
       ...sweepKeys(),
-      { t: 1.3, e: 'out', hipYaw: 20, spYaw: 64, hdYaw: -70, rAz: -84, rEl: 6, rR: 0.8, bAz: -160, bEl: -6 },
+      { t: 1.3, e: 'out', hipYaw: 20, spYaw: 64, spPitch: 2, hdYaw: -70, hipY: -0.18, rAz: -84, rEl: 6, rR: 0.8, bAz: -160, bEl: -6 },
       { t: 1.48, e: 'io', spYaw: 68, rAz: -88 },
-      { t: 1.58, e: 'in', hipYaw: 0, spYaw: 0, hdYaw: 0, rAz: 10, rEl: -10, rR: 1, bAz: 5, bEl: -26, hipZ: 0.24, fRz: 0.3 },
-      { t: 1.7, e: 'lin', hipYaw: -20, spYaw: -54, hdYaw: 70, rAz: 90, rEl: -12, bAz: 125, bEl: -24 },
+      { t: 1.58, e: 'in', hipYaw: 0, spYaw: 0, spPitch: 25, hdYaw: 0, hipY: -0.41, rAz: -6, rEl: -37, rR: 1, bAz: 5, bEl: -8, hipZ: 0.24, fRz: 0.3 },
+      { t: 1.7, e: 'lin', hipYaw: -20, spYaw: -54, hdYaw: 70, rAz: 90, rEl: -30, bAz: 125, bEl: -14 },
       { t: 2.04, e: 'out', rAz: 104, bAz: 150 },
       R(2.65, b),
     ], base),
@@ -149,7 +150,7 @@ const b = EB.kamha = P({ hipYaw: -16, spYaw: -8, hdYaw: 20, hipY: -0.08, spPitch
       { t: 0.6, e: 'out', spPitch: -20, hipY: -0.06, hipYaw: 0, spYaw: 0, hdYaw: 0, rAz: 18, rEl: 105, rR: 0.85, bAz: 8, bEl: 150, lAz: 10, lEl: 95, lR: 0.8 },
       { t: 1.24, e: 'io', spPitch: -26, rEl: 116, bEl: 164, lEl: 105 },
       { t: 1.33, e: 'in', spPitch: 6, rEl: 60, rR: 1, bEl: 60, lEl: 50, hipZ: 0.12 },
-      { t: 1.42, e: 'lin', spPitch: 42, hipY: -0.34, hipZ: 0.25, rAz: 5, rEl: -32, bAz: 0, bEl: -24, lAz: 5, lEl: -35, lR: 0.9, fLz: 0.45 },
+      { t: 1.42, e: 'lin', spPitch: 44, hipY: -0.39, hipZ: 0.25, rAz: -18, rEl: -41, bAz: 0, bEl: -19, lAz: 5, lEl: -35, lR: 0.9, fLz: 0.45 },
       { t: 1.95, e: 'out' },
       R(2.6, b),
     ], base),
@@ -180,8 +181,8 @@ const b = EB.kamha = P({ hipYaw: -16, spYaw: -8, hdYaw: 20, hipY: -0.08, spPitch
       { t: 0.45, e: 'out', hipY: -0.24, spPitch: 16, hipYaw: 0, spYaw: 0, hdYaw: 0, rAz: 70, rEl: -12, rR: 0.72, bAz: 92, bEl: 4, lAz: 60, lEl: -12, lR: 0.72, fLz: 0.3, fRz: -0.3 },
       { t: 1.85, e: 'lin' },
       { t: 2.28, e: 'io', hipYaw: -36, spYaw: -54, hdYaw: 80, hipY: -0.17, spPitch: 6, rAz: 124, rEl: 8, rR: 0.85, bAz: 174, bEl: -8, lAz: -10, lEl: -10, lR: 0.6 },
-      { t: 2.44, e: 'in', hipYaw: 0, spYaw: 6, hdYaw: -6, hipY: -0.24, rAz: 20, rEl: -12, rR: 1, bAz: 15, bEl: -26, hipZ: 0.14, fLz: 0.45 },
-      { t: 2.56, e: 'lin', hipYaw: 18, spYaw: 58, hdYaw: -64, rAz: -66, rEl: -16, bAz: -118, bEl: -24 },
+      { t: 2.44, e: 'in', hipYaw: 0, spYaw: 6, spPitch: 22, hdYaw: -6, hipY: -0.38, rAz: 20, rEl: -35, rR: 1, bAz: 15, bEl: -8, hipZ: 0.2, fLz: 0.45 },
+      { t: 2.56, e: 'lin', hipYaw: 18, spYaw: 58, hdYaw: -64, rAz: -66, rEl: -30, bAz: -118, bEl: -14 },
       { t: 2.9, e: 'out', rAz: -80, bAz: -150 },
       R(3.4, b),
     ], base),
@@ -193,10 +194,10 @@ EDEF.kamha = {
   rig: 'kamha', name: 'Kamhāsura, the Mute', hp: 1520, speed: 3.2, walk: 1.5, turn: 3.6, radius: 1.0, aggro: 99, poise: 185, tejas: 3400, circle: [4.8, 6.6], hitR: 0.36, heavy: true, boss: true, trail: 0x8a94a6, voice: [0, true],
   attacks: [
     // chain: what he often goes straight on into, with no pause between (a sweep, then the jab through the gap it left)
-    { id: 'sweep', tell: 'arms', dur: 1.9, act: [[0.82, 1.0]], dmg: 54, stam: 46, range: 5.6, track: 0.72, lunge: [[0.76, 0.98, 1.6]], cd: [0.8, 1.4], w: 2, kb: 6.5, chain: 'thrust' },
-    { id: 'thrust', tell: 'arms', dur: 1.75, act: [[0.8, 0.98]], dmg: 52, stam: 44, range: 7.0, track: 0.74, lunge: [[0.72, 0.94, 2.8]], cd: [0.8, 1.4], w: 2, kb: 7, chain: 'sweep' },
-    { id: 'combo', tell: 'arms', dur: 2.65, act: [[0.82, 1.0], [1.54, 1.72]], dmg: 43, stam: 40, range: 5.6, track: 0.72, track2: [1.04, 1.48], lunge: [[0.76, 0.98, 1.6], [1.5, 1.7, 1.8]], cd: [0.9, 1.5], w: 1.7, kb: 6, chain: 'slam' },
-    { id: 'slam', tell: 'core', dur: 2.6, act: [[1.3, 1.44]], dmg: 69, stam: 80, range: 5.4, track: 1.06, lunge: [[1.26, 1.42, 1.4]], aoe: { t: 1.43, r: 3.0, dmg: 26, stam: 60, at: 'tip', kb: 6.5 }, cd: [0.9, 1.5], w: 1.6, kb: 6.5, heavyHit: true },
+    { id: 'sweep', tell: 'arms', dur: 1.9, act: [[0.82, 1.0]], dmg: 48, stam: 46, range: 5.6, track: 0.72, lunge: [[0.76, 0.98, 1.6]], cd: [0.85, 1.45], w: 2, kb: 6.5, chain: 'thrust' },
+    { id: 'thrust', tell: 'arms', dur: 1.75, act: [[0.8, 0.98]], dmg: 47, stam: 44, range: 7.0, track: 0.74, lunge: [[0.72, 0.94, 2.8]], cd: [0.85, 1.45], w: 2, kb: 7, chain: 'sweep' },
+    { id: 'combo', tell: 'arms', dur: 2.65, act: [[0.82, 1.0], [1.54, 1.72]], dmg: 40, stam: 40, range: 5.6, track: 0.72, track2: [1.04, 1.48], lunge: [[0.76, 0.98, 1.6], [1.5, 1.7, 1.8]], cd: [0.9, 1.5], w: 1.7, kb: 6, chain: 'slam' },
+    { id: 'slam', tell: 'core', dur: 2.6, act: [[1.3, 1.48]], dmg: 69, stam: 80, range: 5.4, track: 1.06, lunge: [[1.26, 1.42, 1.4]], aoe: { t: 1.43, r: 3.0, dmg: 26, stam: 60, at: 'tip', kb: 6.5 }, cd: [0.9, 1.5], w: 1.6, kb: 6.5, heavyHit: true },
     { id: 'stomp', tell: 'legs', dur: 1.25, act: [], range: 3.0, track: 0.1, aoe: { t: 0.6, r: 3.2, dmg: 26, stam: 36, at: 'self', kb: 9 }, cd: [0.7, 1.2], w: 0, close: true, chain: 'thrust' },
     { id: 'vault', tell: 'legs', dur: 2.4, act: [], range: 17, min: 7.5, track: 0.62, leap: [0.62, 1.2], air: [0.64, 1.16], aoe: { t: 1.2, r: 3.8, dmg: 64, stam: 70, at: 'self', kb: 7, heavyHit: true }, cd: [0.8, 1.4], w: 3, chain: 'sweep' },
     { id: 'whirl', tell: 'arms', dur: 2.3, act: [[0.98, 1.42]], dmg: 50, stam: 52, range: 4.8, track: 0.86, lunge: [[0.72, 0.92, 1.4]], spin: [0.98, 1.42, Math.PI * 2], cd: [0.8, 1.4], w: 1.6, kb: 8, phase: 2, chain: 'thrust' },

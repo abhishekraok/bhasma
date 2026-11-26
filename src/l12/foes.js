@@ -147,7 +147,7 @@ const blades = (b) => ({
   thrust: clip([ // drawn far back, then the whole weight behind the point, down at you
     { t: 0.5, e: 'out', hipYaw: -44, spYaw: -36, hdYaw: 74, hipY: -0.24, hipZ: -0.16, spPitch: 10, rAz: 104, rEl: -22, rR: 0.5, bAz: 6, bEl: -24, lAz: -10, lEl: -8, lR: 0.55, fLz: 0.24, fRz: -0.24 },
     { t: 0.84, e: 'io', hipZ: -0.2, rAz: 112, rR: 0.5 },
-    { t: 0.96, e: 'snap', hipYaw: 6, spYaw: 26, hdYaw: -24, hipY: -0.36, hipZ: 0.34, spPitch: 28, rAz: 6, rEl: -32, rR: 1.0, bAz: 0, bEl: -34, fLz: 0.66 },
+    { t: 0.96, e: 'snap', hipYaw: 6, spYaw: 26, hdYaw: -24, hipY: -0.41, hipZ: 0.34, spPitch: 30, rAz: -6, rEl: -38, rR: 1.0, bAz: 0, bEl: -28, fLz: 0.66 },
     { t: 1.3, e: 'lin' },
     R(2.0, b),
   ], { base: b }),
@@ -223,7 +223,7 @@ const C2 = Object.assign(blades(NB2), {
     { t: 1.8, e: 'out', hipYaw: -6, spYaw: -10, hdYaw: 10, spPitch: -16, hipY: -0.08, rAz: 20, rEl: 100, rR: 0.85, bAz: 8, bEl: 150, lAz: 20, lEl: 70, lR: 0.7 },
     { t: 1.96, e: 'io', rEl: 108, bEl: 160 },
     { t: 2.08, e: 'in', spPitch: 10, rEl: 50, rR: 1, bEl: 50, hipZ: 0.2 },
-    { t: 2.2, e: 'lin', spPitch: 40, hipY: -0.32, hipZ: 0.3, rAz: 4, rEl: -30, bAz: 0, bEl: -50, lAz: 10, lEl: -30, fLz: 0.5 },
+    { t: 2.2, e: 'lin', hipYaw: 4, spYaw: 12, spPitch: 44, hipX: 0.05, hipY: -0.39, hipZ: 0.27, rAz: -26, rEl: -41, bAz: 0, bEl: -23, lAz: 10, lEl: -35, fLz: 0.5 },
     { t: 2.5, e: 'out' },
     R(3.0, NB2),
   ], { base: NB2 }),
@@ -248,12 +248,12 @@ EDEF.nishumbha = {
   rig: 'nishumbha', name: 'Niśumbha, the Younger King', hp: H1 + H2, h1: H1, h2: H2, speed: 3.2, walk: 1.6, turn: 3.8, radius: 0.95, aggro: 99, poise: 165, tejas: 5200,
   circle: [4.4, 6.2], hitR: 0.34, heavy: true, boss: true, trail: 0xffd890, voice: [52, true],
   attacks: [
-    { id: 'cut', dur: 1.9, act: [[0.86, 1.02]], dmg: 104, stam: 40, range: 4.8, track: 0.74, lunge: [[0.8, 1.0, 1.7]], cd: [0.82, 1.5], w: 2, kb: 6 },
-    { id: 'combo', dur: 2.86, act: [[0.84, 1.0], [1.7, 1.88]], dmg: 76, stam: 34, range: 4.8, track: 0.74, track2: [1.06, 1.6], lunge: [[0.78, 0.98, 1.6], [1.64, 1.84, 1.9]], cd: [0.92, 1.6], w: 1.8, kb: 5 },
+    { id: 'cut', dur: 1.9, act: [[0.86, 1.02]], dmg: 92, stam: 40, range: 4.8, track: 0.74, lunge: [[0.8, 1.0, 1.7]], cd: [0.82, 1.5], w: 2, kb: 6 },
+    { id: 'combo', dur: 2.86, act: [[0.84, 1.0], [1.7, 1.88]], dmg: 63, stam: 34, range: 4.8, track: 0.74, track2: [1.06, 1.6], lunge: [[0.78, 0.98, 1.6], [1.64, 1.84, 1.9]], cd: [0.92, 1.6], w: 1.8, kb: 5 },
     { id: 'thrust', dur: 2.0, act: [[0.92, 1.1]], dmg: 108, stam: 42, range: 8, min: 4.6, track: 0.82, lunge: [[0.86, 1.06, 4.4]], cd: [0.92, 1.5], w: 1.5, kb: 7 },
     { id: 'bash', dur: 1.3, act: [[0.52, 0.68]], hands: ['L'], dmg: 52, stam: 100, range: 3.2, track: 0.32, lunge: [[0.48, 0.66, 1.5]], cd: [0.8, 1.3], w: 0, close: true, life: 1, kb: 9 },
     { id: 'disc', dur: 2.5, act: [[1.2, 1.38], [1.68, 1.88]], range: 19, min: 3, track: 0.98, lunge: [[0.1, 0.5, -3.0]], /* a step back first, then the throw */ disc: { t: 1.0, out: 0.42, hang: 0.22, back: 0.5, r: 0.6 }, dmg: 82, stam: 40, cd: [1.02, 1.7], w: 1.4, life: 1, kb: 5 },
-    { id: 'fury', dur: 3.0, act: [[0.62, 0.74], [1.02, 1.14], [1.42, 1.54], [2.02, 2.22]], dmg: 48, stam: 26, range: 4.6, track: 0.56, track2: [0.76, 1.0], track3: [1.16, 1.4], lunge: [[0.58, 0.72, 1.2], [0.98, 1.12, 1.2], [1.38, 1.52, 1.2], [1.96, 2.18, 2.2]], cd: [1.3, 2.0], w: 1.4, kb: 4, phase: 2 },
+    { id: 'fury', dur: 3.0, act: [[0.62, 0.74], [1.02, 1.14], [1.42, 1.54], [2.02, 2.22]], dmg: 38, stam: 26, range: 4.6, track: 0.56, track2: [0.76, 1.0], track3: [1.16, 1.4], lunge: [[0.58, 0.72, 1.2], [0.98, 1.12, 1.2], [1.38, 1.52, 1.2], [1.96, 2.18, 2.2]], cd: [1.55, 2.25], w: 1.4, kb: 4, phase: 2 },
     { id: 'leap', dur: 2.4, act: [], range: 16, min: 6.5, track: 0.56, leap: [0.6, 1.18], air: [0.62, 1.14], aoe: { t: 1.18, r: 3.8, dmg: 132, stam: 90, at: 'self', kb: 8, heavyHit: true }, cd: [0.95, 1.55], w: 2.2, phase: 2 },
     { id: 'kick', dur: 1.1, act: [], range: 3.0, track: 0.12, aoe: { t: 0.5, r: 3.1, dmg: 46, stam: 50, at: 'self', kb: 9 }, cd: [0.8, 1.3], w: 0, close: true, phase: 2 },
     { id: 'twin', dur: 2.5, act: [[1.24, 1.44]], range: 19, min: 3, track: 0.98, lunge: [[0.1, 0.45, -3.4]], disc: { t: 1.0, out: 0.5, hang: 0.18, back: 0.55, r: 0.6, twin: true }, dmg: 60, stam: 40, cd: [1.02, 1.7], w: 1.6, phase: 2, kb: 5 },
@@ -383,7 +383,7 @@ class Nishumbha extends Boss {
     a._tone({ f0: 62, f1: 48, dur: 1.4, type: 'sawtooth', gain: 0.22, lp: 380, q: 3, vib: 7, vibD: 5, rev: 0.6, a: 0.06, when: a.ctx.currentTime + 0.5 });
   }
   _hits(dist, dy) {
-    if (this.cur && this.cur.disc) { const rig = this.rig; this.prevBase.copy(rig.wBase); this.prevTip.copy(rig.wTip); this.prevL0.copy(rig.handL); this.prevL1.copy(rig.lTip); this.hadPrev = true; return; }
+    if (this.cur.disc) { this.hadPrev = false; return; }
     super._hits(dist, dy);
   }
   _aoe(o) {
