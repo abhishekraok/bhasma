@@ -370,7 +370,8 @@ export const EC = {
       wave: clip([
         { t: 0.4, e: 'out', hipYaw: -30, spYaw: -40, hdYaw: 64, hipY: -0.3, spPitch: 20, rAz: 100, rEl: -50, rR: 0.9, bAz: 165, bEl: -40, lAz: 0, lEl: -10, lR: 0.6 },
         { t: 0.78, e: 'io', spYaw: -46, rAz: 108, bAz: 172 },
-        { t: 0.88, e: 'in', hipYaw: 0, spYaw: 10, hdYaw: -10, hipY: -0.26, rAz: 20, rEl: -50, rR: 1, bAz: 5, bEl: -50, hipZ: 0.16, fLz: 0.45 },
+        { t: 0.855, e: 'in', hipYaw: 0, spYaw: 10, spPitch: 24, hdYaw: -10, hipX: 0.025, hipY: -0.36, rAz: -23, rEl: -50, rR: 1, bAz: 5, bEl: -50, hipZ: 0.16, fLz: 0.45 },
+        { t: 0.905, e: 'lin', spYaw: 15, spPitch: 12.5, hdYaw: -15, hipX: 0, hipY: -0.22, rAz: 12.5, rEl: -22.5, bAz: -1.25, bEl: -12.5 },
         { t: 0.98, e: 'lin', spYaw: 30, spPitch: -10, hipY: -0.1, hdYaw: -30, rAz: -10, rEl: 60, bAz: -20, bEl: 100 },
         { t: 1.35, e: 'out', rAz: -20, rEl: 80, bAz: -30, bEl: 130 },
         R(1.9, b),

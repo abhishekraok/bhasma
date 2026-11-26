@@ -147,7 +147,7 @@ const blades = (b) => ({
   thrust: clip([ // drawn far back, then the whole weight behind the point, down at you
     { t: 0.5, e: 'out', hipYaw: -44, spYaw: -36, hdYaw: 74, hipY: -0.24, hipZ: -0.16, spPitch: 10, rAz: 104, rEl: -22, rR: 0.5, bAz: 6, bEl: -24, lAz: -10, lEl: -8, lR: 0.55, fLz: 0.24, fRz: -0.24 },
     { t: 0.84, e: 'io', hipZ: -0.2, rAz: 112, rR: 0.5 },
-    { t: 0.96, e: 'snap', hipYaw: 6, spYaw: 26, hdYaw: -24, hipY: -0.38, hipZ: 0.34, spPitch: 30, rAz: -2, rEl: -38, rR: 1.0, bAz: 0, bEl: -28, fLz: 0.66 },
+    { t: 0.96, e: 'snap', hipYaw: 6, spYaw: 26, hdYaw: -24, hipY: -0.41, hipZ: 0.34, spPitch: 30, rAz: -6, rEl: -38, rR: 1.0, bAz: 0, bEl: -28, fLz: 0.66 },
     { t: 1.3, e: 'lin' },
     R(2.0, b),
   ], { base: b }),
