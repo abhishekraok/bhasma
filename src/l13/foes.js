@@ -27,7 +27,7 @@ EB.shumbha = B_BOW;
 
 // ---------------- clips ----------------
 {
-  const b = B_BOW, o = { base: b }, C0 = EC.boss, CT = EC.trishira, CB = EC.brute;
+  const b = B_BOW, o = { base: b }, C0 = EC.boss, CT = EC.trishira;
   const nock = (t, e = 'out') => ({ t, e, hipYaw: -62, spYaw: -16, hdYaw: 78, hipY: -0.12, lAz: 0, lEl: 4, lR: 0.98, sAz: 0, sEl: 90, rAz: -4, rEl: 8, rR: 0.98, bAz: 0, bEl: 0, fLz: 0.26, fRz: -0.24 });
   const drawn = (t, e = 'io') => ({ t, e, rAz: -6, rEl: 20, rR: 0.46, spYaw: -22 });
   const loose = (t) => ({ t, e: 'snap', rAz: 24, rEl: 26, rR: 0.42, spYaw: -14 });
@@ -65,8 +65,8 @@ EB.shumbha = B_BOW;
     bash: clip([
       { t: 0.3, e: 'out', hipYaw: 30, spYaw: 40, hdYaw: -30, lAz: 110, lEl: 0, lR: 0.7, sAz: 120, sEl: 40, rAz: 40, rEl: -40 },
       { t: 0.5, e: 'io', spYaw: 46, lAz: 118 },
-      { t: 0.6, e: 'in', hipYaw: -10, spYaw: -10, hdYaw: 10, lAz: 20, lEl: 4, lR: 1.0, hipZ: 0.14, fLz: 0.42 },
-      { t: 0.7, e: 'lin', spYaw: -44, lAz: -50, lEl: 0, lR: 0.95 },
+      { t: 0.6, e: 'in', hipYaw: -10, spYaw: -10, spPitch: 22, hdYaw: 10, hipY: -0.35, lAz: 20, lEl: -33, lR: 1.0, hipZ: 0.21, fLz: 0.42 },
+      { t: 0.7, e: 'lin', spYaw: -44, lAz: -50, lEl: -33, lR: 0.95 },
       { t: 0.95, e: 'out', lAz: -60 },
       R(1.3, b),
     ], o),
@@ -90,27 +90,35 @@ EB.shumbha = B_BOW;
     sbash: clip([
       { t: 0.28, e: 'out', hipYaw: -30, spYaw: -24, hdYaw: 30, lAz: -30, lEl: -10, lR: 0.4, sAz: 0, sEl: 0, rAz: 70, rEl: -30 },
       { t: 0.46, e: 'io', lR: 0.36 },
-      { t: 0.54, e: 'snap', hipYaw: 4, spYaw: 14, hdYaw: -6, hipZ: 0.24, fLz: 0.5, lAz: 6, lEl: 0, lR: 1.0 },
+      { t: 0.54, e: 'snap', hipYaw: 4, spYaw: 14, spPitch: 26, hdYaw: -6, hipY: -0.37, hipZ: 0.24, fLz: 0.5, lAz: 6, lEl: -35, lR: 1.0 },
       { t: 0.8, e: 'lin' },
       R(1.15, B_SWORD),
     ], sword),
     // ---- the mace ----
-    smash: C0.slam, swing: CB.sweep, whirl: CT.spin, quake: C0.leap, stomp: C0.stomp,
+    smash: C0.slam, whirl: CT.spin, quake: C0.leap, stomp: C0.stomp,
+    swing: clip([
+      { t: 0.4, e: 'out', hipYaw: -30, spYaw: -46, hdYaw: 70, rAz: 115, rEl: 10, rR: 0.85, bAz: 165, bEl: 15, lAz: -20, lEl: 0, lR: 0.6 },
+      { t: 0.77, e: 'io', spYaw: -54, rAz: 124 },
+      { t: 0.88, e: 'in', hipYaw: 0, spYaw: 10, spPitch: 22, hdYaw: -10, hipY: -0.37, rAz: 10, rEl: -35, rR: 1, bAz: 5, bEl: -7, hipZ: 0.22, fLz: 0.4 },
+      { t: 0.98, e: 'lin', hipYaw: 16, spYaw: 56, hdYaw: -60, rAz: -65, rEl: -32, bAz: -115, bEl: -12 },
+      { t: 1.38, e: 'out', rAz: -80, bAz: -150 },
+      R(1.95, B_MACE),
+    ], mace),
     // ---- bare hands ----
     jabs: clip([
       { t: 0.22, e: 'out', hipYaw: -26, spYaw: -24, lAz: 20, lEl: 6, lR: 0.42, rAz: 40, rEl: -6, rR: 0.44 },
       { t: 0.36, e: 'in', spYaw: -28 },
-      { t: 0.44, e: 'snap', hipYaw: -10, spYaw: 6, lAz: 0, lEl: 4, lR: 1.0, hipZ: 0.14, fLz: 0.36 },
+      { t: 0.44, e: 'snap', hipYaw: -10, spYaw: 6, spPitch: 24, hipY: -0.34, lAz: 0, lEl: -38, lR: 1.0, hipZ: 0.21, fLz: 0.36 },
       { t: 0.56, e: 'io', lAz: 10, lEl: -4, lR: 0.5, spYaw: -10 },
-      { t: 0.68, e: 'snap', hipYaw: 14, spYaw: 34, hdYaw: -20, rAz: -2, rEl: 6, rR: 1.0, hipZ: 0.24, fRz: 0.1 },
+      { t: 0.68, e: 'snap', hipYaw: 14, spYaw: 34, hdYaw: -20, rAz: -2, rEl: -38, rR: 1.0, hipZ: 0.24, fRz: 0.1 },
       { t: 0.85, e: 'out' },
       R(1.15, B_HANDS),
     ], hands),
     hook: clip([
       { t: 0.4, e: 'out', hipYaw: -40, spYaw: -50, hdYaw: 60, hipY: -0.22, rAz: 110, rEl: 10, rR: 0.6, bAz: 60, bEl: 60, lAz: 20, lEl: 0, lR: 0.5 },
       { t: 0.68, e: 'io', spYaw: -56, rAz: 118 },
-      { t: 0.76, e: 'in', hipYaw: 0, spYaw: 0, hdYaw: 0, rAz: 30, rEl: 12, rR: 1.0, hipZ: 0.16, fLz: 0.46 },
-      { t: 0.86, e: 'lin', hipYaw: 20, spYaw: 50, hdYaw: -40, rAz: -40, rEl: 4, rR: 0.9 },
+      { t: 0.76, e: 'in', hipYaw: 0, spYaw: 0, spPitch: 24, hdYaw: 0, hipY: -0.38, rAz: 30, rEl: -35, rR: 1.0, hipZ: 0.22, fLz: 0.46 },
+      { t: 0.86, e: 'lin', hipYaw: 20, spYaw: 50, hdYaw: -40, rAz: -40, rEl: -33, rR: 0.9 },
       { t: 1.1, e: 'out' },
       R(1.5, B_HANDS),
     ], hands),
@@ -135,13 +143,13 @@ EB.shumbha = B_BOW;
   EC.shumbha.arsenal = clip([
     { t: 0.26, e: 'out', hipYaw: -36, spYaw: -50, hdYaw: 80, hipY: -0.17, rAz: 120, rEl: 10, rR: 0.85, bAz: 170, bEl: 12, lAz: -10, lEl: -10, lR: 0.6 },
     { t: 0.5, e: 'io', spYaw: -58, rAz: 128, bAz: 178 },
-    { t: 0.58, e: 'in', hipYaw: 0, spYaw: 6, hdYaw: -6, rAz: 20, rEl: -4, rR: 1, bAz: 15, bEl: -4, hipZ: 0.14, fLz: 0.45 },
-    { t: 0.7, e: 'lin', hipYaw: 18, spYaw: 58, hdYaw: -64, rAz: -66, rEl: -12, bAz: -118, bEl: -12 },
+    { t: 0.58, e: 'in', hipYaw: 0, spYaw: 6, spPitch: 22, hdYaw: -6, hipY: -0.37, rAz: 20, rEl: -34, rR: 1, bAz: 15, bEl: -7, hipZ: 0.2, fLz: 0.45 },
+    { t: 0.7, e: 'lin', hipYaw: 18, spYaw: 58, hdYaw: -64, rAz: -66, rEl: -30, bAz: -118, bEl: -12 },
     { t: 0.95, e: 'out', rAz: -80, bAz: -150 },
     { t: 1.3, e: 'out', spPitch: -20, hipY: -0.06, hipYaw: 0, spYaw: 0, hdYaw: 0, rAz: 18, rEl: 105, rR: 0.85, bAz: 8, bEl: 150, lAz: 10, lEl: 95, lR: 0.8, hipZ: 0, fLz: 0.2 },
     { t: 1.58, e: 'io', spPitch: -26, rEl: 116, bEl: 164, lEl: 105 },
     { t: 1.66, e: 'in', spPitch: 6, rEl: 60, rR: 1, bEl: 60, lEl: 50, hipZ: 0.12 },
-    { t: 1.76, e: 'lin', spPitch: 42, hipY: -0.32, hipZ: 0.25, rAz: 5, rEl: -32, bAz: 0, bEl: -50, lAz: 5, lEl: -35, lR: 0.9, fLz: 0.45 },
+    { t: 1.76, e: 'lin', spPitch: 42, hipY: -0.38, hipZ: 0.25, rAz: -16, rEl: -40, bAz: 0, bEl: -25, lAz: 5, lEl: -35, lR: 0.9, fLz: 0.45 },
     { t: 2.05, e: 'out' },
     nock(2.4, 'io'), drawn(2.76), loose(2.86), { t: 3.05, e: 'lin' },
     R(3.6, B_SWORD),
@@ -203,9 +211,9 @@ export class Shumbha extends Boss {
     rig.armR.hand.remove(rig.weapon);
     const W = this.W = {};
     const mk = (k, g, len, base) => { mergeJointMeshes(g); W[k] = { g, len, base, mats: [] }; g.traverse((o) => { if (o.isMesh) W[k].mats.push([o, o.material]); }); return W[k]; };
-    { const g = new THREE.Group(), bow = makeShield('bow', M); bow.scale.setScalar(1.35); g.add(bow); mk('bow', g, 0.12, -0.05); }
+    { const g = new THREE.Group(), bow = makeShield('bow', M); bow.scale.setScalar(1.35); g.add(bow); mk('bow', g, 0.12, -0.05).contact = bow; }
     { const g = makeWeapon('khanda', M); mk('sword', g, g.userData.len, g.userData.base); }
-    { const g = new THREE.Group(), s = makeShield('dhal', M); s.scale.setScalar(0.85); g.add(s); mk('shield', g, 0, 0); }
+    { const g = new THREE.Group(), s = makeShield('dhal', M); s.scale.setScalar(0.85); g.add(s); mk('shield', g, 0, 0).contact = s; }
     { const g = makeWeapon('gada', M); mk('mace', g, g.userData.len, g.userData.base); }
     // where each one is carried when it is not in his hands
     const T = KINDS.shumbha.torso;
@@ -242,7 +250,9 @@ export class Shumbha extends Boss {
       this._ghost(k, spirit);
     }
     const w = kind === 'sword' || kind === 'mace' ? W[kind] : null;
+    rig.shield = kind === 'bow' ? W.bow.contact : kind === 'sword' ? W.shield.contact : null;
     rig.wLen = w ? w.len : 0.13; rig.wBaseOff = w ? w.base : -0.06;
+    rig.wShaftBaseOff = w?.g.userData.shaftBase;
     this.quiver.visible = !this.broken.has('bow');
     if (this.trail) this.trail.clear();
     this.next = null;

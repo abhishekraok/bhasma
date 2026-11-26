@@ -40,7 +40,8 @@ class KamhaRig extends Rig {
     piece(new THREE.CylinderGeometry(0.046, 0.04, 0.2, 8), iron, 1.85); piece(new THREE.CylinderGeometry(0.04, 0.046, 0.16, 8), iron, -0.56);
     for (const z of [1.62, 1.5, 1.1, 0.24, -0.3]) piece(new THREE.CylinderGeometry(0.039, 0.039, 0.035, 8), iron, z);
     const rag = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.34), M.cloth); rag.position.set(0, -0.15, 1.42); rag.castShadow = true; staff.add(rag); // a strip of his cloth tied below the head
-    this.armR.hand.add(staff); this.wLen = 1.92; this.wBaseOff = 0.25;
+    this.armR.hand.add(staff); this.wLen = 1.95; this.wBaseOff = 0.25;
+    this.wShaftBaseOff = -0.64;
 
     // the ash: three materials, so each set of lines can burn on its own
     const mk = () => new THREE.MeshBasicMaterial({ color: 0xbcbab2, fog: false });
@@ -99,11 +100,11 @@ const b = EB.kamha = P({ hipYaw: -16, spYaw: -8, hdYaw: 20, hipY: -0.08, spPitch
   const sweepKeys = (o = 0) => [
     { t: 0.42 + o, e: 'out', hipYaw: -36, spYaw: -50, hdYaw: 80, hipY: -0.17, rAz: 120, rEl: 8, rR: 0.85, bAz: 170, bEl: -8, lAz: -10, lEl: -10, lR: 0.6 },
     { t: 0.78 + o, e: 'io', spYaw: -58, rAz: 128, bAz: 178 },
-    { t: 0.9 + o, e: 'in', hipYaw: 0, spYaw: 6, hdYaw: -6, hipY: -0.24, rAz: 20, rEl: -12, rR: 1, bAz: 15, bEl: -26, hipZ: 0.14, fLz: 0.45 },
-    { t: 1.0 + o, e: 'lin', hipYaw: 18, spYaw: 58, hdYaw: -64, rAz: -66, rEl: -16, bAz: -118, bEl: -24 },
+    { t: 0.9 + o, e: 'in', hipYaw: 0, spYaw: 6, spPitch: 22, hdYaw: -6, hipY: -0.38, rAz: 20, rEl: -35, rR: 1, bAz: 15, bEl: -8, hipZ: 0.2, fLz: 0.45 },
+    { t: 1.0 + o, e: 'lin', hipYaw: 18, spYaw: 58, hdYaw: -64, rAz: -66, rEl: -30, bAz: -118, bEl: -14 },
   ];
   const draw = (t, e = 'out') => ({ t, e, hipYaw: -46, spYaw: -36, hdYaw: 76, hipY: -0.22, hipZ: -0.14, spPitch: 8, rAz: 106, rEl: -16, rR: 0.52, bAz: 6, bEl: -14, lAz: -6, lEl: -10, lR: 0.92, fLz: 0.2, fRz: -0.2 });
-  const stab = (t, reach = 0.32) => ({ t, e: 'snap', hipYaw: 6, spYaw: 26, hdYaw: -24, hipY: -0.32, hipZ: reach, spPitch: 22, rAz: 6, rEl: -30, rR: 1.0, bAz: 0, bEl: -11, fLz: 0.62, lAz: 34, lEl: -44, lR: 0.6 });
+  const stab = (t, reach = 0.32) => ({ t, e: 'snap', hipYaw: 6, spYaw: 26, hdYaw: -24, hipY: -0.39, hipZ: reach, spPitch: 28, rAz: 6, rEl: -39, rR: 1.0, bAz: 0, bEl: -9, fLz: 0.62, lAz: 34, lEl: -44, lR: 0.6 });
   EC.kamha = {
     stag: stag(b),
     death: clip([ // to his knees, the staff going down before him; then over, without a sound
@@ -138,10 +139,10 @@ const b = EB.kamha = P({ hipYaw: -16, spYaw: -8, hdYaw: 20, hipY: -0.08, spPitch
     thrust: clip([draw(0.38), { t: 0.74, e: 'io', hipZ: -0.18, rAz: 114, rR: 0.56 }, stab(0.86), { t: 1.18, e: 'lin' }, R(1.75, b)], base),
     combo: clip([
       ...sweepKeys(),
-      { t: 1.3, e: 'out', hipYaw: 20, spYaw: 64, hdYaw: -70, rAz: -84, rEl: 6, rR: 0.8, bAz: -160, bEl: -6 },
+      { t: 1.3, e: 'out', hipYaw: 20, spYaw: 64, spPitch: 2, hdYaw: -70, hipY: -0.18, rAz: -84, rEl: 6, rR: 0.8, bAz: -160, bEl: -6 },
       { t: 1.48, e: 'io', spYaw: 68, rAz: -88 },
-      { t: 1.58, e: 'in', hipYaw: 0, spYaw: 0, hdYaw: 0, rAz: 10, rEl: -10, rR: 1, bAz: 5, bEl: -26, hipZ: 0.24, fRz: 0.3 },
-      { t: 1.7, e: 'lin', hipYaw: -20, spYaw: -54, hdYaw: 70, rAz: 90, rEl: -12, bAz: 125, bEl: -24 },
+      { t: 1.58, e: 'in', hipYaw: 0, spYaw: 0, spPitch: 22, hdYaw: 0, hipY: -0.38, rAz: 10, rEl: -35, rR: 1, bAz: 5, bEl: -8, hipZ: 0.24, fRz: 0.3 },
+      { t: 1.7, e: 'lin', hipYaw: -20, spYaw: -54, hdYaw: 70, rAz: 90, rEl: -30, bAz: 125, bEl: -14 },
       { t: 2.04, e: 'out', rAz: 104, bAz: 150 },
       R(2.65, b),
     ], base),

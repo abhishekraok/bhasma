@@ -383,7 +383,7 @@ class Nishumbha extends Boss {
     a._tone({ f0: 62, f1: 48, dur: 1.4, type: 'sawtooth', gain: 0.22, lp: 380, q: 3, vib: 7, vibD: 5, rev: 0.6, a: 0.06, when: a.ctx.currentTime + 0.5 });
   }
   _hits(dist, dy) {
-    if (this.cur && this.cur.disc) { const rig = this.rig; this.prevBase.copy(rig.wBase); this.prevTip.copy(rig.wTip); this.prevL0.copy(rig.handL); this.prevL1.copy(rig.lTip); this.hadPrev = true; return; }
+    if (this.cur.disc) { this.hadPrev = false; return; }
     super._hits(dist, dy);
   }
   _aoe(o) {

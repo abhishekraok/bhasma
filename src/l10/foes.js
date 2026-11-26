@@ -175,7 +175,7 @@ class Raktaja extends Enemy {
 class Raktabija extends Boss {
   makeRig() {
     const rig = new Rig(this.def.rig);
-    rig.weapon.scale.setScalar(1.25); rig.wLen *= 1.25; rig.wBaseOff *= 1.25; // a mace as long as a man
+    rig.weapon.scale.setScalar(1.25); rig.wLen *= 1.25; rig.wBaseOff *= 1.25; rig.wShaftBaseOff *= 1.25; // a mace as long as a man
     // wounds that never close: glowing seeds on his chest, arms and thighs
     const wm = this.woundMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.08, 0.05) });
     const put = (bone, x, y, z, s) => { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(s, 1), wm); m.position.set(x, y, z); bone.add(m); return m; };

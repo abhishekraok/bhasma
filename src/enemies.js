@@ -9,6 +9,24 @@ const V3 = THREE.Vector3;
 const _a = new V3(), _b = new V3(), _d = new V3(), _hit = new V3(), _p0 = new V3(), _p1 = new V3(), _g = new V3();
 const rand = (a, b) => a + Math.random() * (b - a);
 
+function sweptContact(fromA, toA, fromB, toB, u, radius) {
+  _a.lerpVectors(fromA, toA, u); _b.lerpVectors(fromB, toB, u);
+  return segSegDist(_a, _b, _p0, _p1) < radius;
+}
+
+function shieldContact(shield, radius) {
+  const strike = shield?.userData.strike;
+  if (!strike || !shield.visible || !shield.parent?.visible) return false;
+  shield.updateWorldMatrix(true, false);
+  const matrix = shield.matrixWorld, reach = radius + strike.thickness * _a.setFromMatrixScale(matrix).x;
+  return strike.segments.some(([start, end]) => segSegDist(_a.copy(start).applyMatrix4(matrix), _b.copy(end).applyMatrix4(matrix), _p0, _p1) < reach);
+}
+
+function rememberArm(prev, arm, hand) {
+  if (!prev) return;
+  prev.shoulder.copy(arm.shoulderPos); prev.elbow.copy(arm.elbowPos); prev.hand.copy(hand);
+}
+
 export const EDEF = {
   preta: {
     rig: 'preta', name: 'Preta', hp: 62, speed: 2.7, walk: 1.2, turn: 5.5, radius: 0.4, aggro: 9, poise: 20, tejas: 30, circle: [2.3, 3.4], hitR: 0.15, bounce: true,
@@ -109,6 +127,9 @@ export class Enemy {
     this.pos = new V3(); this.vel = new V3(); this.knock = new V3();
     this.pose = newPose(this.base); this.from = newPose(this.base); this.tgt = newPose(this.base);
     this.prevBase = new V3(); this.prevTip = new V3(); this.prevL0 = new V3(); this.prevL1 = new V3();
+    this.prevShaftBase = this.rig.wShaftBase ? new V3() : null;
+    this.prevArmR = this.rig.armR ? { shoulder: new V3(), elbow: new V3(), hand: new V3() } : null;
+    this.prevArmL = this.rig.armL ? { shoulder: new V3(), elbow: new V3(), hand: new V3() } : null;
     this.trail = this.def.trail ? new Trail(world.scene, this.def.trail) : null;
     this.strafe = Math.random() < 0.5 ? 1 : -1;
     this.reset();
@@ -378,19 +399,32 @@ export class Enemy {
     }
   }
   _hits(dist, dy) {
+    const A = this.cur, t = this.t;
+    if (this.trail && A.act.length && t >= A.act[0][0] - 0.06 && t <= A.act[A.act.length - 1][1] + 0.08) this.trail.push(this.rig.wBase, this.rig.wTip);
+    this._meleeHits(dist, dy);
+  }
+  _meleeHits(dist, dy) {
     const A = this.cur, t = this.t, rig = this.rig, w = this.w, p = w.player, d = this.def;
+    const shaft = rig.wShaftBaseOff != null;
     let liveIdx = -1;
     for (let i = 0; i < A.act.length; i++) if (t >= A.act[i][0] && t <= A.act[i][1]) liveIdx = i;
-    if (this.trail && A.act.length && t >= A.act[0][0] - 0.06 && t <= A.act[A.act.length - 1][1] + 0.08) this.trail.push(rig.wBase, rig.wTip);
     if (liveIdx >= 0 && !this.hitDone[liveIdx] && this.hadPrev && dist < 9 && Math.abs(dy) < 2.5) {
       const hand = A.hands ? A.hands[liveIdx] : 'R';
       _p0.copy(p.pos); _p0.y += 0.15; _p1.copy(p.pos); _p1.y += p.state === 'roll' ? 0.9 : p.height;
       let hit = false; const R = p.radius + d.hitR;
       for (let k = 1; k <= 4 && !hit; k++) {
         const u = k / 4;
-        if (hand !== 'L') { _a.lerpVectors(this.prevBase, rig.wBase, u); _b.lerpVectors(this.prevTip, rig.wTip, u); if (segSegDist(_a, _b, _p0, _p1, _hit) < R) hit = true; }
-        if (!hit && hand !== 'R') { _a.lerpVectors(this.prevL0, rig.handL, u); _b.lerpVectors(this.prevL1, rig.lTip, u); if (segSegDist(_a, _b, _p0, _p1, _hit) < R) hit = true; }
+        if (hand !== 'L') {
+          hit = sweptContact(this.prevBase, rig.wBase, this.prevTip, rig.wTip, u, R)
+            || (shaft && sweptContact(this.prevShaftBase, rig.wShaftBase, this.prevBase, rig.wBase, u, p.radius + 0.04 * rig.scale))
+            || this._armContact(this.prevArmR, rig.armR, rig.handR, u);
+        }
+        if (!hit && hand !== 'R') {
+          hit = sweptContact(this.prevL0, rig.handL, this.prevL1, rig.lTip, u, R)
+            || this._armContact(this.prevArmL, rig.armL, rig.handL, u);
+        }
       }
+      if (!hit && hand !== 'R') hit = shieldContact(rig.shield, p.radius);
       if (hit) {
         _d.set(p.pos.x - this.pos.x, 0, p.pos.z - this.pos.z).normalize();
         const parryable = !d.boss && !d.heavy && !d.quad && !A.heavyHit && !A.unblockable;
@@ -400,7 +434,18 @@ export class Enemy {
         if (res === 'hit' || res === 'dead') w.onPlayerHit(this, A);
       }
     }
-    this.prevBase.copy(rig.wBase); this.prevTip.copy(rig.wTip); this.prevL0.copy(rig.handL); this.prevL1.copy(rig.lTip); this.hadPrev = true;
+    this.prevBase.copy(rig.wBase); this.prevTip.copy(rig.wTip); this.prevL0.copy(rig.handL); this.prevL1.copy(rig.lTip);
+    if (shaft) this.prevShaftBase.copy(rig.wShaftBase);
+    rememberArm(this.prevArmR, rig.armR, rig.handR);
+    rememberArm(this.prevArmL, rig.armL, rig.handL);
+    this.hadPrev = true;
+  }
+  _armContact(prev, arm, hand, u) {
+    if (!prev) return false;
+    // Match the thickness of the skinned upper arm and forearm.
+    const size = this.rig.K.limb * this.rig.scale, radius = this.w.player.radius;
+    return sweptContact(prev.shoulder, arm.shoulderPos, prev.elbow, arm.elbowPos, u, radius + 0.07 * size)
+      || sweptContact(prev.elbow, arm.elbowPos, prev.hand, hand, u, radius + 0.05 * size);
   }
 
   _animate(dt, speed) {

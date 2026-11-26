@@ -47,9 +47,9 @@ const KB = EB.mahisha = P({ hipYaw: -18, spYaw: -8, hdYaw: 22, hipY: -0.08, fLx:
   const stand = { hipY: -0.03, hipYaw: 0, spYaw: 0, hdYaw: 0, spPitch: 2, hdPitch: 10, fLz: 0.06, fRz: -0.06, fLx: 0.2, fRx: -0.2, rAz: 14, rEl: -62, rR: 0.62, bAz: 0, bEl: -86, lAz: 14, lEl: -58, lR: 0.6, sAz: 70, sEl: 0 };
   const sweep = [
     { t: 0.35, e: 'out', hipYaw: -36, spYaw: -50, hdYaw: 70, hipY: -0.17, rAz: 120, rEl: 10, rR: 0.85, bAz: 170, bEl: 12, lAz: -10, lEl: 4, lR: 0.6 },
-    { t: 0.72, e: 'io', spYaw: -58, rAz: 128, bAz: 178 },
-    { t: 0.82, e: 'in', hipYaw: 0, spYaw: 6, hdYaw: -6, rAz: 20, rEl: -6, rR: 1, bAz: 15, bEl: -8, hipZ: 0.14, fLz: 0.45 },
-    { t: 0.94, e: 'lin', hipYaw: 18, spYaw: 58, hdYaw: -64, rAz: -66, rEl: -14, bAz: -118, bEl: -14 },
+    { t: 0.97, e: 'io', spYaw: -58, rAz: 128, bAz: 178 },
+    { t: 1.07, e: 'in', hipYaw: 0, spYaw: 6, spPitch: 20, hdYaw: -6, hipY: -0.35, rAz: 20, rEl: -34, rR: 1, bAz: 15, bEl: -8, hipZ: 0.2, fLz: 0.45 },
+    { t: 1.19, e: 'lin', hipYaw: 18, spYaw: 58, hdYaw: -64, rAz: -66, rEl: -30, bAz: -118, bEl: -14 },
   ];
   EC.mahisha = {
     stag: stag(b),
@@ -86,24 +86,24 @@ const KB = EB.mahisha = P({ hipYaw: -18, spYaw: -8, hdYaw: 22, hipY: -0.08, fLx:
       R(1.6, b),
     ], base),
     cut: clip([...sweep,
-      { t: 1.26, e: 'out', hipYaw: 20, spYaw: 64, hdYaw: -70, rAz: -84, rEl: 6, rR: 0.8, bAz: -160, bEl: 10 },
-      { t: 1.44, e: 'io', spYaw: 68, rAz: -88 },
-      { t: 1.52, e: 'in', hipYaw: 0, spYaw: 0, hdYaw: 0, rAz: 10, rEl: -4, rR: 1, bAz: 5, bEl: -6, hipZ: 0.24, fRz: 0.3 },
-      { t: 1.64, e: 'lin', hipYaw: -20, spYaw: -54, hdYaw: 70, rAz: 90, rEl: -8, bAz: 125, bEl: -8 },
-      { t: 1.98, e: 'out', rAz: 104, bAz: 150 },
-      R(2.55, b),
+      { t: 1.51, e: 'out', hipYaw: 20, spYaw: 64, spPitch: 2, hdYaw: -70, hipY: -0.17, rAz: -84, rEl: 6, rR: 0.8, bAz: -160, bEl: 10 },
+      { t: 1.69, e: 'io', spYaw: 68, rAz: -88 },
+      { t: 1.77, e: 'in', hipYaw: 0, spYaw: 0, spPitch: 22, hdYaw: 0, hipY: -0.36, rAz: 10, rEl: -34, rR: 1, bAz: 5, bEl: -8, hipZ: 0.24, fRz: 0.3 },
+      { t: 1.89, e: 'lin', hipYaw: -20, spYaw: -54, hdYaw: 70, rAz: 90, rEl: -30, bAz: 125, bEl: -12 },
+      { t: 2.23, e: 'out', rAz: 104, bAz: 150 },
+      R(2.8, b),
     ], base),
     thrust: clip([
       { t: 0.34, e: 'out', hipYaw: -46, spYaw: -36, hdYaw: 76, hipY: -0.22, hipZ: -0.14, spPitch: 8, rAz: 106, rEl: -14, rR: 0.5, bAz: 6, bEl: -10, lAz: -16, lEl: 6, lR: 0.7, fLz: 0.2, fRz: -0.2 },
       { t: 0.68, e: 'io', hipZ: -0.18, rAz: 114, rR: 0.54 },
-      { t: 0.79, e: 'snap', hipYaw: 6, spYaw: 26, hdYaw: -24, hipY: -0.3, hipZ: 0.32, spPitch: 18, rAz: 6, rEl: -22, rR: 1.0, bAz: 0, bEl: -20, fLz: 0.62, lAz: 34, lEl: -40, lR: 0.6 },
+      { t: 0.79, e: 'snap', hipYaw: 6, spYaw: 26, hdYaw: -24, hipY: -0.38, hipZ: 0.32, spPitch: 26, rAz: 6, rEl: -38, rR: 1.0, bAz: 0, bEl: -13, fLz: 0.62, lAz: 34, lEl: -40, lR: 0.6 },
       { t: 1.12, e: 'lin' },
       R(1.8, b),
     ], base),
     bash: clip([ // the shield driven into you
       { t: 0.3, e: 'out', hipYaw: 10, spYaw: 34, hdYaw: -20, hipY: -0.16, hipZ: -0.1, lAz: 46, lEl: 4, lR: 0.42, sAz: 10, sEl: 6, rAz: 70, rEl: -30, rR: 0.7, bAz: 60, bEl: 10 },
       { t: 0.44, e: 'io', spYaw: 38 },
-      { t: 0.52, e: 'snap', hipYaw: -24, spYaw: -30, hdYaw: 24, hipY: -0.22, hipZ: 0.3, lAz: -14, lEl: 2, lR: 1.0, sAz: -4, sEl: 4, fLz: 0.55 },
+      { t: 0.52, e: 'snap', hipYaw: -24, spYaw: -30, spPitch: 22, hdYaw: 24, hipY: -0.34, hipZ: 0.3, lAz: -14, lEl: -34, lR: 1.0, sAz: -4, sEl: 4, fLz: 0.55 },
       { t: 0.8, e: 'lin' },
       R(1.25, b),
     ], base),
@@ -121,8 +121,6 @@ const KB = EB.mahisha = P({ hipYaw: -18, spYaw: -8, hdYaw: 22, hipY: -0.08, fLx:
       { t: 6, e: 'lin', spPitch: 70 },
     ], base),
   };
-  // the two-cut combo was the blow that killed the most: hold the sword up a quarter second longer before it comes
-  const cut = EC.mahisha.cut; for (const k of cut.keys) if (k.t > 0.36) k.t += 0.25; cut.dur += 0.25;
 }
 
 // ---------------- Mahiṣāsura: the bodies ----------------
@@ -343,6 +341,9 @@ class Mahisha extends Boss {
     if (this.lastStand) return this._animateLast(dt);
     if (this.quad) quadAnimate(this, dt, speed); else super._animate(dt, speed);
     if (this.state === 'change' && this.swapped) { const k = smooth(sat((this.t - 0.55) / 0.45)); this.rig.root.scale.setScalar(this.rig.scale * lerp(0.6, 1, k)); }
+  }
+  _hits(dist, dy) {
+    if (this.quad) quadHits(this, dist, dy); else super._hits(dist, dy);
   }
   startAttack(A, dist) { this.side = -this.side; super.startAttack(A, dist); }
   _animateLast(dt) {

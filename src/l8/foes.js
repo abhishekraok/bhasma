@@ -78,7 +78,7 @@ class MundaRig extends Rig {
     for (const z of [1.02, 1.32]) for (let i = 0; i < 6; i++) { const a = (i / 6) * PI * 2 + z * 3, c = add(new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.12, 4), M.steel)); c.position.set(Math.cos(a) * (0.1 + (z - 0.8) * 0.08), Math.sin(a) * (0.1 + (z - 0.8) * 0.08), z); c.rotation.z = a - PI / 2; }
     add(at(new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.16, 8), M.gold), 0, 0, 1.6, PI / 2));
     mergeJointMeshes(g);
-    this.armR.hand.add(g); this.weapon = g; this.wLen = 1.62; this.wBaseOff = 0.8;
+    this.armR.hand.add(g); this.weapon = g; this.wLen = 1.68; this.wBaseOff = 0.8; this.wShaftBaseOff = -0.2;
     for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.016, 12), M.gold); e.rotation.z = PI / 2; e.position.set(sx * 0.122, 0.06, 0); e.castShadow = true; this.head.add(e); } // ear discs
     const tl = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.012, 0.012), M.cloth2); tl.position.set(0, 0.17, 0.115); this.head.add(tl); // a line of red across the brow
   }
@@ -183,15 +183,15 @@ const big = (b) => ({ // what both share: falling, rising, roaring, reeling
       { t: 0.55, e: 'out', spPitch: -20, hipY: -0.05, hipYaw: 0, spYaw: 0, hdYaw: 0, rAz: 18, rEl: 108, rR: 0.86, bAz: 8, bEl: 152, lAz: 10, lEl: 98, lR: 0.82 },
       { t: 0.96, e: 'io', spPitch: -26, rEl: 116, bEl: 164, lEl: 106 },
       { t: 1.04, e: 'in', spPitch: 6, rEl: 60, rR: 1, bEl: 60, lEl: 50, hipZ: 0.12 },
-      { t: 1.13, e: 'lin', spPitch: 34, hipY: -0.32, hipZ: 0.26, rAz: 5, rEl: -22, bAz: 0, bEl: -24, lAz: 5, lEl: -26, lR: 0.9, fLz: 0.45 },
+      { t: 1.13, e: 'lin', spPitch: 42, hipY: -0.38, hipZ: 0.26, rAz: -16, rEl: -42, bAz: 0, bEl: -22, lAz: 5, lEl: -32, lR: 0.9, fLz: 0.45 },
       { t: 1.7, e: 'out', rEl: -26, bEl: -30 },
       R(2.3, bM),
     ], { base: bM }),
     sweep: clip([
       { t: 0.42, e: 'out', hipYaw: -32, spYaw: -48, hdYaw: 72, hipY: -0.16, rAz: 118, rEl: 10, rR: 0.86, bAz: 168, bEl: 14, lAz: -18, lEl: -2, lR: 0.62 },
       { t: 0.82, e: 'io', spYaw: -56, rAz: 126 },
-      { t: 0.92, e: 'in', hipYaw: 0, spYaw: 10, hdYaw: -10, rAz: 12, rEl: 0, rR: 1, bAz: 8, bEl: 0, hipZ: 0.12, fLz: 0.42 },
-      { t: 1.04, e: 'lin', hipYaw: 16, spYaw: 56, hdYaw: -60, rAz: -66, rEl: -6, bAz: -116, bEl: -6 },
+      { t: 0.92, e: 'in', hipYaw: 0, spYaw: 10, spPitch: 24, hdYaw: -10, hipY: -0.4, rAz: 12, rEl: -36, rR: 1, bAz: 8, bEl: -7, hipZ: 0.22, fLz: 0.42 },
+      { t: 1.04, e: 'lin', hipYaw: 16, spYaw: 56, hdYaw: -60, rAz: -66, rEl: -32, bAz: -116, bEl: -12 },
       { t: 1.45, e: 'out', rAz: -80, bAz: -150 },
       R(2.1, bM),
     ], { base: bM }),
