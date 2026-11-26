@@ -202,6 +202,9 @@ Shift flags use two-sided tests with a 5% false-alarm threshold corrected across
 The default is 20 trials per level. At average skill on UltraDesk, that takes about 19 minutes full or 10 minutes boss-only.
 Use `--runs N` and `--parallel N` to tune it, or `--record` to refresh the selected baseline.
 
+`node tools/melee-check.mjs --level 4` replays each melee window against a standing player at fixed gaps and bearings.
+Omit `--level` for the whole roster, or add `--json` for individual contacts. This check runs in Node without Edge.
+
 ## Unreal export and bot baseline
 
 `src/data.js` holds the spawn, hint and on-screen text tables. `npm run export` writes `unreal/export/` from the
