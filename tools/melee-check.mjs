@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { Scene } from 'three';
 import { Enemy, BOSSES, EDEF, KLASS } from '../src/enemies.js';
 import { Player } from '../src/player.js';
-import { rng } from '../src/util.js';
+import { clamp, rng } from '../src/util.js';
 
 const arg = (name) => process.argv[process.argv.indexOf(name) + 1];
 const has = (name) => process.argv.includes(name);
@@ -127,7 +127,7 @@ function replay(world, foe, setup, atk, parts, scenario) {
   p.yaw = Math.PI;
   const angle = scenario.angle * Math.PI / 180;
   const place = (distance, bearing) => p.pos.set(foe.pos.x + Math.sin(bearing) * distance, foe.pos.y, foe.pos.z + Math.cos(bearing) * distance);
-  const entryDistance = scenario.profile === 'far' ? Math.min(atk.range, foe.radius + p.radius + 1) : Math.max(scenario.distance, atk.min ?? 0);
+  const entryDistance = clamp(scenario.profile === 'far' ? foe.radius + p.radius + 1 : scenario.distance, atk.min ?? 0, atk.range);
   place(entryDistance, angle);
   const hits = {};
   let channel;
@@ -167,6 +167,7 @@ function replay(world, foe, setup, atk, parts, scenario) {
         p.hp = p.maxHp; p.dead = false; p.invuln = 0; p.vel.set(0, 0, 0); p.setState('move', 0);
         resetPlayer = false;
       }
+      // Set the gap before either update. Lunges and body push-out can change it that frame.
       if (scenario.follow) place(scenario.distance, angle);
       p.update(dt, input);
       foe.update(dt);
@@ -245,6 +246,7 @@ if (has('--json')) {
 } else {
   console.log('Contacts / trials on dry, flat ground');
   console.log('Hug trials use gaps of 0.02/0.22 m beyond body radii at −15°/0°/+15°. Nearby trials use 0.45/1 m at −25°/0°/+25°.');
+  console.log('These placements are before each update. Lunges and body push-out still run.');
   console.log('Closed-in trials start at the move’s minimum, then move closer. The reach target stays planted. The far target stays well outside range.');
   const rate = (trials, part, profile) => {
     const selected = trials.filter((t) => t.profile === profile);
