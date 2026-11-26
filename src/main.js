@@ -23,6 +23,14 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(54, innerWidth / innerHeight, 0.12, 900);
 const params = new URLSearchParams(location.search);
+// ?seed=N (or world.seed(n) later): Math.random repeats run for run, so a bot run or a scripted fight replays exactly.
+// Drawing a frame keeps the browser's own random: how many frames get drawn depends on the clock, not on the game.
+const NATIVE_RANDOM = Math.random;
+function seedRandom(n) { // mulberry32
+  let a = (+n || 0) >>> 0;
+  Math.random = () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+if (params.has('seed')) seedRandom(params.get('seed'));
 // What the browser remembers between levels: the furthest level reached (the game opens there next time), and, while
 // you walk on from a cleared level, the offerings you made beyond what the next level's table gives anyway.
 const TESTING = params.has('skip') || params.has('bot') || params.has('demo'); // test runs neither read nor write it
@@ -37,6 +45,7 @@ renderer.setPixelRatio(PR()); renderer.setSize(innerWidth, innerHeight, false);
 
 const LOW = params.has('q') ? params.get('q') === 'low' : GFX === 'low'; // ?q=low turns the heavy passes off for weak GPUs
 const fx = new FX(scene, renderer, camera, LOW ? { ao: false, vol: false, fireShadow: false } : {});
+{ const draw = fx.render.bind(fx); fx.render = () => { const r = Math.random; Math.random = NATIVE_RANDOM; try { draw(); } finally { Math.random = r; } }; } // see seedRandom
 const hud = new HUD();
 const input = new Input(canvas);
 const audio = new GameAudio();
@@ -435,7 +444,8 @@ addEventListener('resize', resize); resize();
 document.addEventListener('visibilitychange', () => { last = performance.now(); });
 requestAnimationFrame(frame);
 
-// test hooks: ?skip jumps past the title; tp() places the player; shot() steps and renders one frame
+// test hooks: ?skip jumps past the title; tp() places the player; shot() steps and renders one frame; seed(n) see above
+world.seed = seedRandom;
 world.tp = (x, z, yaw = N, camYaw = yaw, pitch = 0.24) => { player.pos.set(x, level.height(x, z), z); player.yaw = yaw; player.vel.set(0, 0, 0); cam.snap(player); cam.yaw = camYaw; cam.pitch = pitch; };
 world.shot = (n = 20) => { world.step(1 / 60, n); fx.render(); return [player.pos.x.toFixed(1), player.pos.y.toFixed(1), player.pos.z.toFixed(1)].join(','); };
 if (params.has('skip') || params.has('bot')) audio.muted = true; // test modes stay silent

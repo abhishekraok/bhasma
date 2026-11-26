@@ -178,7 +178,9 @@ Levels 4 and up are **packs**: one folder each, `src/l4/` to `src/l13/`, loaded 
 ## Playtest bot
 
 `http://localhost:5190/?bot` (add `&level=N` for another level), then in the console:
-`__g.runBot({ skill: 'novice' | 'average' | 'good' })` and `__g.botBrief()` for the result. `__g.runSync(opt)` does
+`__g.runBot({ skill: 'novice' | 'average' | 'good', from, seed })` and `__g.botBrief()` for the result. `from` starts
+mid-level with the fires behind it lit; `seed` (or `?seed=N` in the URL, or `__g.seed(n)` in a script) makes every
+random choice repeat, so a failure can be replayed exactly. `__g.runSync(opt)` does
 the same inside the call, for pages whose timers are throttled; `{ from: 'boss' }` starts at the last fire. The bot plays through the same virtual-input layer as a controller, with reaction
 jitter and missed dodges per skill level.
 
@@ -188,6 +190,8 @@ Without a visible browser (headless Edge, on the source as it is on disk):
 node tools/play.mjs --level 4 --check          # loads the level: page errors, floating props, frame cost
 node tools/play.mjs --level 4 --map            # shots/l4/map.jpg: the walkable ground from above
 node tools/play.mjs --level 4 --bot average    # a whole playthrough; add --from boss for the boss alone
+node tools/play.mjs --level 4 --bot average --from 12   # from route step 12; also a fire's id, or x,z such as -3,-40
+node tools/play.mjs --level 4 --bot average --seed 7    # the same seed replays the same run exactly
 node tools/review.mjs --level 4                # the check, a contact sheet of nine views, and a matrix of bot runs
 ```
 

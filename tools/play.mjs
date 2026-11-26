@@ -6,6 +6,8 @@
 //   node tools/play.mjs --level 4 --tour "0,5 0,-20,180 9,-53,90,0.4"   a screenshot at each x,z[,yawDeg[,pitch]]
 //   node tools/play.mjs --level 4 --bot average                a whole playthrough by the playtest bot
 //   node tools/play.mjs --level 4 --bot novice --from boss     the boss alone, starting at the last fire
+//   node tools/play.mjs --level 4 --bot average --from 12      from route step 12 (or a fire's id, or x,z: -3,-40)
+//   node tools/play.mjs --level 4 --bot average --seed 7       the same seed plays the same run every time
 //   node tools/play.mjs --level 4 --script my.js               runs my.js inside the page and prints what it returns
 //
 // In a script: `g` is the game (window.__g, see the test hooks at the end of src/main.js and src/bot.js);
@@ -21,11 +23,13 @@ const has = (n) => process.argv.includes(n);
 const level = +arg('--level', 1), out = path.resolve(root, arg('--out', `shots/l${level}`));
 const timeout = +arg('--timeout', 900) * 1000;
 let body = null, query = arg('--query', 'skip&bot');
+const seed = arg('--seed', null); if (seed != null) query += '&seed=' + seed; // scripts start from it too
 
 if (has('--script')) body = fs.readFileSync(path.resolve(arg('--script')), 'utf8');
 else if (has('--bot')) {
-  const from = arg('--from', '');
-  body = `return await bot({ skill: ${JSON.stringify(arg('--bot', 'average'))}${from ? `, from: ${JSON.stringify(from)}` : ''} });`;
+  const f = arg('--from', ''), from = /^\d+$/.test(f) ? +f : /^-?[\d.]+,-?[\d.]+$/.test(f) ? f.split(',').map(Number) : f;
+  const opt = { skill: arg('--bot', 'average'), ...(f ? { from } : {}), ...(seed != null ? { seed: +seed } : {}) };
+  body = `return await bot(${JSON.stringify(opt)});`;
 } else if (has('--tour')) {
   const stops = arg('--tour', '').split(/[\s;]+/).filter(Boolean).map((s) => s.split(',').map(Number));
   body = `const out = []; let i = 0; g.seenArea = [true, true, true]; // no area banner across the view

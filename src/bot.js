@@ -265,9 +265,25 @@ export function install(world) {
   world.runBot = (opt = {}) => {
     const bot = world.botRun = new Bot(world, opt);
     if (opt.setup) bot.setup = () => opt.setup(world, bot);
-    if (opt.from) bot.pre = () => { // start at the last fire, as a player arriving at the boss would (from: 'well' on level 1, anything on the others)
-      const sh = world.level.shrines, last = sh[sh.length - 1]; for (const s of sh) world.level.kindle(s); world.checkpoint = last;
-      if (bot.lv === 1) world.tp(-2.7, -112.3); else world.tp(last.pos.x - 2.0, last.pos.z + 0.6); bot.i = bot.R.findIndex((r) => r.use === 'rest' && r.cp === last.id) + 1;
+    if (opt.seed != null) world.seed(opt.seed); // the same seed, the same run
+    // from: where to start instead of the level's beginning. 'boss' (or any other word): the last fire, as a player
+    // arriving at the boss would; a fire's id: that fire; a number: that step of the route; [x, z]: there, joining the
+    // route at its nearest point. The fires behind the start are lit, the last of them is the checkpoint.
+    if (opt.from != null && opt.from !== '') bot.pre = () => {
+      const L = world.level, sh = L.shrines, R = bot.R, f = opt.from, restAt = (s) => R.findIndex((r) => r.use === 'rest' && r.cp === s.id);
+      let i, at;
+      if (typeof f === 'number') { i = Math.max(0, Math.min(R.length - 1, f)); for (let k = i; k >= 0 && !at; k--) if (R[k].go) at = R[k].go; }
+      else if (Array.isArray(f)) { let best = Infinity; R.forEach((r, k) => { const d = r.go ? Math.hypot(r.go[0] - f[0], r.go[1] - f[1]) : Infinity; if (d < best) { best = d; i = k; } }); at = f; }
+      else {
+        const s = sh.find((q) => q.id === f) || sh[sh.length - 1]; i = restAt(s) + 1;
+        if (s === sh[sh.length - 1]) for (const q of sh) L.kindle(q); // every fire, off the route too
+        at = bot.lv === 1 && s === sh[sh.length - 1] ? [-2.7, -112.3] : [s.pos.x - 2.0, s.pos.z + 0.6];
+      }
+      let cp = sh[0];
+      if (i > 1) L.kindle(sh[0]);
+      for (const s of sh) { const k = restAt(s); if (k >= 0 && k < i) { L.kindle(s); cp = s; } }
+      world.checkpoint = cp; bot.i = i;
+      if (at) world.tp(at[0], at[1]);
       for (let k = 1; k < (opt.level || 1); k++) { player.level++; player.maxHp += 12; player.maxStam += 5; player.dmgMul += 0.05; }
       if (opt.soma) player.somaMax = opt.soma;
       player.hp = player.maxHp; player.soma = player.somaMax;
