@@ -230,7 +230,7 @@ EDEF.munda = {
   rig: 'munda', name: 'Caṇḍa and Muṇḍa', hp: 1100, speed: 2.7, walk: 1.3, turn: 3.1, radius: 1.25, aggro: 99, poise: 260, tejas: 3600,
   circle: [4.8, 6.6], hitR: 0.42, heavy: true, boss: true, trail: 0xffa860, voice: [40, true],
   attacks: [
-    { id: 'smash', dur: 2.3, act: [[1.0, 1.14]], dmg: 76, stam: 60, range: 5.4, track: 0.92, lunge: [[0.98, 1.12, 1.3]], aoe: { t: 1.14, r: 2.6, dmg: 38, stam: 50, at: 'tip', kb: 6 }, cd: [1.2, 1.9], w: 2, kb: 7, heavyHit: true },
+    { id: 'smash', dur: 2.3, act: [[1.0, 1.19]], dmg: 76, stam: 60, range: 5.4, track: 0.92, lunge: [[0.98, 1.12, 1.3]], aoe: { t: 1.14, r: 2.6, dmg: 38, stam: 50, at: 'tip', kb: 6 }, cd: [1.2, 1.9], w: 2, kb: 7, heavyHit: true },
     { id: 'sweep', dur: 2.1, act: [[0.88, 1.08]], dmg: 64, stam: 52, range: 5.2, track: 0.8, lunge: [[0.84, 1.04, 1.2]], cd: [1.1, 1.8], w: 2, kb: 8 },
     { id: 'quake', dur: 3.05, act: [], range: 5.0, track: 1.1, aoe: { t: 1.7, r: 5.0, dmg: 75, stam: 90, at: 'self', kb: 9, heavyHit: true }, cd: [1.4, 2.0], w: 1.3, ring: 0.6 },
     { id: 'stomp', dur: 1.25, act: [], range: 3.0, track: 0.1, aoe: { t: 0.6, r: 3.3, dmg: 30, stam: 40, at: 'self', kb: 9 }, cd: [0.9, 1.4], w: 0, close: true },

@@ -1,5 +1,5 @@
-// node tools/melee-check.mjs [--level 1..13] [--kind NAME] [--json]
-// Runs real foe updates and rigs on flat, dry ground at 60 Hz. Scripted placements
+// node tools/melee-check.mjs [--level 1..13] [--kind NAME] [--hz N] [--json]
+// Runs real foe updates and rigs on flat, dry ground at 60 Hz by default. Scripted placements
 // isolate the reach of each active window against an idle player.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
@@ -11,7 +11,9 @@ import { clamp, rng } from '../src/util.js';
 
 const arg = (name) => process.argv[process.argv.indexOf(name) + 1];
 const has = (name) => process.argv.includes(name);
-const dt = 1 / 60;
+const hz = has('--hz') ? Number(arg('--hz')) : 60;
+if (!Number.isFinite(hz) || hz < 20) throw new Error('Expected --hz of at least 20 (the game caps a frame at 50 ms)');
+const dt = 1 / hz;
 // Test each archetype where it first appears, plus any later level-specific variants.
 const earlyKinds = {
   1: ['preta', 'archer', 'sentinel', 'pishacha', 'brute', 'boss'],
@@ -234,7 +236,7 @@ if (level !== null) {
   const packs = readdirSync(source).filter((dir) => /^l\d+$/.test(dir) && existsSync(new URL(`${dir}/foes.js`, source)));
   const levels = [1, 2, 3, ...packs.map((dir) => +dir.slice(1))].sort((a, b) => a - b);
   rows = levels.flatMap((id) => {
-    const args = [fileURLToPath(import.meta.url), '--level', String(id), '--json'];
+    const args = [fileURLToPath(import.meta.url), '--level', String(id), '--hz', String(hz), '--json'];
     if (kind) args.push('--kind', kind);
     const child = spawnSync(process.execPath, args, { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
     if (child.status !== 0) throw new Error(child.stderr || child.error?.message || `Level ${id} failed (${child.signal})`);
