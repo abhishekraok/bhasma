@@ -194,7 +194,9 @@ node tools/review.mjs --level 4                # the check, a contact sheet of n
 `npm run bot-report` compares all levels with the committed average-skill baseline. Add `-- --skill novice` or
 `-- --skill good` to switch skill, and `-- --boss` to start at the last fire and use the boss-only baseline.
 The table shows baseline → current, with medians and 10th–90th percentiles. Clear time uses clears only.
-The default is 20 trials per level. Use `--runs N` and `--parallel N` to tune it, or `--record` to refresh the selected baseline.
+Shift flags use two-sided tests with a 5% false-alarm threshold corrected across the table.
+The default is 20 trials per level. At average skill on UltraDesk, that takes about 19 minutes full or 10 minutes boss-only.
+Use `--runs N` and `--parallel N` to tune it, or `--record` to refresh the selected baseline.
 
 ## Unreal export and bot baseline
 

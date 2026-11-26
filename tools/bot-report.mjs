@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { availableParallelism } from 'node:os';
+import os from 'node:os';
 import { parseArgs } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
 import { open, root } from './browser.mjs';
@@ -76,7 +76,7 @@ async function collect(browser, levels, trials, parallel, skill, mode) {
         const opt = mode === 'boss' ? { skill, from: 'boss' } : { skill };
         const brief = await Promise.race([
           page.evaluate(runBot, opt),
-          delay(180000, null, { signal: timer.signal }).then(() => { throw new Error('browser run timed out'); }),
+          delay(15 * 60_000, null, { signal: timer.signal }).then(() => { throw new Error('browser run timed out'); }),
         ]);
         if (page.errors.length) throw new Error(page.errors[0]);
         if (!brief.done || brief.nan) throw new Error('invalid bot result');
@@ -107,7 +107,7 @@ async function main() {
   const { values } = parseArgs({ options: {
     skill: { type: 'string', default: 'average' },
     runs: { type: 'string', default: '20' },
-    parallel: { type: 'string', default: String(Math.min(10, availableParallelism())) },
+    parallel: { type: 'string', default: String(Math.min(10, os.availableParallelism?.() ?? os.cpus().length)) },
     baseline: { type: 'string' },
     boss: { type: 'boolean' },
     record: { type: 'boolean' },
