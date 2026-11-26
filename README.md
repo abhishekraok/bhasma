@@ -195,6 +195,8 @@ node tools/play.mjs --level 4 --bot average --seed 7    # the same seed replays 
 node tools/review.mjs --level 4                # the check, a contact sheet of nine views, and a matrix of bot runs
 ```
 
+Each page gets 2 minutes to load. With other heavy jobs on the machine a page can miss that and the run fails: rerun with fewer at once.
+
 `node tools/play.mjs --level 5 --bot owner --seed 7` plays the profile fitted to the owner's controller logs.
 Its calibration and held-out predictions are in [the owner fit report](docs/owner-bot.md).
 
@@ -208,6 +210,7 @@ Use `--record` to save the selected baseline.
 
 `node tools/melee-check.mjs --level 4` replays each melee window against a standing player at fixed gaps and bearings.
 Omit `--level` for the whole roster. Use `--hz 20` to check the longest game frame or `--json` for individual contacts. This check runs in Node without Edge.
+What the reach fix changed, boss by boss: [docs/boss-reach.md](docs/boss-reach.md).
 
 ## Unreal export and bot baseline
 
