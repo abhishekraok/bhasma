@@ -79,7 +79,7 @@ tejas. The browser remembers the furthest level you have reached and opens there
 
 `npm run demo` opens the same build with the game playing itself: the playtest bot runs the whole level in real time
 (about 6 minutes), then hands the controls back. With `npm start` already running, open
-http://localhost:5191/?demo instead. `?demo=novice` or `?demo=average` makes it play worse (default `good`), and
+http://localhost:5191/?demo instead. Select a profile with `?demo=owner`, `?demo=novice` or `?demo=average` (default `good`), and
 `?demo&level=N` plays another level. Click the page once for sound. Notes (below) still work while it plays.
 
 ## Controls
@@ -178,7 +178,7 @@ Levels 4 and up are **packs**: one folder each, `src/l4/` to `src/l13/`, loaded 
 ## Playtest bot
 
 `http://localhost:5190/?bot` (add `&level=N` for another level), then in the console:
-`__g.runBot({ skill: 'novice' | 'average' | 'good', from, seed })` and `__g.botBrief()` for the result. `from` starts
+`__g.runBot({ skill: 'novice' | 'average' | 'good' | 'owner', from, seed })` and `__g.botBrief()` for the result. `from` starts
 mid-level with the fires behind it lit; `seed` (or `?seed=N` in the URL, or `__g.seed(n)` in a script) makes every
 random choice repeat, so a failure can be replayed exactly. `__g.runSync(opt)` does
 the same inside the call, for pages whose timers are throttled; `{ from: 'boss' }` starts at the last fire. The bot plays through the same virtual-input layer as a controller, with reaction
@@ -195,12 +195,16 @@ node tools/play.mjs --level 4 --bot average --seed 7    # the same seed replays 
 node tools/review.mjs --level 4                # the check, a contact sheet of nine views, and a matrix of bot runs
 ```
 
-`npm run bot-report` compares all levels with the committed average-skill baseline. Add `-- --skill novice` or
-`-- --skill good` to switch skill, and `-- --boss` to start at the last fire and use the boss-only baseline.
+`node tools/play.mjs --level 5 --bot owner --seed 7` plays the profile fitted to the owner's controller logs.
+Its calibration and held-out predictions are in [the owner fit report](docs/owner-bot.md).
+
+`npm run bot-report` compares all levels with the committed average-skill baseline. Choose another profile with
+`-- --skill novice`, `-- --skill good` or `-- --skill owner`. Add `--boss` to start at the last fire.
 The table shows baseline → current, with medians and 10th–90th percentiles. Clear time uses clears only.
 Shift flags use two-sided tests with a 5% false-alarm threshold corrected across the table.
 The default is 20 trials per level. At average skill on UltraDesk, that takes about 19 minutes full or 10 minutes boss-only.
-Use `--runs N` and `--parallel N` to tune it, or `--record` to refresh the selected baseline.
+Use `--runs N` and `--parallel N` to tune it. An owner report without a saved baseline shows current trials alone.
+Use `--record` to save the selected baseline.
 
 ## Unreal export and bot baseline
 
