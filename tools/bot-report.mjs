@@ -9,7 +9,7 @@ import { open, root } from './browser.mjs';
 import { botReady, runBot } from './bot-run.mjs';
 import { clearRateTest, quantile, rankTest } from './bot-stats.mjs';
 
-const skills = ['novice', 'average', 'good'];
+const skills = ['novice', 'average', 'good', 'owner'];
 const measures = {
   deaths: 'Deaths',
   clearTime: 'Clear time (s)',
@@ -114,7 +114,7 @@ async function main() {
     help: { type: 'boolean' },
   } });
   if (values.help) {
-    console.log('npm run bot-report -- [--skill novice|average|good] [--boss] [--runs N] [--parallel N] [--record] [--baseline PATH]');
+    console.log(`npm run bot-report -- [--skill ${skills.join('|')}] [--boss] [--runs N] [--parallel N] [--record] [--baseline PATH]`);
     return;
   }
   const { skill, record } = values;
@@ -127,7 +127,10 @@ async function main() {
   if (baseline && (baseline.mode !== mode || baseline.skill !== skill)) {
     throw new Error(`Baseline is for ${baseline.mode} ${baseline.skill}, expected ${mode} ${skill}.`);
   }
-  if (!record && !baseline) throw new Error(`No ${mode} ${skill} baseline in ${file}. Use --record to create it.`);
+  if (!record && !baseline) {
+    if (values.baseline) throw new Error(`No ${mode} ${skill} baseline in ${file}.`);
+    console.error(`No saved ${mode} ${skill} baseline. Showing current trials only.`);
+  }
 
   const commit = record ? execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim() : null;
   const started = performance.now();

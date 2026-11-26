@@ -14,13 +14,14 @@ const HZ = 10, FLUSH_S = 4, NEAR = 26;
 const r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100;
 const turn = (a) => r2(Math.atan2(Math.sin(a), Math.cos(a)));
 
-class Recorder {
-  constructor(world) {
-    this.w = world; this.lines = []; this.nextS = 0; this.lastFlush = performance.now(); this.started = false; this.last = new Map();
+export class Recorder {
+  constructor(world, { manual = false } = {}) {
+    this.w = world; this.manual = manual; this.lines = []; this.nextS = 0; this.lastFlush = performance.now(); this.started = false; this.last = new Map();
     this.sentLines = 0; this.sentBytes = 0; this.failed = 0; this.prev = {};
     const d = new Date(), z = (n) => String(n).padStart(2, '0');
     this.id = `run-${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}-L${world.LV ? world.LV.id : 1}`;
     this._hook();
+    if (manual) return;
     const loop = () => { requestAnimationFrame(loop); this.tick(); };
     requestAnimationFrame(loop);
     addEventListener('pagehide', () => this.flush(true));
@@ -75,7 +76,7 @@ class Recorder {
     }
     this._watch();
     if (w.state === 'play' && w.real >= this.nextS) { this.nextS = Math.max(this.nextS + 1 / HZ, w.real - 0.5 / HZ); this._sample(); }
-    if (performance.now() - this.lastFlush > FLUSH_S * 1000) this.flush(false);
+    if (!this.manual && performance.now() - this.lastFlush > FLUSH_S * 1000) this.flush(false);
   }
   _start() {
     const w = this.w, p = w.player;
@@ -106,6 +107,7 @@ class Recorder {
   }
   // send what has piled up; `last` = the page is going away, so use a beacon that outlives it
   flush(last) {
+    if (this.manual) return;
     this.lastFlush = performance.now();
     if (this.off) { this.lines.length = 0; return; } // nowhere to send it (the game hosted as plain files)
     if (!this.lines.length) return;

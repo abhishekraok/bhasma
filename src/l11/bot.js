@@ -46,10 +46,10 @@ export const arunaBot = {
     const open = st === 'stung' || st === 'stun' || rec || (st === 'fight' && e.cd > S.patience);
     if (p.state === 'attack') { // keep cutting while he is open
       const A = p.atk, greed = bees && S.dodge > 0.5 ? S.greed + 1 : S.greed;
-      if (bot.swings < greed && open && p.stam > 14 && p.t > A.combo - 0.12 && bot.thinkT <= 0 && d < reach + 1.2) { v.press.push(bot.swings === greed - 1 && A.nextH && p.stam > 34 && Math.random() < 0.4 ? 'heavy' : 'light'); bot.swings++; bot.thinkT = 0.25; }
+      if (bot.swings < greed && open && p.stam > 14 && p.t > A.combo - 0.12 && bot.thinkT <= 0 && d < reach + 1.2) { bot.swing(bot.swings === greed - 1 && A.nextH && p.stam > 34, 0.4); bot.swings++; bot.thinkT = 0.25; }
       return true;
     }
-    const strike = () => { v.press.push(st === 'stun' && p.stam > 40 ? 'heavy' : 'light'); bot.swings = 1; bot.thinkT = S.think; };
+    const strike = () => { bot.swing(st === 'stun' && p.stam > 40); bot.swings = 1; bot.thinkT = S.think; };
     if (bees) { // the bees are on him: in, and cut
       if (open && p.stam > 22 && bot.waitT <= 0) { if (d > reach) { bot.move(dx, dz); v.sprint = d > 5 && p.stam > 45; bot.checkStuck(dt, 'closing on aruna'); } else if (bot.thinkT <= 0) strike(); else bot.stop(); }
       else { if (bot.swings > 0 && !open) { bot.swings = 0; bot.waitT = 0.15 + Math.random() * 0.3; } const side = Math.sin(bot.t * 0.6) > 0 ? 1 : -1; let mx = -dz * side * 0.7, mz = dx * side * 0.7; if (d < 3.8) { mx -= dx; mz -= dz; } else if (d > 5) { mx += dx; mz += dz; } bot.move(mx, mz, 0.8); }

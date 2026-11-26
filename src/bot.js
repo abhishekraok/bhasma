@@ -7,6 +7,8 @@ const SKILLS = {
   novice: { dodge: 0.38, block: 0.22, jitter: 0.13, think: 0.3, greed: 3, healAt: 0.38, patience: 0.5 },
   average: { dodge: 0.66, block: 0.16, jitter: 0.07, think: 0.2, greed: 2, healAt: 0.45, patience: 0.35 },
   good: { dodge: 0.9, block: 0.06, jitter: 0.035, think: 0.12, greed: 2, healAt: 0.5, patience: 0.25 },
+  // Controller runs on L3/L4. See docs/owner-bot.md for the held-out playtest.
+  owner: { dodge: 0.9, fieldDodge: 0.15, block: 0.65, jitter: 0.13, think: 0.2, greed: 3, healAt: 0.5, patience: 0.35, heavyChance: 0.02 },
 };
 const ROUTES = { 1: [
   { go: [0, 2.2] }, { use: 'shrine' },
@@ -37,7 +39,9 @@ const ROUTES = { 1: [
 
 class Bot {
   constructor(world, opt = {}) {
-    this.w = world; this.lv = world.LV ? world.LV.id : 1; this.R = (world.LV && world.LV.route) || ROUTES[this.lv]; this.H = (world.LV && world.LV.bot) || {}; this.S = Object.assign({}, SKILLS[opt.skill || 'average']); this.explore = opt.explore ?? true; this.maxT = opt.maxT ?? 1500;
+    const skill = opt.skill || 'average';
+    if (!Object.hasOwn(SKILLS, skill)) throw new Error(`unknown skill "${skill}"`);
+    this.w = world; this.lv = world.LV ? world.LV.id : 1; this.R = (world.LV && world.LV.route) || ROUTES[this.lv]; this.H = (world.LV && world.LV.bot) || {}; this.S = Object.assign({}, SKILLS[skill], opt.skillParams); this.explore = opt.explore ?? true; this.maxT = opt.maxT ?? 1500;
     this.v = { moveX: 0, moveY: 0, lookDX: 0, lookDY: 0, sprint: false, block: false, press: [] };
     world.input.virtual = this.v;
     this.i = 0; this.t = 0; this.done = false; this.plan = null; this.thinkT = 0; this.swings = 0; this.waitT = 0; this.stuckT = 0; this.lastPos = world.player.pos.clone(); this.useT = 0;
@@ -51,6 +55,13 @@ class Bot {
     this.v.moveY = (dx * fx + dz * fz) * k; this.v.moveX = (-dx * fz + dz * fx) * k;
   }
   stop() { this.v.moveX = this.v.moveY = 0; }
+  swing(heavyOpening, chanceWhenOpen = 1) {
+    // The owner rarely presses heavy even when the bot sees an opening for it.
+    const heavy = this.S.heavyChance != null
+      ? this.w.player.stam >= ATTACKS.heavy.stam && Math.random() < this.S.heavyChance
+      : heavyOpening && (chanceWhenOpen === 1 || Math.random() < chanceWhenOpen);
+    this.v.press.push(heavy ? 'heavy' : 'light');
+  }
   lookToward(yaw, k = 0.08) { this.v.lookDX = -angDiff(this.w.cam.yaw, yaw) * k * this.dt * 60; } // same turn rate at any frame rate
 
   tick(dt) {
@@ -121,8 +132,9 @@ class Bot {
         const r = Math.random(), S = this.S;
         const lead = 0.13 + (Math.random() + Math.random() - 1) * S.jitter * 1.6;
         const canBlock = !threat.cur.heavyHit && !threat.cur.unblockable &&!(threat.cur.aoe && threat.cur.aoe.heavyHit) && !threat.wave && !threat.bolt && p.stam > 25;
-        if (r < S.dodge && p.stam > 5) this.plan = { kind: 'roll', lead };
-        else if (r < S.dodge + S.block && canBlock) this.plan = { kind: 'block' };
+        const dodge = w.boss.awake ? S.dodge : (S.fieldDodge ?? S.dodge);
+        if (r < dodge && p.stam > 5) this.plan = { kind: 'roll', lead };
+        else if (r < dodge + S.block && canBlock) this.plan = { kind: 'block' };
         else if (threat.arrow && canBlock && r < 0.8) this.plan = { kind: 'block' };
         else this.plan = { kind: 'none' };
         (this.dbg ||= []).push(`${this.t.toFixed(2)} plan ${this.plan.kind} vs ${this.lastThreat} tw=${tw.toFixed(2)} lead=${lead.toFixed(2)} p=${p.state}@${p.t.toFixed(2)} stam=${p.stam | 0}`);
@@ -235,15 +247,15 @@ class Bot {
     if (p.state === 'attack') {
       // chain while the opening lasts; sometimes end the chain on a heavy
       const A = p.atk;
-      if (this.swings < S.greed && open && p.stam > 14 && p.t > A.combo - 0.12 && this.thinkT <= 0 && d < reach + 1.2) { v.press.push(this.swings === S.greed - 1 && A.nextH && p.stam > 34 && Math.random() < 0.4 ? 'heavy' : 'light'); this.swings++; this.thinkT = 0.25; this.m.swingChains = (this.m.swingChains || 0) + 1; }
+      if (this.swings < S.greed && open && p.stam > 14 && p.t > A.combo - 0.12 && this.thinkT <= 0 && d < reach + 1.2) { this.swing(this.swings === S.greed - 1 && A.nextH && p.stam > 34, 0.4); this.swings++; this.thinkT = 0.25; this.m.swingChains = (this.m.swingChains || 0) + 1; }
       return;
     }
     if (open && p.stam > 26 && this.waitT <= 0) {
       if (d > reach) { this.move(dx, dz); v.sprint = d > 6 && p.stam > 50; this.checkStuck(dt, 'closing on ' + e.kind); }
       else if (this.thinkT <= 0) {
         const guarded = e.def.guard && e.guardHp > 0 && st === 'fight';
-        const kind = (st === 'idle' || st === 'stun' || guarded || (st === 'broken' && e.t < 0.6)) && p.stam > 40 ? 'heavy' : 'light';
-        v.press.push(kind); this.swings = 1; this.thinkT = S.think; this.m.swingStarts = (this.m.swingStarts || 0) + 1;
+        this.swing((st === 'idle' || st === 'stun' || guarded || (st === 'broken' && e.t < 0.6)) && p.stam > 40);
+        this.swings = 1; this.thinkT = S.think; this.m.swingStarts = (this.m.swingStarts || 0) + 1;
       } else this.stop();
     } else {
       // hover just outside reach, circling
