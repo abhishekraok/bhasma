@@ -180,9 +180,9 @@ EC.dhuli = {
 EDEF.durgama = {
   rig: 'durgama', name: 'Durgama, Who Holds the Rain', hp: 1950, speed: 3.0, walk: 1.4, turn: 3.4, radius: 1.0, aggro: 99, poise: 185, tejas: 4200, circle: [4.8, 6.6], hitR: 0.32, heavy: true, boss: true, trail: 0xe0b878, voice: [46, true],
   attacks: [
-    { id: 'strike', dur: 1.85, act: [[0.89, 1.07]], dmg: 64, stam: 72, range: 5.4, track: 0.8, lunge: [[0.82, 1.04, 1.8]], cd: [0.8, 1.4], w: 2, kb: 6.5 },
-    { id: 'combo', dur: 2.6, act: [[0.78, 0.96], [1.48, 1.66]], dmg: 52, stam: 60, range: 5.2, track: 0.7, track2: [1.0, 1.44], lunge: [[0.72, 0.94, 1.7], [1.44, 1.64, 1.9]], cd: [0.9, 1.5], w: 1.8, kb: 6 },
-    { id: 'fall', dur: 2.5, act: [[1.15, 1.27]], dmg: 92, stam: 72, range: 5.4, track: 1.02, lunge: [[1.1, 1.25, 1.3]], aoe: { t: 1.26, r: 2.8, dmg: 40, stam: 50, at: 'tip', kb: 6.5 }, cd: [0.9, 1.5], w: 1.3, kb: 7, heavyHit: true },
+    { id: 'strike', dur: 1.85, act: [[0.89, 1.07]], dmg: 52, stam: 72, range: 5.4, track: 0.8, lunge: [[0.82, 1.04, 1.8]], cd: [0.8, 1.4], w: 2, kb: 6.5 },
+    { id: 'combo', dur: 2.6, act: [[0.78, 0.96], [1.48, 1.66]], dmg: 42, stam: 60, range: 5.2, track: 0.7, track2: [1.0, 1.44], lunge: [[0.72, 0.94, 1.7], [1.44, 1.64, 1.9]], cd: [1.15, 1.75], w: 1.8, kb: 6 },
+    { id: 'fall', dur: 2.5, act: [[1.15, 1.27]], dmg: 78, stam: 72, range: 5.4, track: 1.02, lunge: [[1.1, 1.25, 1.3]], aoe: { t: 1.26, r: 2.8, dmg: 40, stam: 50, at: 'tip', kb: 6.5 }, cd: [0.9, 1.5], w: 1.3, kb: 7, heavyHit: true },
     { id: 'ride', dur: 2.4, act: [], range: 17, min: 7.5, track: 0.55, leap: [0.6, 1.25], air: [0.62, 1.2], aoe: { t: 1.25, r: 3.6, dmg: 60, stam: 70, at: 'self', kb: 7.5, heavyHit: true }, cd: [0.8, 1.3], w: 2.4 },
     { id: 'burst', dur: 1.6, act: [], range: 3.0, track: 0.1, aoe: { t: 0.86, r: 3.7, dmg: 30, stam: 40, at: 'self', kb: 12, heavyHit: true }, cd: [0.8, 1.2], w: 0, close: true }, // index 4: the close one (Boss.pick); a long, plain lift before it
     { id: 'whirl', dur: 2.1, act: [], range: 20, min: 4.5, track: 1.0, whirl: 0.95, cd: [1.0, 1.6], w: 2.2 },

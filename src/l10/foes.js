@@ -72,7 +72,7 @@ EDEF.raktaja = {
 };
 // the archer who keeps the hall on the far bank: a short bow, so the near bank and the first half of the ford are out of its reach
 EDEF.tungaarcher = Object.assign({}, EDEF.archer, { voice: [110, false], attacks: [Object.assign({}, EDEF.archer.attacks[0], { range: 14 })] });
-export const CAP = [2, 3]; // copies standing at once, by phase
+export const CAP = [1, 2]; // copies standing at once, by phase
 // how many seeds a wound throws: a light blow usually one, a heavy one two; in his second half one more, often
 const seedsFor = (heavy, phase) => (heavy ? 1 + (Math.random() < 0.6 ? 1 : 0) : Math.random() < 0.55 ? 1 : 0) + (phase > 1 && Math.random() < 0.6 ? 1 : 0);
 

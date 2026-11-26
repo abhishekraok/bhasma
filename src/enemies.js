@@ -71,9 +71,9 @@ export const EDEF = {
   boss: {
     rig: 'boss', name: 'Dhūmrākṣa, the Smoke-Eyed', hp: 800, speed: 3.1, walk: 1.5, turn: 3.6, radius: 1.15, aggro: 99, poise: 170, tejas: 1200, circle: [4.6, 6.2], hitR: 0.4, heavy: true, boss: true, trail: 0xff7a3a,
     attacks: [
-      { id: 'sweep', dur: 1.8, act: [[0.77, 0.96]], dmg: 27, stam: 46, range: 4.9, track: 0.68, lunge: [[0.72, 0.93, 1.7]], cd: [1.0, 1.7], w: 2, kb: 6.5 },
-      { id: 'combo', dur: 2.55, act: [[0.77, 0.96], [1.47, 1.66]], dmg: 23, stam: 42, range: 4.9, track: 0.68, track2: [1.0, 1.42], lunge: [[0.72, 0.93, 1.7], [1.44, 1.63, 1.9]], cd: [1.1, 1.8], w: 2, kb: 6 },
-      { id: 'slam', dur: 2.35, act: [[1.07, 1.21]], dmg: 34, stam: 70, range: 5.0, track: 0.96, lunge: [[1.04, 1.19, 1.3]], aoe: { t: 1.19, r: 2.6, dmg: 20, stam: 50, at: 'tip', kb: 6 }, cd: [1.1, 1.8], w: 1.7, kb: 6, heavyHit: true },
+      { id: 'sweep', dur: 1.8, act: [[0.77, 0.96]], dmg: 27, stam: 46, range: 4.9, track: 0.4, lunge: [[0.72, 0.93, 0.95]], cd: [1.7, 2.3], w: 2, kb: 6.5 },
+      { id: 'combo', dur: 2.55, act: [[0.77, 0.96], [1.47, 1.66]], dmg: 23, stam: 42, range: 4.9, track: 0.4, track2: [1.0, 1.16], lunge: [[0.72, 0.93, 0.95], [1.44, 1.63, 1.1]], cd: [1.85, 2.45], w: 1.5, kb: 6 },
+      { id: 'slam', dur: 2.35, act: [[1.07, 1.21]], dmg: 34, stam: 70, range: 5.0, track: 0.68, lunge: [[1.04, 1.19, 0.85]], aoe: { t: 1.19, r: 2.6, dmg: 20, stam: 50, at: 'tip', kb: 6 }, cd: [1.55, 2.15], w: 1.7, kb: 6, heavyHit: true },
       { id: 'leap', dur: 2.3, act: [], range: 17, min: 7.5, track: 0.5, leap: [0.55, 1.15], air: [0.58, 1.1], aoe: { t: 1.15, r: 4.0, dmg: 30, stam: 70, at: 'self', kb: 7, heavyHit: true }, cd: [1.0, 1.6], w: 3.2 },
       { id: 'stomp', dur: 1.2, act: [], range: 2.9, track: 0.1, aoe: { t: 0.55, r: 3.1, dmg: 13, stam: 34, at: 'self', kb: 9 }, cd: [0.8, 1.3], w: 0, close: true },
       { id: 'wave', dur: 1.9, act: [[0.87, 1.0]], dmg: 24, stam: 44, range: 15, min: 4.5, track: 0.8, wave: 0.96, cd: [1.0, 1.6], w: 0, kb: 6, phase: 2 },

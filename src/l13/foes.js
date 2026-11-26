@@ -199,7 +199,7 @@ const ALL = pickIds(['cut', 'cuts', 'thrust', 'smash', 'whirl', 'quake', 'jabs',
 const STAGE_BASE = [B_BOW, B_SWORD, B_MACE, B_HANDS];
 
 EDEF.shumbha = {
-  rig: 'shumbha', name: 'Śumbha, King of the Three Worlds', hp: 2750, speed: 3.3, walk: 1.6, turn: 3.8, radius: 1.05, aggro: 99, poise: 270, tejas: 6000,
+  rig: 'shumbha', name: 'Śumbha, King of the Three Worlds', hp: 2680, speed: 3.3, walk: 1.6, turn: 3.8, radius: 1.05, aggro: 99, poise: 270, tejas: 6000,
   circle: [4.8, 6.6], hitR: 0.36, heavy: true, boss: true, trail: 0xffd28a, voice: [50, true],
   attacks: SETS[1],
 };
@@ -361,7 +361,7 @@ export class Shumbha extends Boss {
     if (this.dmgTaken < 1 && this.state !== 'stun' && this.state !== 'roar') this.dmgTaken = 1;
     // pressure: short recoveries, and a blow often follows another at once (in the second half with another weapon)
     if (!this.dead && was === 'attack' && this.state === 'fight') {
-      this.cd *= this.phase > 1 ? 0.88 : 0.92; // planner's trim (21:30): the average bot's worst runs were 7 to 16 tries
+      this.cd *= this.phase > 1 ? 0.97 : 0.99;
       const p = this.w.player, last = this.cur, d = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z);
       if (!this.chained && !p.dead && (this.phase > 1 || this.stage > 0) && Math.random() < (this.phase > 1 ? 0.26 : 0.2)) { // follow-ups are blows at hand, not runs, leaps or volleys
         const opts = this.moves().filter((B) => B !== last && !B.close && !B.charge && !B.leap && !(B.shots && !B.act.length) && d <= B.range && (B.min == null || d >= B.min) && (this.phase < 2 || B.arm !== last.arm));
