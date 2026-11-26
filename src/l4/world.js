@@ -592,11 +592,7 @@ export class Level4 extends Level {
       s.decal.material.opacity += (tgt - s.decal.material.opacity) * Math.min(1, dt * 2); s.decal.rotation.z = t * 0.03;
       if (!s.lit && Math.random() < dt * 1.2 && s.pos.distanceToSquared(focus) < 900) fx.add.spawn({ x: s.pos.x + (Math.random() - 0.5) * 0.5, y: s.pos.y + 0.6, z: s.pos.z + (Math.random() - 0.5) * 0.5, vy: 0.5, life: 1.6, s0: 0.07, s1: 0.02, r: 1.2, g: 0.4, b: 0.1 });
     }
-    for (const p of this.pickups) {
-      if (p.taken || p.pos.distanceToSquared(focus) > 900) continue;
-      if (Math.random() < dt * 9) { const a = Math.random() * 6.28; fx.add.spawn({ x: p.pos.x + Math.cos(a) * 0.15, y: p.pos.y + 0.4, z: p.pos.z + Math.sin(a) * 0.15, vy: 0.5 + Math.random() * 0.5, life: 1.1, s0: 0.1, s1: 0.02, r: 1.3, g: 1.2, b: 0.7 }); }
-      if (Math.random() < dt * 5) fx.glow({ x: p.pos.x, y: p.pos.y + 0.45, z: p.pos.z }, 0.9, 0.8, 0.7, 0.35, 0.5, 0.35);
-    }
+    this._pickupGlints(dt, focus);
     if (this.flags) for (const f of this.flags) { // flags stream out downwind, harder up here
       const a = f.m.geometry.attributes.position.array, b = f.base;
       for (let i = 0; i < a.length; i += 3) { const u = b[i] / f.w; a[i + 2] = Math.sin(t * 3.4 + u * 6 + f.ph) * 0.12 * u + Math.sin(t * 5.3 + u * 11) * 0.05 * u; a[i + 1] = b[i + 1] - u * u * 0.06 + Math.sin(t * 2.7 + u * 5 + f.ph) * 0.05 * u; }

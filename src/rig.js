@@ -201,6 +201,28 @@ function makeShield(kind, M) {
   return g;
 }
 
+// The player's khanda and dhal, left in a mound of ash until the lost tejas are reclaimed.
+export function makeAshMarker() {
+  const ash = std(0x655c58, { roughness: 1, flatShading: true });
+  const steel = std(0xc6a77a, { emissive: 0xffc265, emissiveIntensity: 1.3, roughness: 0.55 });
+  const gold = std(0xc5a269, { emissive: 0xffb247, emissiveIntensity: 0.85 });
+  const M = { steel, gold, dark: ash, leather: std(0x493d35, { emissive: 0x382319, side: THREE.DoubleSide }) };
+  const g = new THREE.Group();
+  g.name = 'Tejas in the ashes';
+  const mound = new THREE.Mesh(new THREE.IcosahedronGeometry(0.56, 1), ash);
+  mound.scale.set(1, 0.29, 0.84);
+  const sword = makeWeapon('khanda', M);
+  sword.rotation.set(1.31, 1.16, 0, 'YXZ');
+  sword.position.set(-0.2, 0.95, 0);
+  const shield = makeShield('dhal', M);
+  shield.position.set(0.15, 0.31, 0.12);
+  shield.rotation.set(-0.38, 0.25, 0);
+  g.add(mound, sword, shield);
+  mergeJointMeshes(g);
+  g.scale.setScalar(1.22);
+  return g;
+}
+
 // ---------- character kinds ----------
 export const KINDS = {
   player: {

@@ -8,6 +8,7 @@ import { GameAudio } from './audio.js';
 import { FX } from './fx.js';
 import { LEVELS, loadLevel } from './levels.js';
 import { Player } from './player.js';
+import { makeAshMarker } from './rig.js';
 import { Enemy, BOSSES, KLASS, Projectiles } from './enemies.js';
 import { CameraRig } from './camera.js';
 import { HUD } from './hud.js';
@@ -26,6 +27,11 @@ const params = new URLSearchParams(location.search);
 // ?seed=N (or world.seed(n) later): Math.random repeats run for run, so a bot run or a scripted fight replays exactly.
 // Drawing a frame keeps the browser's own random: how many frames get drawn depends on the clock, not on the game.
 const NATIVE_RANDOM = Math.random;
+function visualRandom(fn) {
+  const saved = Math.random;
+  Math.random = NATIVE_RANDOM;
+  try { return fn(); } finally { Math.random = saved; }
+}
 function seedRandom(n) { // mulberry32
   let a = (+n || 0) >>> 0;
   Math.random = () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -46,7 +52,7 @@ renderer.setPixelRatio(PR()); renderer.setSize(innerWidth, innerHeight, false);
 
 const LOW = params.has('q') ? params.get('q') === 'low' : GFX === 'low'; // ?q=low turns the heavy passes off for weak GPUs
 const fx = new FX(scene, renderer, camera, LOW ? { ao: false, vol: false, fireShadow: false } : {});
-{ const draw = fx.render.bind(fx); fx.render = () => { const r = Math.random; Math.random = NATIVE_RANDOM; try { draw(); } finally { Math.random = r; } }; } // see seedRandom
+{ const draw = fx.render.bind(fx); fx.render = () => visualRandom(draw); }
 const hud = new HUD();
 const input = new Input(canvas);
 const audio = new GameAudio();
@@ -275,11 +281,14 @@ function offer() {
   audio.pickup(); fx.heal = 0.9; fx.glow({ x: player.pos.x, y: player.pos.y + 1, z: player.pos.z }, 5, 1.4, 1.0, 0.4, 0.8, 0.6);
   hud.hint('The fire carries your offering to her. Body, breath and edge grow stronger.', 4.5);
 }
+let ashMarker;
 function playerDied() {
   world.stats.deaths++; world.slow = 0.4; world.lock = null;
   audio.deathToll(); world.desatT = 0.9;
   world.after(1.0, () => hud.big(...BIG.death, 'death', 3.6));
-  if (player.tejas > 0) { world.stain = { pos: player.pos.clone(), amount: player.tejas }; player.tejas = 0; } else if (world.stain) world.stain = null;
+  ashMarker?.removeFromParent();
+  world.stain = player.tejas > 0 ? { pos: player.pos.clone(), amount: player.tejas } : null;
+  player.tejas = 0;
   world.after(3.0, () => { world.fadeT = 1; });
   world.after(4.3, respawn);
 }
@@ -290,6 +299,18 @@ function respawn() {
   if (s) { const z = s.pos.z + 2.3; player.revive(s.pos.x + 0.2, z, yawOf(-0.2, -2.3)); } else player.revive(START.x, START.z, START.yaw);
   cam.snap(player); world.fadeT = 0;
   world.emit('respawn');
+  const stain = world.stain;
+  if (stain) {
+    ashMarker ??= visualRandom(makeAshMarker);
+    ashMarker.position.copy(stain.pos);
+    ashMarker.position.y = level.height(stain.pos.x, stain.pos.z);
+    ashMarker.rotation.y = yawOf(player.pos.x - stain.pos.x, player.pos.z - stain.pos.z);
+    const ground = level.groundGroup?.(stain.pos) ?? scene;
+    ground.add(ashMarker);
+    const zone = level.zone(stain.pos.z);
+    const place = AREAS[zone]?.[1] || LV.zones?.[zone] || LV.name;
+    hud.hint(`<span class="place">${place}</span>Return to the glowing sword for ${stain.amount} tejas.`, 7);
+  }
 }
 function bossSlain() {
   world.bossDead = true; world.bossState = 0; world.slow = 0.25; world.lock = null;
@@ -363,19 +384,27 @@ function tick(raw) {
     }
     if (world.stain) {
       const st = world.stain;
-      if (Math.random() < dt * 20) fx.add.spawn({ x: st.pos.x + (Math.random() - 0.5) * 0.5, y: st.pos.y + 0.1, z: st.pos.z + (Math.random() - 0.5) * 0.5, vy: 0.8 + Math.random(), life: 1.2, s0: 0.12, s1: 0.03, r: 1.5, g: 1.1, b: 0.5 });
-      if (Math.hypot(p.x - st.pos.x, p.z - st.pos.z) < 1.3 && Math.abs(p.y - st.pos.y) < 2) { player.tejas += st.amount; world.stain = null; audio.pickup(); hud.hint('Tejas reclaimed.', 2.5); }
+      const pos = ashMarker.getWorldPosition(_v);
+      if (Math.random() < dt * 20) fx.add.spawn({ x: pos.x + (Math.random() - 0.5) * 0.5, y: pos.y + 0.1, z: pos.z + (Math.random() - 0.5) * 0.5, vy: 0.8 + Math.random(), life: 1.2, s0: 0.12, s1: 0.03, r: 1.5, g: 1.1, b: 0.5 });
+      if (Math.hypot(p.x - pos.x, p.z - pos.z) < 1.3 && Math.abs(p.y - pos.y) < 2) {
+        player.tejas += st.amount; world.stain = null;
+        ashMarker?.removeFromParent();
+        visualRandom(() => fx.motes(pos, 20, p));
+        audio.pickup(); hud.hint(`${st.amount} tejas reclaimed.`, 2.5);
+      }
     }
   }
   // interactions
-  let prompt = null, act = null, act2 = null;
+  let prompt = null, act = null, offering = '', canOffer = false;
   if (!player.dead && player.state === 'move' && world.state === 'play') {
     for (const s of level.shrines) {
       if (Math.hypot(p.x - s.pos.x, p.z - s.pos.z) > 3.0 || Math.abs(p.y - s.pos.y) > 2) continue;
       if (!s.lit) { prompt = `${G().interact} Kindle the homa fire`; act = () => kindle(s); }
       else {
         prompt = `${G().interact} Rest by the homa fire`; act = () => rest(s);
-        const c = offerCost(); if (player.tejas >= c) { prompt += ` &nbsp;·&nbsp; ${G().offer} Offer ${c} tejas`; act2 = offer; }
+        const cost = offerCost();
+        canOffer = player.tejas >= cost;
+        offering = canOffer ? `${G().offer} Offer ${cost} tejas` : `${cost - player.tejas} more tejas for an offering`;
       }
     }
     for (const k of level.pickups) {
@@ -389,10 +418,11 @@ function tick(raw) {
     }
   }
   const talk = !player.dead && player.state === 'move' && world.state === 'play' && world.talk && world.talk(G()); // the people at a fire (people.js)
-  if (talk) { prompt = talk.prompt + (act2 ? prompt.slice(prompt.indexOf(' &nbsp;·&nbsp; ')) : ''); act = talk.act; } // A talks; an offer keeps its own button
+  if (talk) { prompt = talk.prompt; act = talk.act; }
+  if (offering) prompt += `<span class="fire-offer">${offering}</span>`; // A talks or rests; an offer keeps its own button
   hud.prompt(prompt);
   if (act && input.pressed.has('interact')) act();
-  if (act2 && input.pressed.has('offer')) act2();
+  if (canOffer && input.pressed.has('offer')) offer();
 
   // ---- presentation ----
   level.update(dt, p, camera);

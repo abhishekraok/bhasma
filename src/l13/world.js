@@ -72,6 +72,9 @@ export class Level13 extends Level {
   }
   height(x, z) { return this.walkSd(x, z) <= 0 ? this.prof(z) : this.terrain(x, z); }
   ground(x, z) { return this.height(x, z); }
+  groundGroup(p) { // dropped tejas travels with the ground it landed on
+    return Math.hypot(p.x - AX, p.z - AZ) <= AR13.r ? this.discG : this.inner;
+  }
   zone(z) { return z > -45 ? 0 : z > -100 ? 1 : z > -138.8 ? 2 : 3; }
   wet() { return false; }
   surface() { return 1; }
@@ -455,11 +458,7 @@ export class Level13 extends Level {
       s.decal.material.opacity += (tgt - s.decal.material.opacity) * Math.min(1, dt * 2); s.decal.rotation.z = t * 0.03;
       if (!risen && !s.lit && Math.random() < dt * 1.2 && s.pos.distanceToSquared(focus) < 900) fx.add.spawn({ x: s.pos.x + (Math.random() - 0.5) * 0.5, y: s.pos.y + 0.6, z: s.pos.z + (Math.random() - 0.5) * 0.5, vy: 0.5, life: 1.6, s0: 0.07, s1: 0.02, r: 1.2, g: 0.4, b: 0.1 });
     }
-    if (!risen) for (const p of this.pickups) {
-      if (p.taken || p.pos.distanceToSquared(focus) > 900) continue;
-      if (Math.random() < dt * 9) { const a = Math.random() * 6.28; fx.add.spawn({ x: p.pos.x + Math.cos(a) * 0.15, y: p.pos.y + 0.4, z: p.pos.z + Math.sin(a) * 0.15, vy: 0.5 + Math.random() * 0.5, life: 1.1, s0: 0.1, s1: 0.02, r: 1.3, g: 1.2, b: 0.7 }); }
-      if (Math.random() < dt * 5) fx.glow({ x: p.pos.x, y: p.pos.y + 0.45, z: p.pos.z }, 0.9, 0.8, 0.7, 0.35, 0.5, 0.35);
-    }
+    if (!risen) this._pickupGlints(dt, focus);
     const gust = 0.7 + 0.5 * Math.sin(t * 0.37) * Math.sin(t * 0.21 + 1);
     if (this.flags) for (const f of this.flags) {
       const a = f.m.geometry.attributes.position.array, b = f.base;

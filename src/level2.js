@@ -18,7 +18,7 @@ export class Level2 extends Level {
     this.shapes = [
       { t: 'c', x: 0, z: 5, r: 7, pad: 3 },                              // 0 threshing floor
       { t: 'p', pts: this.pathPts, w: 1.7, pad: 2.5 },                    // 1 the bund
-      { t: 'r', x0: -14.6, x1: -0.4, z0: -21, z1: -5.6, pad: 1.5 },             // 2 west field
+      { t: 'r', x0: -14.6, x1: -0.4, z0: -24, z1: -5.6, pad: 1.5 },             // 2 west field, overlapping the next field across the cross-bund
       { t: 'r', x0: -8.6, x1: 7.6, z0: -38.4, z1: -22.6, pad: 1.5 },              // 3 field inside the bend
       { t: 'r', x0: -2.2, x1: 2.2, z0: -51.4, z1: -45.5, pad: 0.4 },      // 4 steps and gatehouse
       { t: 'r', x0: -11, x1: 11, z0: -58.4, z1: -50, pad: -0.2 },         // 5 front yard
@@ -193,8 +193,18 @@ export class Level2 extends Level {
     for (const [x, z] of [[-15.4, -4.6], [-15.6, -22.4], [-30.3, -5.4], [-29.6, -22], [-9.4, -39.4], [-30.4, -39], [-45, -21.6], [17.6, -5.2], [-15, 13.4], [17.9, -39.2], [-45.2, 12.6], [-60, -5]]) palm(x, z, 1.0 + r() * 0.25);
     for (const [x, z] of [[19.6, -14], [20.4, 2], [-10.2, -43.2], [10.8, -43.6], [20.2, -30.5], [-16.3, 9.5]]) banana(x, z);
     lampPost(-1.95, -21.2); lampPost(9.9, -23.2, null, false); lampPost(9.9, -40.2); lampPost(-1.9, -40.6, null, false);
-    this._pickup(-12.6, this.terrain(-12.6, -19.4), -19.4, 'bead');
-    { const x = -13.3, z = -20.3, y = this.terrain(x, z); box('stone', C.basalt, x, y - 0.2, z, 0.5, 1.25, 0.18, 0.7, 0.06, 0); circle(x, z, 0.3, y + 1.2); } // boundary stone the bead was left at
+    { // keep the wooden bead above the floodwater
+      const x = -12.6, z = -19.4, base = this.terrain(x, z) - 0.1, top = WATER + 0.3;
+      cyl('stone', C.basaltD, x, base, z, 0.46, 0.53, top - base, 7, 0.3);
+      circle(x, z, 0.46, top);
+      this._pickup(x, top, z, 'bead');
+    }
+    { // boundary stone the bead was left at
+      const x = -13.3, z = -20.3, y = this.terrain(x, z);
+      box('stone', C.basalt, x, y - 0.2, z, 0.5, 1.25, 0.18, 0.7, 0.06, 0);
+      circle(x, z, 0.3, y + 1.2);
+      this._diya(x + 0.025, y + 1.1, z + 0.03, true);
+    }
     for (let i = 0; i < 70; i++) { // stones along the bunds
       const x = -18 + r() * 38, z = -44 + r() * 54, sd = this.walkSd(x, z);
       if (sd < 0.3 || sd > 1.3 || this.bundK(x, z) < 0.8) continue;

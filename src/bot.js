@@ -20,7 +20,7 @@ const ROUTES = { 1: [
   { go: [0, -114.5] }, { go: [0, -121] }, { go: [0, -125] }, { boss: true },
 ], 2: [
   { go: [0, 5.3] }, { use: 'shrine' }, { go: [0, -4] },
-  { go: [-6, -12], explore: true }, { go: [-11.6, -18.4], explore: true }, { use: 'pickup', explore: true }, { go: [-3, -14], explore: true },
+  { go: [-6, -12], explore: true }, { go: [-12.2, -19], explore: true }, { use: 'pickup', explore: true }, { go: [-3, -14], explore: true },
   { go: [0, -14] }, { go: [0, -21] }, { go: [7.4, -22] }, { go: [8, -30] }, { go: [8, -38.4] }, { go: [0.6, -39] }, { go: [0, -45.6] }, { go: [0, -49.6] }, { go: [0, -53.5] },
   { go: [0, -57.4] }, { go: [0, -60.6] }, { go: [5.8, -62.4] }, { go: [5.8, -74] },
   { go: [7.2, -74.6], explore: true }, { use: 'pickup', explore: true },

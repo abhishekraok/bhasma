@@ -38,9 +38,10 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color:
 
 #prompt { position: absolute; left: 50%; bottom: 13vh; transform: translateX(-50%); font-size: 21px; padding: 9px 26px 7px; background: linear-gradient(90deg, transparent, rgba(8, 6, 8, .78) 18%, rgba(8, 6, 8, .78) 82%, transparent); border-top: 1px solid rgba(227, 183, 101, .45); border-bottom: 1px solid rgba(227, 183, 101, .45); opacity: 0; transition: opacity .2s; white-space: nowrap; }
 #prompt.on { opacity: 1; }
+.fire-offer { display: block; text-align: center; font-size: .83em; color: #edd3a2; }
 #hint { position: absolute; left: 50%; top: 8vh; transform: translateX(-50%); font-size: 19px; line-height: 1.9; text-align: center; padding: 10px 34px 8px; background: radial-gradient(ellipse at center, rgba(8, 6, 8, .78), rgba(8, 6, 8, 0) 72%); opacity: 0; transition: opacity .6s; max-width: 70vw; }
 #hint.on { opacity: 1; }
-#hint .who { display: block; font-size: 14px; letter-spacing: .22em; text-transform: uppercase; color: var(--gold); line-height: 1.5; } /* who is speaking (people.js) */
+#hint .who, #hint .place { display: block; font-size: 14px; letter-spacing: .22em; text-transform: uppercase; color: var(--gold); line-height: 1.5; }
 
 #area, #big { position: absolute; left: 0; right: 0; text-align: center; opacity: 0; pointer-events: none; }
 #area { top: 29vh; transition: opacity 1.6s; }

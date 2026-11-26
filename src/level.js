@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { stoneTextures, grainTexture, mandalaTexture, moonTexture } from './tex.js';
 import { rng, fbm, noise2, clamp, lerp, sat, smooth } from './util.js';
+import { keepsakeMesh } from './keepsakes.js';
 
 const V3 = THREE.Vector3;
 export const MOON_DIR = new V3(0.52, 0.6, -0.61).normalize();
@@ -732,10 +733,21 @@ export class Level {
   }
   _pickup(x, y, z, kind) {
     const g = new THREE.Group();
-    const pot = new THREE.Mesh(new THREE.LatheGeometry([[0.001, 0], [0.11, 0], [0.19, 0.12], [0.2, 0.2], [0.12, 0.3], [0.09, 0.34], [0.13, 0.38], [0.001, 0.38]].map((p) => new THREE.Vector2(p[0], p[1])), 8),
-      new THREE.MeshStandardMaterial({ color: kind === 'soma' ? 0xb8893a : 0x6a4634, roughness: 0.4, metalness: kind === 'soma' ? 0.8 : 0, flatShading: true }));
-    pot.castShadow = true; g.add(pot); g.position.set(x, y, z); this.scene.add(g);
+    g.add(keepsakeMesh(kind));
+    g.position.set(x, y, z); this.scene.add(g);
     this.pickups.push({ kind, pos: new V3(x, y, z), taken: false, mesh: g });
+  }
+  _pickupGlints(dt, focus) {
+    for (const p of this.pickups) {
+      if (p.taken || p.pos.distanceToSquared(focus) > 900) continue;
+      const { x, y, z } = p.pos, soma = p.kind === 'soma';
+      const height = y + (soma ? 0.43 : 0.24), r = soma ? 0.74 : 1.2, g = soma ? 1.15 : 0.83, b = soma ? 1.4 : 0.44;
+      if (Math.random() < dt * 9) {
+        const a = Math.random() * 6.28;
+        this.fx.add.spawn({ x: x + Math.cos(a) * 0.12, y: height, z: z + Math.sin(a) * 0.12, vy: 0.18 + Math.random() * 0.18, life: 0.62, s0: 0.065, s1: 0.013, r, g, b, a: 0.8 });
+      }
+      if (Math.random() < dt * 5) this.fx.glow({ x, y: height, z }, 0.46, r, g, b, 0.42, 0.24);
+    }
   }
   _silhouette() {
     const mat = new THREE.MeshBasicMaterial({ color: 0x0a0d1a, fog: false });
@@ -955,12 +967,7 @@ export class Level {
       s.decal.material.opacity += (tgt - s.decal.material.opacity) * Math.min(1, dt * 2); s.decal.rotation.z = t * 0.03;
       if (!s.lit && Math.random() < dt * 1.2 && s.pos.distanceToSquared(focus) < 900) fx.add.spawn({ x: s.pos.x + (Math.random() - 0.5) * 0.5, y: s.pos.y + 0.6, z: s.pos.z + (Math.random() - 0.5) * 0.5, vy: 0.5, life: 1.6, s0: 0.07, s1: 0.02, r: 1.2, g: 0.4, b: 0.1 });
     }
-    for (const p of this.pickups) {
-      if (p.taken) continue;
-      if (p.pos.distanceToSquared(focus) > 900) continue;
-      if (Math.random() < dt * 9) { const a = Math.random() * 6.28; fx.add.spawn({ x: p.pos.x + Math.cos(a) * 0.15, y: p.pos.y + 0.4, z: p.pos.z + Math.sin(a) * 0.15, vy: 0.5 + Math.random() * 0.5, life: 1.1, s0: 0.1, s1: 0.02, r: 1.3, g: 1.2, b: 0.7 }); }
-      if (Math.random() < dt * 5) fx.glow({ x: p.pos.x, y: p.pos.y + 0.45, z: p.pos.z }, 0.9, 0.8, 0.7, 0.35, 0.5, 0.35);
-    }
+    this._pickupGlints(dt, focus);
     if (this.flags) for (const f of this.flags) {
       const a = f.m.geometry.attributes.position.array, b = f.base;
       for (let i = 0; i < a.length; i += 3) { const u = b[i] / f.w; a[i + 2] = Math.sin(t * 2.6 + u * 5 + f.ph) * 0.14 * u + Math.sin(t * 4.1 + u * 9) * 0.04 * u; a[i + 1] = b[i + 1] - u * u * 0.16 + Math.sin(t * 2.1 + u * 4 + f.ph) * 0.04 * u; }
