@@ -129,7 +129,7 @@ const ORDER = ['buffalo', 'lion', 'king', 'elephant', 'buffalo2'], SHARE = [0.21
 const CUM = SHARE.map((s, i) => SHARE.slice(0, i + 1).reduce((a, b) => a + b, 0));
 const common = { hp: TOTAL, aggro: 99, tejas: 6000, boss: true, heavy: true };
 const KING_ATTACKS = [
-  { id: 'cut', dur: 2.8, act: [[1.02, 1.21], [1.72, 1.91]], dmg: 44, stam: 46, range: 4.8, track: 0.93, track2: [1.25, 1.67], lunge: [[0.97, 1.18, 1.6], [1.69, 1.88, 1.8]], cd: [0.9, 1.5], w: 2, kb: 6 },
+  { id: 'cut', dur: 2.8, act: [[1.02, 1.21], [1.72, 1.91]], dmg: 44, stam: 46, range: 4.8, track: 0.72, track2: [1.25, 1.48], lunge: [[0.97, 1.18, 1.6], [1.69, 1.88, 1.8]], cd: [0.9, 1.5], w: 2, kb: 6 },
   { id: 'thrust', dur: 1.8, act: [[0.76, 0.92]], dmg: 60, stam: 50, range: 6.4, track: 0.66, lunge: [[0.7, 0.88, 2.8]], cd: [0.9, 1.5], w: 2, kb: 7 },
   { id: 'bash', dur: 1.25, act: [[0.48, 0.62]], hands: ['L'], dmg: 30, stam: 70, range: 2.9, track: 0.3, lunge: [[0.44, 0.6, 1.0]], cd: [0.7, 1.2], w: 0, close: true, kb: 9 },
 ];
@@ -139,7 +139,7 @@ export const FORMS = {
     ...common, key: 'buffalo', quad: true, rig: 'buffalo', name: 'Mahiṣāsura, the Buffalo', speed: 3.6, walk: 1.7, turn: 3.0, radius: 1.35, poise: 190, circle: [5.4, 7.4], hitR: 0.4, trail: 0xffc890, voice: [48, true], closeR: 3.2,
     hint: `The king is gone into the buffalo. Nothing stops its run, not even your shield: step out of its line with {dodge}, and strike as it pulls up.`,
     attacks: [
-      { id: 'horns', dur: 1.8, act: [[0.8, 1.0]], cone: { off: 2.2, r: 2.4 }, dmg: 39, stam: 50, range: 5.0, track: 0.72, lunge: [[0.74, 0.96, 1.8]], cd: [0.9, 1.5], w: 2, kb: 7 },
+      { id: 'horns', dur: 1.8, act: [[0.8, 1.0]], cone: { off: 2.2, r: 2.4 }, dmg: 39, stam: 50, range: 5.0, track: 0.42, lunge: [[0.74, 0.96, 1.45]], cd: [1.7, 2.3], w: 1.65, kb: 7 },
       { id: 'charge', dur: 3.9, act: [[1.0, 2.3]], body: [1.7, 0.85], dmg: 46, stam: 90, range: 22, min: 4.2, track: 1.0, charge: [1.0, 2.3, 13], steer: 0.6, over: 3, cd: [0.8, 1.4], w: 2.6, kb: 9, heavyHit: true, unblockable: true, blow: true }, // pulls up and stands blowing: that is the opening
       { id: 'stamp', dur: 1.9, act: [], range: 3.4, track: 0.5, aoe: { t: 1.0, r: 3.4, dmg: 34, stam: 50, at: 'self', kb: 8 }, cd: [0.8, 1.3], w: 0, close: true },
     ],
@@ -148,7 +148,7 @@ export const FORMS = {
     ...common, key: 'lion', quad: true, rig: 'lion', name: 'Mahiṣāsura, the Lion', speed: 4.6, walk: 2.4, turn: 5.0, radius: 1.2, poise: 150, circle: [3.0, 4.6], hitR: 0.3, trail: 0xffd070, voice: [86, true], closeR: 3.0,
     hint: `A lion now. It springs from far off and lands on you: roll as it comes down, not as it leaves the ground.`,
     attacks: [
-      { id: 'claws', dur: 2.5, act: [[0.6, 0.74], [1.0, 1.14]], paw: true, cone: { off: 1.7, r: 1.8 }, dmg: 24, stam: 34, range: 4.4, track: 0.5, track2: [0.76, 0.95], lunge: [[0.55, 0.72, 1.3], [0.95, 1.1, 1.2]], cd: [0.9, 1.5], w: 2, kb: 4 },
+      { id: 'claws', dur: 2.5, act: [[0.6, 0.74], [1.0, 1.14]], paw: true, cone: { off: 1.7, r: 1.8 }, dmg: 24, stam: 34, range: 4.4, track: 0.5, track2: [0.76, 0.95], lunge: [[0.55, 0.72, 1.3], [0.95, 1.1, 1.2]], cd: [1.3, 1.9], w: 2, kb: 4 },
       { id: 'pounce', dur: 2.6, act: [], range: 16, min: 5.6, track: 0.62, leap: [0.62, 1.1], air: [0.64, 1.06], aoe: { t: 1.1, r: 2.8, dmg: 62, stam: 70, at: 'self', kb: 7, heavyHit: true }, cd: [0.7, 1.2], w: 1.6 }, // it lands heavily and is slow to gather itself: that is the opening
       { id: 'swipe', dur: 1.1, act: [[0.4, 0.52]], paw: true, cone: { off: 1.5, r: 1.7 }, dmg: 27, stam: 30, range: 3.0, track: 0.32, lunge: [[0.36, 0.5, 0.8]], cd: [0.6, 1.1], w: 0, close: true, kb: 4 },
     ],
@@ -170,7 +170,7 @@ export const FORMS = {
   buffalo2: {
     ...common, key: 'buffalo', quad: true, rig: 'buffalo', name: 'Mahiṣāsura, the Buffalo', speed: 4.0, walk: 1.9, turn: 3.4, radius: 1.35, poise: 210, circle: [5.4, 7.4], hitR: 0.4, trail: 0xff8a50, voice: [44, true], closeR: 3.4, phase: 2, ts: 1.08,
     attacks: [
-      { id: 'horns', dur: 2.5, act: [[0.74, 0.94], [1.42, 1.62]], cone: { off: 2.2, r: 2.4 }, dmg: 32, stam: 44, range: 5.0, track: 0.66, track2: [0.98, 1.36], lunge: [[0.68, 0.9, 1.8], [1.36, 1.58, 1.9]], cd: [0.8, 1.3], w: 2, kb: 7 },
+      { id: 'horns', dur: 2.5, act: [[0.74, 0.94], [1.42, 1.62]], cone: { off: 2.2, r: 2.4 }, dmg: 32, stam: 44, range: 5.0, track: 0.42, track2: [0.98, 1.16], lunge: [[0.68, 0.9, 1.45], [1.36, 1.58, 1.55]], cd: [1.55, 2.1], w: 1.65, kb: 7 },
       { id: 'charge', dur: 3.5, act: [[0.85, 2.15]], body: [1.7, 0.85], dmg: 49, stam: 90, range: 22, min: 4.2, track: 1.0, charge: [0.85, 2.15, 14], steer: 0.6, over: 3, cd: [0.9, 1.4], w: 3.0, kb: 9, heavyHit: true, unblockable: true, blow: true },
       { id: 'stamp', dur: 2.2, act: [], range: 3.6, track: 0.5, aoe: { t: 1.15, r: 3.8, dmg: 48, stam: 70, at: 'self', kb: 9, heavyHit: true }, cd: [0.8, 1.3], w: 0, close: true, big: true },
     ],
@@ -304,7 +304,7 @@ class Mahisha extends Boss {
     // the second run of a pair (the enraged buffalo), or a second spring (the lion)
     if (was === 'attack' && this.state === 'fight' && wasCur && !this.chained && !p.dead) {
       const dist = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z);
-      if (this.form === 'buffalo2' && wasCur.charge && Math.random() < 0.4) { this.chained = true; this.startAttack(this.def.again, dist); }
+      if (this.form === 'buffalo2' && wasCur.charge && Math.random() < 0.25) { this.chained = true; this.startAttack(this.def.again, dist); }
       else if (this.form === 'lion' && wasCur.id === 'pounce' && dist > 5.5 && Math.random() < 0.15) { this.chained = true; this.startAttack(this.def.attacks[1], dist); }
     } else if (this.state !== 'attack') this.chained = false;
   }

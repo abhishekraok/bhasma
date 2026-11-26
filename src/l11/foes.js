@@ -64,13 +64,13 @@ EDEF.aruna = {
   attacks: [
     { id: 'sweep', dur: 1.8, act: [[0.77, 0.96]], dmg: 60, stam: 55, range: 5.0, track: 0.48, lunge: [[0.72, 0.93, 1.8]], cd: [0.8, 1.25], w: 2, kb: 6.5 },
     { id: 'combo', dur: 2.55, act: [[0.77, 0.96], [1.47, 1.66]], dmg: 51, stam: 48, range: 5.0, track: 0.48, track2: [1.0, 1.23], lunge: [[0.72, 0.93, 1.8], [1.44, 1.63, 2.0]], cd: [0.9, 1.35], w: 1.8, kb: 6 },
-    { id: 'rush', dur: 3.0, act: [[0.98, 2.12]], body: [1.25, 0.95], dmg: 122, stam: 90, range: 26, min: 5.2, track: 0.92, charge: [0.98, 2.12, 12.5], steer: 0.5, over: 4.5, cd: [0.5, 1.0], w: 3.0, kb: 9, heavyHit: true, unblockable: true },
+    { id: 'rush', dur: 3.0, act: [[0.98, 2.12]], body: [1.25, 0.95], dmg: 112, stam: 90, range: 26, min: 5.2, track: 0.92, charge: [0.98, 2.12, 12.5], steer: 0.5, over: 4.5, cd: [0.5, 1.0], w: 3.0, kb: 9, heavyHit: true, unblockable: true },
     { id: 'leap', dur: 2.3, act: [], range: 17, min: 6.0, track: 0.5, leap: [0.55, 1.15], air: [0.58, 1.1], aoe: { t: 1.15, r: 3.8, dmg: 134, stam: 80, at: 'self', kb: 8, heavyHit: true }, cd: [0.6, 1.1], w: 2.4 },
     { id: 'stomp', dur: 1.2, act: [], range: 2.9, track: 0.1, aoe: { t: 0.55, r: 3.1, dmg: 46, stam: 40, at: 'self', kb: 9 }, cd: [0.4, 0.8], w: 0, close: true },
-    { id: 'chain', dur: 3.2, act: [[0.72, 0.9], [1.3, 1.48], [2.17, 2.3]], dmg: 48, stam: 46, range: 5.0, track: 0.66, track2: [0.95, 1.26], track3: [1.5, 2.05], lunge: [[0.68, 0.86, 1.8], [1.28, 1.44, 1.6], [2.14, 2.28, 1.4]], aoe: { t: 2.29, r: 2.4, dmg: 30, stam: 40, at: 'tip', kb: 6 }, cd: [1.1, 1.6], w: 1.4, kb: 6.5 },
+    { id: 'chain', dur: 3.2, act: [[0.72, 0.9], [1.3, 1.48], [2.17, 2.3]], dmg: 48, stam: 46, range: 5.0, track: 0.5, track2: [0.95, 1.12], track3: [1.5, 1.85], lunge: [[0.68, 0.86, 1.8], [1.28, 1.44, 1.6], [2.14, 2.28, 1.4]], aoe: { t: 2.29, r: 2.4, dmg: 30, stam: 40, at: 'tip', kb: 6 }, cd: [1.3, 1.8], w: 0.95, kb: 6.5 },
   ],
   // in the second half a run that missed turns on its heel and goes again
-  again: { id: 'rush', dur: 2.75, act: [[0.6, 1.74]], body: [1.25, 0.95], dmg: 122, stam: 90, range: 26, track: 0.58, charge: [0.6, 1.74, 13.5], steer: 0.45, over: 4.5, cd: [0.7, 1.2], w: 0, kb: 9, heavyHit: true, unblockable: true },
+  again: { id: 'rush', dur: 2.75, act: [[0.6, 1.74]], body: [1.25, 0.95], dmg: 112, stam: 90, range: 26, track: 0.58, charge: [0.6, 1.74, 13.5], steer: 0.45, over: 4.5, cd: [0.7, 1.2], w: 0, kb: 9, heavyHit: true, unblockable: true },
 };
 EC.aruna.rush2 = EC.aruna.rush;
 

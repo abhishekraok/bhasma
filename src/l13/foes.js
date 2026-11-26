@@ -359,7 +359,7 @@ export class Shumbha extends Boss {
     const was = this.state;
     super.update(dt);
     if (this.dmgTaken < 1 && this.state !== 'stun' && this.state !== 'roar') this.dmgTaken = 1;
-    // pressure: short recoveries, and a blow often follows another at once (in the second half with another weapon)
+    // In the second half, an immediate follow-up uses a different weapon.
     if (!this.dead && was === 'attack' && this.state === 'fight') {
       const p = this.w.player, last = this.cur, d = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z);
       if (!this.chained && !p.dead && (this.phase > 1 || this.stage > 0) && Math.random() < (this.phase > 1 ? 0.26 : 0.2)) { // follow-ups are blows at hand, not runs, leaps or volleys
