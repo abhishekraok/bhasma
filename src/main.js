@@ -378,6 +378,8 @@ function tick(raw) {
       };
     }
   }
+  const talk = !player.dead && player.state === 'move' && world.state === 'play' && world.talk && world.talk(G()); // the people at a fire (people.js)
+  if (talk) { prompt = talk.prompt + (act2 ? prompt.slice(prompt.indexOf(' &nbsp;·&nbsp; ')) : ''); act = talk.act; } // A talks; an offer keeps its own button
   hud.prompt(prompt);
   if (act && input.pressed.has('interact')) act();
   if (act2 && input.pressed.has('offer')) act2();

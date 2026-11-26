@@ -1,6 +1,7 @@
 // Level 5, Yana: a stream through black-soiled forest → narrow clefts between black limestone spires → a cave through
 // the foot of the great crag, under a shaft of moonlight → a bowl of ash between the two great crags.
-// The rock is jet black, streaked pale where water runs down it; whatever the asura has touched lies about as ash.
+// The rock is blue-black, streaked grey where water runs down it; whatever the asura has touched lies about as ash.
+// The stone starts at the ford, not far into the forest: Yana should not open like the levels before it (owner, 2026-11-22).
 // Same rules as every level: 2D walkable shapes, a height function, and something standing wherever the walkable
 // ground stops.
 import * as THREE from 'three';
@@ -85,14 +86,14 @@ function streakTexture(dark = 1) {
     v[py * W + px] = (6 + (a * (1 - ty) + b * ty) * 20) * dark;
   }
   for (let k = 0; k < 70; k++) { // broad pale bands where the water runs most, and fine lines between them
-    const broad = k < 26, cx = r() * W, w = broad ? 4 + r() * 9 : 0.8 + r() * 2.2, y0 = r() * H, len = (broad ? 160 : 40) + r() * 340, br = (broad ? 120 : 150) + r() * 100, ph = r() * 9;
+    const broad = k < 26, cx = r() * W, w = broad ? 4 + r() * 9 : 0.8 + r() * 2.2, y0 = r() * H, len = (broad ? 160 : 40) + r() * 340, br = (broad ? 88 : 112) + r() * 62, ph = r() * 9;
     for (let y = 0; y < len; y++) {
       const al = Math.pow(1 - y / len, 0.7) * (0.55 + 0.45 * Math.sin(y * 0.07 + ph)), xc = cx + Math.sin(y * 0.03 + ph) * 1.6, py = Math.floor(y0 + y) % H;
       for (let dx = -Math.ceil(w); dx <= Math.ceil(w); dx++) { const px = ((Math.floor(xc) + dx) % W + W) % W, wt = sat(1 - Math.abs(dx) / w) * al, i = py * W + px; v[i] = lerp(v[i], br * dark, wt * 0.8); }
     }
   }
   for (let k = 0; k < 14; k++) { const y = Math.floor(r() * H), x0 = r() * W, len = 20 + r() * 90; for (let i = 0; i < len; i++) { const px = Math.floor(x0 + i) % W; v[y * W + px] *= 0.45; v[((y + 1) % H) * W + px] *= 0.7; } }
-  for (let i = 0; i < W * H; i++) { const q = clamp(v[i], 0, 255); d[i * 4] = q; d[i * 4 + 1] = q * 0.99; d[i * 4 + 2] = q * 0.97; d[i * 4 + 3] = 255; }
+  for (let i = 0; i < W * H; i++) { const q = clamp(v[i], 0, 255); d[i * 4] = q * 0.84; d[i * 4 + 1] = q * 0.91; d[i * 4 + 2] = q; d[i * 4 + 3] = 255; } // cold: blue-black, never brown under the torches
   x.putImageData(img, 0, 0);
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   return t;
@@ -133,7 +134,7 @@ export class Level5 extends Level {
     const sd = this.walkSd(x, z), out = smooth(sat((sd - 0.4) / 7)), edge = smooth(sat(sd / 1.3));
     const n = fbm(x * 0.055 + 5.3, z * 0.055 + 2.1, 4), n2 = noise2(x * 0.37, z * 0.37) - 0.5;
     let y = this.prof(z);
-    const forest = smooth(sat((z + 50) / 10)), ds = this.streamD(x, z), vale = smooth(sat((ds - 2.2) / 5));
+    const forest = smooth(sat((z + 28) / 10)), ds = this.streamD(x, z), vale = smooth(sat((ds - 2.2) / 5));
     y += out * forest * vale * (3.2 + (n - 0.5) * 7 + Math.max(0, x - 6) * 0.1); // low wooded hills, higher to the east
     y += out * (1 - forest) * (1.0 + n * 3.0);                                     // broken ground between the spires
     y += n2 * (0.06 + 0.28 * edge);
@@ -153,7 +154,7 @@ export class Level5 extends Level {
     return y;
   }
   height(x, z) { return this.terrain(x, z); }
-  zone(z) { return z > -46 ? 0 : z > -96 ? 1 : z > -136.4 ? 2 : 3; }
+  zone(z) { return z > -28 ? 0 : z > -96 ? 1 : z > -136.4 ? 2 : 3; }
   wet(x, z) { return z > -60 && this.streamD(x, z) < 1.5 && this.terrain(x, z) < this.prof(z) - 0.1; }
   surface(x, z) { const zn = this.zone(z); return zn === 1 || zn === 2 ? 1 : 0; }
   ambience(zn) { return [0, 1, 2, 3][zn]; }
@@ -166,12 +167,12 @@ export class Level5 extends Level {
   _build(renderer) {
     const scene = this.scene, r = rng(20261205), B = new Batch();
     const mats = this._mats();
-    mats.crag = new THREE.MeshStandardMaterial({ vertexColors: true, map: streakTexture(), roughness: 0.84, flatShading: true });
+    mats.crag = new THREE.MeshStandardMaterial({ vertexColors: true, map: streakTexture(), roughness: 0.6, metalness: 0.08, flatShading: true }); // a little wet sheen: torchlight glints off it rather than browning it
     mats.cave = new THREE.MeshStandardMaterial({ vertexColors: true, map: streakTexture(0.8), roughness: 0.5, flatShading: true, side: THREE.DoubleSide, envMapIntensity: 0.25 });
     mats.ash = new THREE.MeshStandardMaterial({ vertexColors: true, map: mats.ground.map, roughness: 1, flatShading: true });
     const { box, cyl, blob, C, circle, addFire, tree, log } = this._kit(B, r);
     const T = (x, z) => this.terrain(x, z);
-    const ROCK = 0xc4c0b8, ROCKD = 0xa09c96, ASH = 0x9d988f, ASHD = 0x77736c, BONE = 0xc8c0aa, IRON = 0x2a2624, FERN = 0x1f4026, FERN2 = 0x2a5230;
+    const ROCK = 0x7f8aa0, ROCKD = 0x646f84, ASH = 0x9d988f, ASHD = 0x77736c, BONE = 0xc8c0aa, IRON = 0x2a2624, FERN = 0x1f4026, FERN2 = 0x2a5230;
     const finG = new THREE.ConeGeometry(1, 1, 4, 1, false, Math.PI / 4), frondG = new THREE.ConeGeometry(0.2, 1, 4);
     this._terrainMesh(mats, r);
 
@@ -279,10 +280,10 @@ export class Level5 extends Level {
 
     // ================= B. The clefts: a stone forest =================
     // the walls of the way: pinnacles hugging the edge of the walkable ground
-    const rockLine = this._outline(-26, 28, -100, -42, 0.45);
+    const rockLine = this._outline(-26, 28, -100, -20, 0.45);
     for (const line of rockLine) {
       for (let i = 1; i < line.length; i += 3) {
-        const [ax, az] = line[i - 1], [bx, bz] = line[i]; if (az > -44 || az < -97.5) continue;
+        const [ax, az] = line[i - 1], [bx, bz] = line[i]; if (az > -24 || az < -97.5 || this.streamD(ax, az) < 2.4) continue;
         let nx = bz - az, nz = -(bx - ax); const L = Math.hypot(nx, nz) || 1; nx /= L; nz /= L;
         if (this.walkSd(ax + nx * 0.6, az + nz * 0.6) < this.walkSd(ax - nx * 0.6, az - nz * 0.6)) { nx = -nx; nz = -nz; }
         if (spires.some((s) => Math.hypot(ax - s[0], az - s[1]) < s[2] * 1.1 + 0.5)) continue;
@@ -293,9 +294,9 @@ export class Level5 extends Level {
       }
     }
     // and behind them, more of the same out to where the eye stops
-    for (let i = 0; i < 900; i++) {
-      const x = -48 + r() * 96, z = -44 - r() * 54, sd = this.walkSd(x, z);
-      if (sd < 3 || (z > -50 && Math.abs(x) < 14)) continue;
+    for (let i = 0; i < 1300; i++) {
+      const x = -48 + r() * 96, z = -24 - r() * 74, sd = this.walkSd(x, z);
+      if (sd < 3 || (z > -30 && Math.abs(x) < 14) || this.streamD(x, z) < 3.5) continue;
       const want = 2 + r() * 5, rad = fit(x, z, want, 0.8); if (rad < 1.5) continue;
       if (spires.some((s) => Math.hypot(x - s[0], z - s[1]) < (s[2] + rad) * 0.75)) continue;
       spire(x, z, 12 + r() * 30 + (Math.abs(x) > 25 ? 10 : 0), rad, { uv: 0.06 });
@@ -344,13 +345,13 @@ export class Level5 extends Level {
     const big = [];
     for (let i = 0; i < 5000 && big.length < 110; i++) {
       const x = -62 + r() * 124, z = -58 + r() * 100, sd = this.walkSd(x, z);
-      if (sd < 3 || sd > 34 || this.streamD(x, z) < 2.8 || view(x, z) || (z < -46 && Math.abs(x) < 30)) continue;
+      if (sd < 3 || sd > 34 || this.streamD(x, z) < 2.8 || view(x, z) || (z < -24 && Math.abs(x) < 30)) continue;
       if (big.some((b) => Math.hypot(b[0] - x, b[1] - z) < 6.2)) continue;
       big.push([x, z]); giant(x, z, 0.85 + r() * 0.5);
     }
     for (let i = 0, n = 0; i < 3000 && n < 190; i++) {
       const x = -56 + r() * 112, z = -60 + r() * 100, sd = this.walkSd(x, z);
-      if (sd < 2.6 || this.streamD(x, z) < 2.2 || view(x, z) || (z < -46 && Math.abs(x) < 26)) continue;
+      if (sd < 2.6 || this.streamD(x, z) < 2.2 || view(x, z) || (z < -24 && Math.abs(x) < 26)) continue;
       tree(x, z, 1.0 + r() * 0.7); n++;
     }
     for (let i = 0, n = 0; i < 600 && n < 60; i++) { // the forest below the bowl, where the land falls away to the north: crowns at the rim's height
@@ -416,7 +417,7 @@ export class Level5 extends Level {
   // The passage through the crag: one rough tube of rock along CAVE, wide and tall in the chamber, with a hole in the
   // chamber's roof and a chimney above it; rock heaped and stacked all round it so that from outside it is a cliff.
   _caveTube(B, spire, fit, r) {
-    const pts = resample(CAVE, 0.6), NJ = 30, P = [], I = [], ROCK = 0x9a9690;
+    const pts = resample(CAVE, 0.6), NJ = 30, P = [], I = [], ROCK = 0x7e8798;
     let s = 0;
     for (let i = 0; i < pts.length; i++) {
       const [cx, cz] = pts[i], a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
@@ -446,7 +447,7 @@ export class Level5 extends Level {
       const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)]; let dx = b[0] - a[0], dz = b[1] - a[1]; const L = Math.hypot(dx, dz) || 1;
       const W = caveW(cz) * 0.8, H = caveH(cz) * 0.8, x = cx - dz / L * Math.cos(th) * W, z = cz + dx / L * Math.cos(th) * W, y = this.prof(cz) + Math.sin(th) * H;
       if (Math.hypot(x - SHAFT.x, z - SHAFT.z) < 3.2) continue;
-      const len = 0.3 + r() * r() * 2.2; B.add('cave', new THREE.ConeGeometry(0.06 + len * 0.09, len, 5), M4(x, y - len / 2 + 0.3, z, r() * 3, 1, 1, 1, Math.PI, 0), 0xb4b0a6, 0.1, 0.2);
+      const len = 0.3 + r() * r() * 2.2; B.add('cave', new THREE.ConeGeometry(0.06 + len * 0.09, len, 5), M4(x, y - len / 2 + 0.3, z, r() * 3, 1, 1, 1, Math.PI, 0), 0x98a0ae, 0.1, 0.2);
     }
     // the crag's own bulk: pinnacles packed round the passage, and the face of it at each mouth
     for (let i = 0; i < 1400; i++) {
@@ -461,7 +462,7 @@ export class Level5 extends Level {
     // over each mouth, rock lying across like a lintel
     for (const [mz, dir] of [[-95.5, 1], [-137.4, -1]]) {
       const y = this.prof(mz) + 7.2;
-      for (let k = 0; k < 6; k++) { const s = 2.2 + r() * 1.8; B.add('crag', new THREE.IcosahedronGeometry(1, 1), M4((k - 2.5) * 1.8, y + s + r() * 2, mz + dir * (0.4 + r() * 1.2), r() * 6, s * 1.3, s, s), 0x96928c, 0.14, 0.05); }
+      for (let k = 0; k < 6; k++) { const s = 2.2 + r() * 1.8; B.add('crag', new THREE.IcosahedronGeometry(1, 1), M4((k - 2.5) * 1.8, y + s + r() * 2, mz + dir * (0.4 + r() * 1.2), r() * 6, s * 1.3, s, s), 0x7e8798, 0.14, 0.05); }
     }
   }
   // a great crag: one tall central pinnacle and the lesser ones crowded round its foot
@@ -480,11 +481,11 @@ export class Level5 extends Level {
     const p = g.attributes.position;
     for (let i = 0; i < p.count; i++) p.setY(i, this.terrain(p.getX(i), p.getZ(i)));
     const ng = g.toNonIndexed(), pp = ng.attributes.position, col = new Float32Array(pp.count * 3);
-    const cSoil = new THREE.Color(0x15120f), cMoss = new THREE.Color(0x14221a), cPath = new THREE.Color(0x3b3835), cRock = new THREE.Color(0x1b1b1e), cAsh = new THREE.Color(0x58544e), cAshD = new THREE.Color(0x3e3b37), cBed = new THREE.Color(0x0d1214), cWet = new THREE.Color(0x0e0f11), tmp = new THREE.Color();
+    const cSoil = new THREE.Color(0x15120f), cMoss = new THREE.Color(0x14221a), cPath = new THREE.Color(0x3b3835), cRock = new THREE.Color(0x15181e), cAsh = new THREE.Color(0x58544e), cAshD = new THREE.Color(0x3e3b37), cBed = new THREE.Color(0x0d1214), cWet = new THREE.Color(0x0e0f11), tmp = new THREE.Color();
     for (let i = 0; i < pp.count; i += 3) {
       const cx = (pp.getX(i) + pp.getX(i + 1) + pp.getX(i + 2)) / 3, cz = (pp.getZ(i) + pp.getZ(i + 1) + pp.getZ(i + 2)) / 3;
       const n = fbm(cx * 0.3, cz * 0.3, 3), sd = this.walkSd(cx, cz), slope = Math.abs(pp.getY(i) - pp.getY(i + 1)) + Math.abs(pp.getY(i) - pp.getY(i + 2));
-      const forest = smooth(sat((cz + 50) / 8)), rr = Math.hypot(cx - AR.x, cz - AR.z);
+      const forest = smooth(sat((cz + 28) / 8)), rr = Math.hypot(cx - AR.x, cz - AR.z);
       tmp.copy(cSoil).lerp(cMoss, smooth(sat(n * 1.7 - 0.45)) * forest);
       tmp.lerp(cRock, 1 - forest);
       tmp.lerp(cPath, (1 - smooth(sat((sd + 1.1 + n * 0.8) / 1.3))) * (0.85 - 0.3 * (1 - forest)));                      // ash trodden into the way
@@ -505,7 +506,7 @@ export class Level5 extends Level {
   _scatterGrass(r, dens, put) { // only in the forest: none on the rock, in the cave or on the ash
     for (let i = 0; i < Math.floor(110000 * dens); i++) {
       const x = -42 + r() * 84, z = -50 + r() * 70, sd = this.walkSd(x, z);
-      if (sd > 16 || z < -47 || this.streamD(x, z) < 1.6) continue;
+      if (sd > 16 || z < -28 + fbm(x * 0.2, 3, 2) * 4 || this.streamD(x, z) < 1.6) continue;
       const patch = fbm(x * 0.16 + 9, z * 0.16 + 4, 3);
       if (sd < 0) {
         if ((sd < -1.4 && r() < 0.88) || r() > 0.28 + patch * 0.5) continue;

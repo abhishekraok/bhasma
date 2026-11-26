@@ -1,14 +1,16 @@
 // Leave a note while playing: one button freezes the game, grabs the frame, and listens.
-// What you say is turned into text by the browser (in Chrome and Edge the audio goes to the browser vendor for
-// that); the raw recording, the screenshot and a snapshot of the game state are saved with it in ./feedback.
+// It records while a microphone pulses; "done talking" sends the recording to the server, OpenAI writes it down
+// (vite.config.js), and the text comes back into the box to be checked and corrected by keyboard before it is sent.
+// The recording, the screenshot and a snapshot of the game state are saved with the note in ./feedback.
 // Replies written back into a note show up here: a toast while playing, a list in the pause menu (Your notes).
 //
 // This file is a plug-in: it finds the running game on window.__g and needs nothing from main.js.
-//   open:  View (gamepad) · Enter or N (keyboard)        send: View / A / Enter        cancel: B / Esc
+//   open:  View (gamepad) · Enter or N (keyboard)   done talking, then send: View / A / Enter   cancel: B / Esc
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const r1 = (n) => Math.round(n * 10) / 10;
+const MIC = '<svg viewBox="0 0 24 24"><rect x="8.5" y="2" width="7" height="12" rx="3.5"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 function blobToBase64(blob) {
   return new Promise((resolve, reject) => { const fr = new FileReader(); fr.onload = () => resolve(String(fr.result)); fr.onerror = reject; fr.readAsDataURL(blob); });
 }
@@ -16,21 +18,26 @@ function blobToBase64(blob) {
 class Feedback {
   constructor(world) {
     this.w = world; this.gl = world.renderer.domElement;
-    this.el = $('say'); this.img = $('sayshot'); this.text = $('saytext'); this.mic = $('saymic'); this.chip = $('chip'); this.list = $('notes');
-    this.isOpen = false; this.busy = false; this.typed = false; this.heard = '';
-    this.stream = null; this.rec = null; this.chunks = []; this.sr = null;
+    this.el = $('say'); this.img = $('sayshot'); this.text = $('saytext'); this.mic = $('saymic'); this.go = $('saygo'); this.chip = $('chip'); this.list = $('notes');
+    this.isOpen = false; this.busy = false; this.mode = null; this.ticket = 0; // mode: rec → wait (transcribing) → edit
+    this.stream = null; this.rec = null; this.chunks = []; this.audio = null; this.voiceText = '';
     this.seen = new Map(); this.build = null; this.notes = []; this.trace = []; this.prevBtn = [];
-    this.text.addEventListener('input', () => { this.typed = true; this._stopRecognition(); });
+    this.text.addEventListener('input', () => { // typing while it records: the player chose to type, so stop listening
+      if (this.mode !== 'rec') return;
+      this.mode = 'edit'; this._mode('Send', 'Typing instead: the recording stopped.');
+      this._stopRecorder().then((a) => { this.audio = a; });
+    });
     this.text.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); this.send(); } else if (e.key === 'Escape') { e.preventDefault(); this.cancel(); }
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (!e.repeat) this.send(); } else if (e.key === 'Escape') { e.preventDefault(); this.cancel(); } // a held Enter must not end the recording and send too
       e.stopPropagation();
     });
     addEventListener('keydown', (e) => {
       if (e.repeat) return;
       if (this.isOpen) { if (document.activeElement !== this.text) { if (e.key === 'Enter') { e.preventDefault(); this.send(); } else if (e.key === 'Escape') this.cancel(); } return; }
       const st = world.state;
-      if (e.code === 'KeyN' && (st === 'play' || st === 'pause' || st === 'end')) this.open(false);
-      else if (e.code === 'Enter' && st === 'play') this.open(false); // in a menu Enter chooses
+      // preventDefault: the box focuses its text field at once, and the key's own character would land in it
+      if (e.code === 'KeyN' && (st === 'play' || st === 'pause' || st === 'end')) { e.preventDefault(); this.open(false); }
+      else if (e.code === 'Enter' && st === 'play') { e.preventDefault(); this.open(false); } // in a menu Enter chooses
     }, true);
     this._hookTrace();
     const loop = () => { requestAnimationFrame(loop); this._pad(); };
@@ -83,7 +90,7 @@ class Feedback {
     if (this.off) return; // no inbox to send to
     const w = this.w;
     if (this.isOpen || this.busy || w.state === 'title') return;
-    this.isOpen = true; this.typed = false; this.heard = '';
+    this.isOpen = true; this.mode = 'rec'; this.audio = null; this.voiceText = ''; this.ticket++;
     // capture must never wedge the box: a failed snapshot or frame grab just leaves that part out
     try { this.state = this.snapshot(); } catch (e) { this.state = { error: String(e && e.message || e) }; }
     try { this.shotData = this.shot(this.state.player ? this._hudLines(this.state) : []); } catch { this.shotData = null; }
@@ -92,53 +99,54 @@ class Feedback {
     const a = w.audio; if (a && a.master) { this.gain = a.master.gain.value; a.master.gain.setTargetAtTime(0, a.ctx.currentTime, 0.03); }
     if (document.pointerLockElement) document.exitPointerLock();
     if (this.shotData) this.img.src = this.shotData; this.img.style.display = this.shotData ? '' : 'none'; this.text.value = ''; this.el.classList.remove('hidden');
-    this._mic('Starting the microphone…');
+    this._mode('Done talking', 'Starting the microphone…');
     if (!byPad) this.text.focus();
-    this._startRecognition();
     try {
       this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
-      if (!this.isOpen) { this._stopStream(); return; }
+      if (!this.isOpen || this.mode !== 'rec') { this._stopStream(); return; }
       const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'].find((m) => window.MediaRecorder && MediaRecorder.isTypeSupported(m));
       this.rec = new MediaRecorder(this.stream, mime ? { mimeType: mime, audioBitsPerSecond: 32000 } : undefined);
       this.chunks = []; this.rec.ondataavailable = (e) => { if (e.data && e.data.size) this.chunks.push(e.data); };
       this.rec.start(); this.recT = performance.now();
-      this._mic(this.sr ? '● Listening. Say what you want changed.' : '● Recording (this browser gives no live text).', true);
+      this._mic('Listening. Say what you would change.', 'live');
     } catch {
-      this._mic('No microphone: type the note instead.');
-      this.text.focus();
+      if (this.mode !== 'rec') return;
+      this.mode = 'edit'; this._mode('Send', 'No microphone: type the note instead.'); this.text.focus();
     }
   }
-  _mic(msg, live) { this.mic.textContent = msg; this.mic.classList.toggle('live', !!live); }
-  _startRecognition() {
-    const R = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!R) return;
-    let settled = '';
-    const sr = this.sr = new R();
-    sr.lang = navigator.language || 'en-US'; sr.continuous = true; sr.interimResults = true;
-    sr.onresult = (e) => {
-      let live = '';
-      for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) settled = `${settled} ${t}`.trim(); else live += t; }
-      this.heard = `${settled} ${live}`.trim();
-      if (!this.typed) this.text.value = this.heard;
-    };
-    sr.onerror = () => {};
-    sr.onend = () => { if (this.sr === sr && this.isOpen && !this.typed) { try { sr.start(); } catch { /* ended for good */ } } }; // it stops after a silence: keep going
-    try { sr.start(); } catch { this.sr = null; }
+  _mic(msg, cls) { this.mic.innerHTML = (cls === 'live' ? MIC : '') + `<span>${esc(msg)}</span>`; this.mic.className = cls || ''; }
+  _mode(go, msg, cls) { this.go.textContent = go; this._mic(msg, cls); }
+  async finish() { // done talking: stop recording and have the words written into the box
+    const ticket = this.ticket;
+    this.mode = 'wait'; this._mode('Send', 'Writing down what you said…', 'wait');
+    const audio = await this._stopRecorder();
+    if (ticket !== this.ticket || !this.isOpen) return; // cancelled meanwhile
+    this.audio = audio;
+    let r = { text: '' };
+    if (audio && audio.seconds >= 0.8) {
+      try { r = await (await fetch('/api/transcribe', { method: 'POST', headers: { 'Content-Type': audio.blob.type }, body: audio.blob })).json(); } catch (e) { r = { error: String(e && e.message || e) }; }
+    }
+    if (ticket !== this.ticket || !this.isOpen) return; // cancelled meanwhile
+    const said = this.voiceText = r.text || '', typed = this.text.value.trim();
+    this.text.value = `${typed} ${said}`.trim();
+    this.mode = 'edit';
+    this._mic(r.error ? `Could not write it down (${r.error.slice(0, 90)}). Type the note, or cancel.` : said ? 'Correct anything that is wrong, then send.' : 'No words were heard. Type the note, or cancel.');
+    this.text.focus(); this.text.setSelectionRange(this.text.value.length, this.text.value.length);
   }
-  _stopRecognition() { const sr = this.sr; this.sr = null; if (sr) { try { sr.stop(); } catch { /* already stopped */ } } }
   _stopStream() { if (this.stream) { for (const t of this.stream.getTracks()) t.stop(); this.stream = null; } }
-  _stopRecorder() { // → { blob, seconds } | null
-    return new Promise((resolve) => {
-      const rec = this.rec; this.rec = null;
-      if (!rec || rec.state === 'inactive') { this._stopStream(); return resolve(null); }
+  _stopRecorder() { // → { blob, seconds } | null. Holds on to this recording's own stream and chunks: by the time
+    return new Promise((resolve) => { // the recorder reports it has stopped, the box may be recording the next note
+      const rec = this.rec, stream = this.stream, chunks = this.chunks; this.rec = null; this.stream = null;
+      const end = (v) => { if (stream) for (const t of stream.getTracks()) t.stop(); resolve(v); };
+      if (!rec || rec.state === 'inactive') return end(null);
       const secs = (performance.now() - this.recT) / 1000;
-      rec.onstop = () => { this._stopStream(); resolve(this.chunks.length ? { blob: new Blob(this.chunks, { type: rec.mimeType || 'audio/webm' }), seconds: secs } : null); };
-      try { rec.stop(); } catch { this._stopStream(); resolve(null); }
+      rec.onstop = () => end(chunks.length ? { blob: new Blob(chunks, { type: rec.mimeType || 'audio/webm' }), seconds: secs } : null);
+      try { rec.stop(); } catch { end(null); }
     });
   }
   _close() {
     const w = this.w, inp = w.input;
-    this.isOpen = false; this.el.classList.add('hidden'); this.text.blur();
+    this.isOpen = false; this.mode = null; this.el.classList.add('hidden'); this.text.blur();
     // buttons held while the box was open must not fire in the game when it resumes
     const pad = inp._readPad ? inp._readPad() : null;
     if (pad) { inp._prevBtn = pad.buttons.map((b) => b.pressed || b.value > 0.45); } inp._bWasDown = false; inp._bHeld = 0;
@@ -146,21 +154,20 @@ class Feedback {
     const a = w.audio; if (a && a.master && this.gain != null) a.master.gain.setTargetAtTime(this.gain, a.ctx.currentTime, 0.1);
     w.manual = this.wasManual;
   }
-  async cancel() { if (!this.isOpen || this.busy) return; this._stopRecognition(); await this._stopRecorder(); this._close(); }
+  async cancel() { if (!this.isOpen || this.busy) return; this.ticket++; await this._stopRecorder(); this._close(); }
   async send() {
     if (!this.isOpen || this.busy) return;
-    this.busy = true; this._mic('Saving…');
-    await new Promise((r) => setTimeout(r, 300)); // let the last words settle
-    this._stopRecognition();
-    const audio = await this._stopRecorder();
-    const text = this.text.value.trim();
-    if (!text && (!audio || audio.seconds < 0.8)) { this.busy = false; this._close(); return; } // nothing said: same as cancel
-    const body = { text, heard: this.heard, typed: this.typed, state: this.state, shot: this.shotData, voiceSeconds: audio ? r1(audio.seconds) : 0 };
+    if (this.mode === 'rec') return this.finish();
+    if (this.mode !== 'edit') return; // still being written down
+    const text = this.text.value.trim(), audio = this.audio;
+    if (!text && (!audio || audio.seconds < 0.8)) { this._close(); return; } // nothing said: same as cancel
+    this.busy = true;
+    const body = { text, voiceText: this.voiceText, edited: text !== this.voiceText, state: this.state, shot: this.shotData, voiceSeconds: audio ? r1(audio.seconds) : 0 };
     if (audio) { body.audio = await blobToBase64(audio.blob); body.audioType = audio.blob.type; }
+    this.busy = false; this._close();
     let id = null;
     try { const r = await fetch('/api/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); id = (await r.json()).id; } catch { /* reported below */ }
-    this.busy = false; this._close();
-    if (id) { this.seen.set(id, 'new'); this.w.hud.hint(`Note ${+id.slice(3)} saved${text ? '' : ' (voice only: no words were recognised)'}. Keep playing.`, 5); this.poll(); }
+    if (id) { this.seen.set(id, 'new'); this.w.hud.hint(`Note ${+id.slice(3)} saved${text ? '' : ' (voice only: no words were heard)'}. Keep playing.`, 5); this.poll(); }
     else this.w.hud.hint('The note could not be saved. Is the game running from its own server (npm start)?', 8);
     this.lastId = id;
   }

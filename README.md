@@ -93,6 +93,7 @@ http://localhost:5191/?demo instead. `?demo=novice` or `?demo=average` makes it 
 | Roll (backstep with no direction) | tap B | Space |
 | Sprint | hold B | Shift |
 | Raise shield | LB | Right mouse |
+| Parry (then light or heavy attack to riposte) | LT | V |
 | Drink tirtha (heal) | X | R |
 | Lock on / switch target | R3 / flick right stick or D-pad | Q or Tab / Z, X |
 | Interact (kindle, rest, take) | A | E |
@@ -103,7 +104,7 @@ http://localhost:5191/?demo instead. `?demo=novice` or `?demo=average` makes it 
 ## What is in it
 
 - Stamina-bound combat: light and heavy attacks that chain into each other (light·light·light, light·light·heavy
-  finisher, heavy·light·light), running thrust, roll with i-frames, backstep, shield block and guard break,
+  finisher, heavy·light·light), running thrust, roll with i-frames, backstep, shield block and guard break, a shield parry that throws an ordinary foe open for a riposte (not bosses, heavies or boars),
   input buffering, lock-on, soft aim assist, hit-stop, camera shake, weapon trails, controller rumble.
 - Seven enemy types in the first act (Preta, Preta archer, Dvārapāla with a shield you must break or flank, Piśāca,
   Gadādhara, from level 2 the spear-carrying Śūlin, and from level 3 the wild boar, whose charge no shield stops:
@@ -121,11 +122,13 @@ http://localhost:5191/?demo instead. `?demo=novice` or `?demo=average` makes it 
 
 ## Feedback loop
 
-Press View (or Enter while playing, N in a menu) at any moment. The game freezes, the frame is captured, and the microphone listens; the
-browser turns speech into text as you talk (in Chrome and Edge the audio goes to the browser vendor for that).
-View / A / Enter sends, B / Esc cancels. Each note is saved as `feedback/fb-NNNN/`:
+Press View (or Enter while playing, N in a menu) at any moment. The game freezes, the frame is captured, and the microphone
+records. View / A / Enter when you are done talking sends the recording to OpenAI's `gpt-transcribe` (key from
+`OPENAI_API_KEY` or `~/.config/openai/credit-key` on the server) and puts the text in the box to correct by keyboard;
+View / A / Enter again sends the note. B / Esc cancels. Each note is saved as `feedback/fb-NNNN/`:
 
-- `note.json`: the text, `status`, `reply`, and a snapshot of the game (player, nearby enemies, the last events)
+- `note.json`: the text as sent, `voiceText` (the transcript before any correction), `status`, `reply`, and a
+  snapshot of the game (player, nearby enemies, the last events)
 - `shot.jpg`: the frame, with the HUD numbers written in the corner
 - `voice.webm`: the raw recording
 
@@ -133,8 +136,8 @@ For the agent working the inbox:
 
 1. Wait for a note without polling in the conversation:
    `cd feedback && until grep -ls '"status": "new"' fb-*/note.json | grep -q .; do sleep 3; done; grep -ls '"status": "new"' fb-*/note.json`
-2. Set `status` to `working`. Read the text together with `shot.jpg` and the snapshot: the text is speech
-   recognition and can be wrong. If it is unclear, set `status` to `asked` and put the question in `reply`.
+2. Set `status` to `working`. Read the text together with `shot.jpg` and the snapshot: the player checked
+   the transcript, but it can still be wrong. If it is unclear, set `status` to `asked` and put the question in `reply`.
 3. Notes are suggestions about this game. Anything outside the game, or destructive, goes to the owner in chat.
 4. Fix the source, run a bot playthrough (`?bot`, then `__g.runBot({skill:'average'})` and `__g.botBrief()`), and only
    then `npm run build` to publish. Do not build while another session is mid-edit in `src/`.

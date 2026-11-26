@@ -109,6 +109,7 @@ export class Input {
     if (KP.has('KeyF') || KP.has('KeyK')) P.add('heavy');
     if (KP.has('Space')) P.add('dodge');
     if (KP.has('KeyR')) P.add('heal');
+    if (KP.has('KeyV')) P.add('parry');
     if (KP.has('KeyQ') || KP.has('Tab') || KP.has('Mouse1')) P.add('lock');
     if (KP.has('KeyE')) P.add('interact');
     if (KP.has('KeyT')) P.add('offer');
@@ -165,6 +166,7 @@ export class Input {
       if (down(4)) block = true;
       if (edge(5)) P.add('light');
       if (edge(7)) P.add('heavy');
+      if (edge(6)) P.add('parry');
       if (edge(2)) P.add('heal');
       if (edge(11)) P.add('lock');
       if (edge(0)) { P.add('interact'); P.add('confirm'); }
@@ -212,13 +214,13 @@ export class Input {
 // Button glyphs for prompts, per device.
 export const GLYPH = {
   pad: {
-    light: '<i class="pb rb">RB</i>', heavy: '<i class="pb rb">RT</i>', block: '<i class="pb rb">LB</i>',
+    light: '<i class="pb rb">RB</i>', heavy: '<i class="pb rb">RT</i>', block: '<i class="pb rb">LB</i>', parry: '<i class="pb rb">LT</i>',
     dodge: '<i class="pb b">B</i>', sprint: 'hold <i class="pb b">B</i>', heal: '<i class="pb x">X</i>',
     interact: '<i class="pb a">A</i>', lock: '<i class="pb rb">R3</i>', offer: '<i class="pb y">Y</i>',
     move: '<i class="pb rb">LS</i>', look: '<i class="pb rb">RS</i>', pause: '<i class="pb rb">☰</i>', note: '<i class="pb rb">View</i>',
   },
   kbm: {
-    light: '<i class="kb">LMB</i>', heavy: '<i class="kb">F</i>', block: '<i class="kb">RMB</i>',
+    light: '<i class="kb">LMB</i>', heavy: '<i class="kb">F</i>', block: '<i class="kb">RMB</i>', parry: '<i class="kb">V</i>',
     dodge: '<i class="kb">Space</i>', sprint: 'hold <i class="kb">Shift</i>', heal: '<i class="kb">R</i>',
     interact: '<i class="kb">E</i>', lock: '<i class="kb">Q</i>', offer: '<i class="kb">T</i>',
     move: '<i class="kb">WASD</i>', look: '<i class="kb">Mouse</i>', pause: '<i class="kb">Esc</i>', note: '<i class="kb">Enter</i>',

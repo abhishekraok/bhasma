@@ -187,6 +187,7 @@ class Bot {
       this.stop(); this.useT -= dt; this.useAge = (this.useAge || 0) + dt;
       if (this.useAge > 12) { this.m.stuck.push('use ' + st.use + ' at step ' + this.i); this.note('USE FAILED ' + st.use); this.useAge = 0; this.i++; return; }
       const sh = w.level.shrines.find((s) => Math.hypot(s.pos.x - p.pos.x, s.pos.z - p.pos.z) < 3.2);
+      if (sh && st.use === 'rest' && w.talk && w.talk({})) { this.move(sh.pos.x - p.pos.x, sh.pos.z - p.pos.z); return; } // a person is nearer than the fire, so A would talk: go up to the fire
       if (st.use === 'shrine') { if (sh && sh.lit) { this.i++; this.note('kindled ' + sh.id); } else if (this.useT <= 0) { v.press.push('interact'); this.useT = 0.6; } }
       else if (st.use === 'rest') {
         if (!this.rested) { if (w.player.tejas >= 200 + (p.level - 1) * 150) { v.press.push('offer'); this.note('offered tejas → level ' + (p.level + 1)); this.useT = 0.4; return; } if (this.useT <= 0) { v.press.push('interact'); this.rested = true; this.useT = 3.2; } }

@@ -1,8 +1,9 @@
 // The player: a stamina-bound state machine with buffered inputs, i-frame rolls, light and heavy attacks that chain
-// into each other (light·light·light, light·light·heavy, heavy·light·light) and a running attack.
+// into each other (light·light·light, light·light·heavy, heavy·light·light), a running attack, and a shield parry
+// whose opening is answered with a riposte (note fb-0005).
 import * as THREE from 'three';
 import { Rig, Ribbon, BASE, newPose, copyPose, lerpPose } from './rig.js';
-import { PC, GUARD, locoPose, sample } from './anims.js';
+import { PC, GUARD, clip, locoPose, sample } from './anims.js';
 import { Trail } from './fx.js';
 import { clamp, lerp, damp, sat, angDiff, turnToward, yawOf, segSegDist, smooth } from './util.js';
 
@@ -22,6 +23,16 @@ export const ATTACKS = {
 export const ROLL = { dur: 0.64, iframe: [0.02, 0.42], cancel: 0.5, stam: 17, dist: 4.5 };
 export const BACK = { dur: 0.46, iframe: [0.02, 0.26], cancel: 0.36, stam: 12, dist: 2.5 };
 export const WALK = 2.3, RUN = 4.7, SPRINT = 6.9;
+// Parry: a flick of the shield. A blow that lands inside the window (and is one a shield can turn: not a boss's, a
+// heavy's or a boar's) throws the attacker open, and the next attack on it is a riposte. Mistimed, the blow lands in full.
+export const PARRY = { dur: 0.7, window: [0.05, 0.25], stam: 16 };
+export const RIPOSTE = { dur: 1.22, strike: 0.63, dmg: 130, reach: 3.0 }; // reach: how far the step-in goes (a parried spear lunge lands ~3.4 m out)
+const PARRY_CLIP = clip([
+  Object.assign({ t: 0.05, e: 'out' }, GUARD, { lAz: -26, lEl: 20, lR: 0.55, sAz: -22 }), // the shield drawn in
+  { t: 0.15, e: 'snap', hipYaw: -12, spYaw: 6, hdYaw: 24, lAz: 62, lEl: 30, lR: 0.92, sAz: 74, sEl: 22 }, // and flicked out across the blow
+  { t: 0.42, e: 'io', lAz: 52, lEl: 22, lR: 0.86, sAz: 60 },
+  Object.assign({ t: 0.7, e: 'io' }, BASE),
+]);
 
 const _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), _hit = new V3(), _e0 = new V3(), _e1 = new V3();
 
@@ -51,6 +62,7 @@ export class Player {
   isInvulnerable() {
     if (this.invuln > 0 || this.dead || this.state === 'rest' || this.state === 'wake') return true;
     if (this.state === 'roll') { const R = this.rollDef; return this.t >= R.iframe[0] && this.t <= R.iframe[1]; }
+    if (this.state === 'riposte') return true;
     return false;
   }
 
@@ -87,7 +99,13 @@ export class Player {
     else name = 'light1';
     const A = ATTACKS[name];
     this.atk = A; this.atkName = name;
-    // aim: lock target > stick direction > nearest enemy in front (soft magnetism)
+    this._aim(mx, mz);
+    this.spend(A.stam);
+    this.hitSet.clear(); this.hadPrev = false; this.whooshed = false;
+    this.setState('attack', name === 'light1' || name === 'run' ? 0.09 : 0.07);
+    this.buf = null;
+  }
+  _aim(mx, mz) { // lock target > stick direction > nearest enemy in front (soft magnetism)
     const lk = this.w.lock;
     if (lk) this.yaw = yawOf(lk.pos.x - this.pos.x, lk.pos.z - this.pos.z);
     else {
@@ -104,10 +122,28 @@ export class Player {
       if (best) this.yaw = yawOf(best.pos.x - this.pos.x, best.pos.z - this.pos.z);
     }
     this.aimYaw = this.yaw;
-    this.spend(A.stam);
-    this.hitSet.clear(); this.hadPrev = false; this.whooshed = false;
-    this.setState('attack', name === 'light1' || name === 'run' ? 0.09 : 0.07);
-    this.buf = null;
+  }
+  startParry(mx, mz) {
+    this._aim(mx, mz); this.spend(PARRY.stam); this.parryHit = null; this.buf = null;
+    this.w.audio.whoosh(0.6);
+    this.setState('parry', 0.04);
+  }
+  _ripTarget() { // an enemy thrown open by a parry, close and in front (or locked on)
+    for (const e of this.w.enemies) {
+      if (e.dead || e.state !== 'parried') continue;
+      const dx = e.pos.x - this.pos.x, dz = e.pos.z - this.pos.z, d = Math.hypot(dx, dz);
+      if (d > e.radius + this.radius + RIPOSTE.reach || Math.abs(e.pos.y - this.pos.y) > 1.2) continue;
+      if (this.w.lock === e || (dx * Math.sin(this.yaw) + dz * Math.cos(this.yaw)) / (d || 1) > 0.2) return e;
+    }
+    return null;
+  }
+  startRiposte(e) {
+    this.buf = null; this.ripE = e; this.ripDone = false; this.atkName = 'riposte'; this.lastAtk = null;
+    this.yaw = yawOf(e.pos.x - this.pos.x, e.pos.z - this.pos.z);
+    e.yaw = yawOf(this.pos.x - e.pos.x, this.pos.z - e.pos.z); // face to face
+    e.parryT = e.t + RIPOSTE.dur + 0.3; // it stays open until the blade is out of it
+    this.whooshed = false;
+    this.setState('riposte', 0.06);
   }
   startHeal() {
     this.buf = null;
@@ -117,8 +153,17 @@ export class Player {
   startScripted(state, onDone, fade = 0.25) { this.onDone = onDone; this.vel.set(0, 0, 0); this.setState(state, fade); }
 
   // ---------- damage ----------
-  takeHit(h) { // {dmg, stam, dir, heavy, kb, unblockable, from}
+  takeHit(h) { // {dmg, stam, dir, heavy, kb, unblockable, parryable, from}
     if (this.dead) return 'none';
+    if (this.state === 'parry' && h.parryable && h.from && !this.parryHit && this.t >= PARRY.window[0] && this.t <= PARRY.window[1]
+      && -(h.dir.x * Math.sin(this.yaw) + h.dir.z * Math.cos(this.yaw)) > 0.2) {
+      const w = this.w; this.parryHit = h.from; this.stats.parried = (this.stats.parried || 0) + 1;
+      h.from.parried();
+      _hit.copy(this.rig.handL); _hit.y += 0.1;
+      w.fx.sparks(_hit, _b.copy(h.dir).multiplyScalar(-1), 30, 7, [2.2, 1.7, 0.9]);
+      w.audio.block(); w.audio.guardBreak(); w.shake(0.3); w.hitstop(0.16); w.input.rumble(0.7, 0.5, 140);
+      return 'parried';
+    }
     if (this.isInvulnerable()) {
       if (this.state === 'roll' && !this._dodgeFlag) { this._dodgeFlag = true; this.stats.dodged++; this.w.onDodge(h); }
       return 'dodged';
@@ -170,7 +215,7 @@ export class Player {
     this.invuln = Math.max(0, this.invuln - dt);
     if (this.dead) { this.vel.multiplyScalar(Math.exp(-8 * dt)); this._animate(dt); return; }
 
-    for (const a of ['dodge', 'light', 'heavy', 'heal']) if (inp.pressed.has(a)) { this.buf = a; this.bufT = 0.42; }
+    for (const a of ['dodge', 'light', 'heavy', 'heal', 'parry']) if (inp.pressed.has(a)) { this.buf = a; this.bufT = 0.42; }
     this.bufT -= dt; if (this.bufT <= 0) this.buf = null;
 
     const cy = w.cam.yaw, fx = Math.sin(cy), fz = Math.cos(cy);
@@ -186,7 +231,8 @@ export class Player {
       if (b === 'heal') { this.startHeal(); return this.state === 'heal'; }
       if (this.stam <= 0) { if (!this._denied) { w.audio.deny(); w.hud.flashStam(); this._denied = true; } return false; }
       if (b === 'dodge') { this.startRoll(mx, mz); return true; }
-      if (b === 'light' || b === 'heavy') { this.startAttack(b, mx, mz); return true; }
+      if (b === 'parry') { this.startParry(mx, mz); return true; }
+      if (b === 'light' || b === 'heavy') { const e = this._ripTarget(); if (e) this.startRiposte(e); else this.startAttack(b, mx, mz); return true; }
       return false;
     };
     if (!this.buf) this._denied = false;
@@ -245,6 +291,33 @@ export class Player {
         if (t >= A.dur) { this.lastAtk = this.atkName; this.lastAtkT = 0.2; this.setState('move', 0.14); }
         break;
       }
+      case 'parry': {
+        this._brake(dt, 10);
+        if (lk) this.yaw = turnToward(this.yaw, yawOf(lk.pos.x - this.pos.x, lk.pos.z - this.pos.z), 10 * dt);
+        if (this.parryHit && this.t >= 0.12 && act()) break; // straight from a parry that worked into the riposte
+        if (this.t >= PARRY.dur) this.setState('move', 0.12);
+        break;
+      }
+      case 'riposte': {
+        const e = this.ripE;
+        if (this.t < 0.3 && e) { // step in to striking distance
+          const dx = e.pos.x - this.pos.x, dz = e.pos.z - this.pos.z, d = Math.hypot(dx, dz) || 1, gap = d - (e.radius + this.radius + 0.55);
+          this.vel.x = (dx / d) * gap * 7; this.vel.z = (dz / d) * gap * 7;
+          this.yaw = yawOf(dx, dz);
+        } else this._brake(dt, 12);
+        if (!this.whooshed && this.t >= RIPOSTE.strike - 0.06) { this.whooshed = true; w.audio.whoosh(1.6); }
+        if (!this.ripDone && this.t >= RIPOSTE.strike) {
+          this.ripDone = true;
+          if (e && !e.dead) {
+            _d.subVectors(e.pos, this.pos); _d.y = 0; _d.normalize();
+            _hit.copy(e.pos); _hit.y += e.height * 0.65;
+            e.takeHit({ dmg: RIPOSTE.dmg * this.dmgMul, poise: 0, dir: _d, kb: 2, heavy: true, point: _hit });
+            w.audio.crit(); w.hitstop(0.2); w.shake(0.6); w.input.rumble(1, 1, 220); w.cam.punch(1.2);
+          }
+        }
+        if (this.t >= RIPOSTE.dur) { this.ripE = null; this.setState('move', 0.14); }
+        break;
+      }
       case 'heal': {
         const sp = mag > 0.05 ? 1.25 : 0, k = 1 - Math.exp(-10 * dt);
         this.vel.x += ((mag > 0.05 ? mx / mag : 0) * sp - this.vel.x) * k; this.vel.z += ((mag > 0.05 ? mz / mag : 0) * sp - this.vel.z) * k;
@@ -287,6 +360,7 @@ export class Player {
     this._animate(dt);
     if (this.state === 'attack') this._hits();
     else this.hadPrev = false;
+    if (this.state === 'riposte' && this.t > 0.5 && this.t < 0.8) this.trail.push(this.rig.wBase, this.rig.wTip);
   }
   _brake(dt, k) { const f = Math.exp(-k * dt); this.vel.x *= f; this.vel.z *= f; }
 
@@ -353,6 +427,8 @@ export class Player {
       case 'roll': sample(this.backstep ? PC.BACK : PC.ROLL, this.t, P); break;
       case 'attack': sample(this.atk.clip, this.t, P); break;
       case 'heal': sample(PC.HEAL, this.t, P); break;
+      case 'parry': sample(PARRY_CLIP, this.t, P); break;
+      case 'riposte': sample(PC.HV, this.t, P); break;
       case 'stagger': sample(PC.STAG, this.t, P); break;
       case 'gbreak': sample(PC.GBREAK, this.t, P); break;
       case 'kd': sample(PC.KD, this.t, P); break;

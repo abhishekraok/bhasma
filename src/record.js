@@ -32,6 +32,7 @@ class Recorder {
   _hook() {
     const w = this.w, p = w.player, E = w.enemies, ev = (e, o) => this.ev(e, o);
     const sa = p.startAttack.bind(p); p.startAttack = (k, mx, mz) => { sa(k, mx, mz); ev('swing', { a: p.atkName, sm: Math.round(p.stam) }); };
+    const sp = p.startRiposte.bind(p); p.startRiposte = (e) => { sp(e); ev('swing', { a: 'riposte', sm: Math.round(p.stam) }); };
     const sr = p.startRoll.bind(p); p.startRoll = (mx, mz) => { sr(mx, mz); ev('roll', { back: !!p.backstep, sm: Math.round(p.stam) }); };
     const sh = p.startHeal.bind(p); p.startHeal = () => { const had = p.soma; sh(); ev(had > 0 ? 'heal' : 'healEmpty', { hp: Math.round(p.hp), left: Math.max(0, had - 1) }); };
     const th = p.takeHit.bind(p); p.takeHit = (h) => {
@@ -56,6 +57,7 @@ class Recorder {
     const w = this.w, p = w.player, L = w.level, P = this.prev, ev = (e, o) => this.ev(e, o);
     const ch = (key, v) => { if (P[key] === v) return false; const first = !(key in P); P[key] = v; return !first; };
     if (ch('state', w.state)) ev('game', { state: w.state });
+    if (ch('device', w.input.device)) ev('device', { d: w.input.device }); // the header's device is only what the page started on
     if (ch('zone', L.zone(p.pos.z))) ev('zone', { z: P.zone });
     if (ch('dead', p.dead) && !p.dead) ev('respawn', { x: r1(p.pos.x), z: r1(p.pos.z) });
     if (ch('rest', p.state === 'rest') && P.rest) ev('rest', { at: w.checkpoint ? w.checkpoint.id : null });

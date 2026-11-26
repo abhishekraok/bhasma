@@ -34,7 +34,7 @@ export class HUD {
   }
   controls(dev) { // the controls page of the menus, for the device in use; true when it changed
     if (dev === this._dev) return false; this._dev = dev;
-    const G = GLYPH[dev], rows = [['Move', G.move], ['Camera', G.look], ['Light attack', G.light], ['Heavy attack', G.heavy], ['Combos', `${G.light}${G.light}${G.light} &nbsp;·&nbsp; ${G.light}${G.light}${G.heavy} &nbsp;·&nbsp; ${G.heavy}${G.light}${G.light}`, 'wide'], ['Roll / backstep', G.dodge], ['Sprint', G.sprint], ['Raise shield', G.block], ['Drink tirtha', G.heal], ['Lock on', G.lock], ['Interact', G.interact], ['Offer tejas at a fire', G.offer], ['Menu', G.pause], ['Leave a note (screenshot + voice)', G.note, 'noterow']];
+    const G = GLYPH[dev], rows = [['Move', G.move], ['Camera', G.look], ['Light attack', G.light], ['Heavy attack', G.heavy], ['Combos', `${G.light}${G.light}${G.light} &nbsp;·&nbsp; ${G.light}${G.light}${G.heavy} &nbsp;·&nbsp; ${G.heavy}${G.light}${G.light}`, 'wide'], ['Roll / backstep', G.dodge], ['Sprint', G.sprint], ['Raise shield', G.block], ['Parry, then strike to riposte', `${G.parry} then ${G.light}`], ['Drink tirtha', G.heal], ['Lock on', G.lock], ['Interact', G.interact], ['Offer tejas at a fire', G.offer], ['Menu', G.pause], ['Leave a note (screenshot + voice)', G.note, 'noterow']];
     const html = rows.map((r) => `<div${r[2] ? ` class="${r[2]}"` : ''}><span>${r[0]}</span><span>${r[1]}</span></div>`).join('');
     this.ctlHtml = `<div class="ctl">${html}</div>`; return true;
   }

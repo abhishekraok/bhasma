@@ -143,8 +143,11 @@ i.kb { border-radius: .3em; padding: 0 .5em; background: #24211e; border: 1.5px 
 .sayr { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .sayr .kn { font-family: 'Noto Serif Kannada', serif; font-weight: 800; font-size: 22px; color: var(--gold); line-height: 1.4; }
 .sayr h3 { font-family: 'Rozha One', serif; font-weight: 400; font-size: 30px; letter-spacing: .1em; text-transform: uppercase; margin: 0 0 8px; }
-#saymic { font-size: 16px; color: #cfc3ad; min-height: 1.5em; }
-#saymic.live { color: #ff7a5a; animation: breathe 1.6s infinite ease-in-out; }
+#saymic { font-size: 16px; color: #cfc3ad; min-height: 34px; display: flex; align-items: center; gap: 12px; }
+#saymic svg { width: 30px; height: 30px; flex: none; fill: #ff6a4a; color: #ff6a4a; animation: micpulse 1.1s infinite ease-in-out; }
+#saymic.live { color: #ffb09a; }
+#saymic.wait span { animation: breathe 1.6s infinite ease-in-out; }
+@keyframes micpulse { 50% { transform: scale(1.25); filter: drop-shadow(0 0 9px #ff4a2a); } }
 #saytext { flex: 1; min-height: 150px; margin: 10px 0 12px; padding: 12px 14px; resize: none; background: rgba(0, 0, 0, .5); color: var(--cream); border: 1px solid rgba(227, 183, 101, .3); font: 19px/1.5 'Eczar', Georgia, serif; outline: none; user-select: text; -webkit-user-select: text; }
 #saytext:focus { border-color: rgba(227, 183, 101, .75); }
 .sayk { font-size: 15px; color: #cfc3ad; }

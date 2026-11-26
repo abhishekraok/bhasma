@@ -75,9 +75,31 @@ export const EDEF = {
   },
 };
 
+// No foe waits within reach of a fire (note fb-0006). A level's placed foe nearer a fire than 12 m, or than its waking
+// radius plus 6 m, starts instead at the nearest walkable spot that far out, about level with where it was put and
+// at most 7 m from it. An archer keeps its perch, as does a foe with nowhere to go: those wake later instead, only
+// once you are 6 m past the fire. Bosses, foes summoned in a fight and those woken only by script (aggro 0) stay.
+export function keepFromFires(level, spawn, def) {
+  const ag = spawn.aggroR ?? def.aggro, fires = level.shrines || [];
+  if (!spawn.k || spawn.k === 'boss' || def.boss || !ag || ag > 30) return spawn;
+  const gap = Math.max(12, ag + 6), short = (f) => gap - Math.hypot(spawn.x - f.pos.x, spawn.z - f.pos.z);
+  const f = fires.reduce((a, b) => (short(b) > (a ? short(a) : 0) ? b : a), null);
+  if (!f) return spawn;
+  const y0 = level.height(spawn.x, spawn.z), r = def.radius + 0.2, base = Math.atan2(spawn.x - f.pos.x, spawn.z - f.pos.z);
+  if (!def.stationary) for (let extra = 0; extra <= 6; extra += 1.5) for (const turn of [0, 0.25, -0.25, 0.5, -0.5, 0.8, -0.8, 1.2, -1.2]) {
+    const a = base + turn, x = f.pos.x + Math.sin(a) * (gap + extra), z = f.pos.z + Math.cos(a) * (gap + extra);
+    const moved = Math.hypot(x - spawn.x, z - spawn.z);
+    if (moved > 7 || !level.inside(x, z, r) || Math.abs(level.height(x, z) - y0) > 1.2) continue;
+    if (fires.some((g) => Math.hypot(x - g.pos.x, z - g.pos.z) < gap - 0.01)) continue;
+    return Object.assign({}, spawn, { x, z, moved: Math.round(moved * 10) / 10 });
+  }
+  const d = Math.hypot(spawn.x - f.pos.x, spawn.z - f.pos.z), wake = Math.max(2.5, d - 6);
+  return Object.assign({}, spawn, { aggroR: wake, moved: `wakes at ${wake.toFixed(1)} m, not ${ag}` });
+}
+
 export class Enemy {
   constructor(world, kind, spawn) {
-    this.w = world; this.kind = kind; this.spawn = spawn;
+    this.w = world; this.kind = kind; this.spawn = keepFromFires(world.level, spawn, EDEF[kind]);
     const tier = world.tier || { hp: 1, dmg: 1 }, base = EDEF[kind];
     this.def = base.boss || tier.hp === 1 ? base : Object.assign({}, base, { hp: Math.round(base.hp * tier.hp) });
     this.dmgK = base.boss ? 1 : tier.dmg;
@@ -167,8 +189,9 @@ export class Enemy {
         if (this.hp > 0) return 'blocked';
       }
     }
-    let dmg = h.dmg * (this.state === 'broken' || this.stunned ? 1.3 : 1) * (this.dmgTaken ?? 1);
-    this.hp -= dmg; if (!this.stunned && this.state !== 'broken') this.poise -= h.poise; this.poiseT = 4;
+    const open = this.state === 'broken' || this.state === 'parried';
+    let dmg = h.dmg * (open || this.stunned ? 1.3 : 1) * (this.dmgTaken ?? 1);
+    this.hp -= dmg; if (!this.stunned && !open) this.poise -= h.poise; this.poiseT = 4;
     this.rig.flash = 1;
     w.fx.sparks(h.point, h.dir, h.heavy ? 22 : 13, h.heavy ? 8 : 6, [2.2, 1.0, 0.35]);
     w.fx.ash(h.point, h.dir, h.heavy ? 14 : 8, 4);
@@ -181,8 +204,12 @@ export class Enemy {
   }
   onPoiseBreak(h) {
     this.poise = this.def.poise; this.release(); this.airborne = false;
-    if (this.state !== 'broken') this.setState('stagger', 0.05);
+    if (this.state !== 'broken' && this.state !== 'parried') this.setState('stagger', 0.05);
     this.cd = Math.max(this.cd, rand(0.2, 0.6));
+  }
+  parried() { // the player's shield turned this blow: thrown open, a riposte away from a hard hit (player.js)
+    this.release(); this.airborne = false;
+    this.setState('parried', 0.05); this.parryT = 1.6;
   }
   die(dir) {
     this.dead = true; this.release(); this.airborne = false;
@@ -285,6 +312,7 @@ export class Enemy {
       }
       case 'stagger': if (this.t >= 0.62) this.setState('fight', 0.12); break;
       case 'broken': if (this.t >= 1.6) { this.guardHp = d.guard; this.setState('fight', 0.15); } break;
+      case 'parried': if (this.t >= this.parryT) { this.poise = d.poise; this.cd = Math.max(this.cd, rand(0.3, 0.7)); this.setState('fight', 0.15); } break;
       case 'return': {
         const hx = this.spawn.x - this.pos.x, hz = this.spawn.z - this.pos.z, hd = Math.hypot(hx, hz);
         this.hp = Math.min(d.hp, this.hp + d.hp * 0.3 * dt);
@@ -365,7 +393,8 @@ export class Enemy {
       }
       if (hit) {
         _d.set(p.pos.x - this.pos.x, 0, p.pos.z - this.pos.z).normalize();
-        const res = p.takeHit({ dmg: A.dmg * this.dmgK, stam: A.stam, dir: _d, kb: A.kb, heavy: !!A.heavyHit, from: this });
+        const parryable = !d.boss && !d.heavy && !d.quad && !A.heavyHit && !A.unblockable;
+        const res = p.takeHit({ dmg: A.dmg * this.dmgK, stam: A.stam, dir: _d, kb: A.kb, heavy: !!A.heavyHit, parryable, from: this });
         if (res !== 'dodged') this.hitDone[liveIdx] = true;
         if (res === 'blocked' && d.bounce) { this.release(); this.setState('stagger', 0.05); this.cd = rand(0.5, 1.0); this.knock.addScaledVector(_d, -2.5); }
         if (res === 'hit' || res === 'dead') w.onPlayerHit(this, A);
@@ -392,6 +421,7 @@ export class Enemy {
       case 'attack': sample(C[this.cur.id], this.t, P); break;
       case 'stagger': sample(C.stag, this.t, P); break;
       case 'broken': sample(C.broken, this.t, P); break;
+      case 'parried': if (C.broken) sample(C.broken, this.t, P); else sample(C.stag, Math.min(this.t * 0.3, 0.3), P); break; // a stagger held open
       case 'dead': sample(C.death, this.t, P); break;
       default: this.animExtra(P); break;
     }

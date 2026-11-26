@@ -1,7 +1,9 @@
 // The people at the fires (STORY.md): a king who lost his kingdom, a merchant cast out by his family, and the sage who
-// tells them the tale. One meeting a level. They sit by a fire once you have lit it, and each time you come to them
-// one of them says one line. No prompt, no cutscene: the line is shown the way a hint is.
-// A plug-in: index.html loads it beside main.js, and it hangs itself on world.onTick. Nothing else depends on it.
+// tells them the tale. One meeting a level. They sit by a fire once you have lit it, and each press of the interact
+// button beside them (nearer them than the flames) brings the next line of their talk (note fb-0007). No cutscene: the
+// line is shown the way a hint is.
+// A plug-in: index.html loads it beside main.js; it hangs itself on world.onTick and offers main.js's interact prompt
+// a `world.talk` to ask. Nothing else depends on it.
 import * as THREE from 'three';
 import { Rig, KINDS, newPose, ball, box, at } from './rig.js';
 
@@ -115,7 +117,7 @@ function dress(rig, who) { // what the stock heads lack
 
 class People {
   constructor(world) {
-    this.w = world; this.scene = SCENES[world.LV.id]; this.list = []; this.said = 0; this.armed = true; this.cool = 0; this.t = 0;
+    this.w = world; this.scene = SCENES[world.LV.id]; this.list = []; this.said = 0; this.t = 0;
     const sh = this.scene && world.level.shrines[this.scene.fire];
     if (!sh) return;
     this.shrine = sh;
@@ -130,6 +132,24 @@ class People {
       this.props(who, sp, rig.root.rotation.y);
     });
     world.onTick.push((dt) => this.tick(dt));
+    world.talk = (G) => this.talk(G);
+  }
+  // main.js asks each frame you could interact: beside one of them, and nearer them than the fire, the button talks
+  talk(G) {
+    const w = this.w, p = w.player, sh = this.shrine;
+    if (!sh.lit || !this.list.length) return null;
+    let near = 1.9;
+    for (const o of this.list) near = Math.min(near, Math.hypot(p.pos.x - o.x, p.pos.z - o.z));
+    if (near >= 1.9 || Math.hypot(p.pos.x - sh.pos.x, p.pos.z - sh.pos.z) < near) return null;
+    for (const e of w.enemies) if (!e.dead && e.aggro && !e.gone && Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) < 16) return null; // not in a fight
+    const names = this.list.map((o) => WHO[o.who].name.split(',')[0]).join(' and ');
+    return { prompt: `${G.interact} Talk to ${names}`, act: () => this.say() };
+  }
+  say() {
+    const w = this.w, lines = w.bossDead && this.scene.after ? this.scene.after : this.scene.lines;
+    if (this._set !== lines) { this._set = lines; this.said = 0; }
+    const [who, text] = lines[this.said % lines.length]; this.said++;
+    w.hud.hint(`<span class="who">${WHO[who].name}</span>${text}`, Math.max(7, 3.5 + text.length * 0.055));
   }
   // Seats round the fire: on walkable, level, unobstructed ground, off the spot where you rise again, nearest the edge.
   spots(sh, n) {
@@ -172,29 +192,18 @@ class People {
     g.visible = false; this.w.scene.add(g); this.list[this.list.length - 1].prop = g;
   }
   tick(dt) {
-    const w = this.w, p = w.player, sh = this.shrine; this.t += dt; this.cool -= dt;
+    const w = this.w, p = w.player, sh = this.shrine; this.t += dt;
     const dF = Math.hypot(p.pos.x - sh.pos.x, p.pos.z - sh.pos.z);
-    let near = 1e9;
     for (const o of this.list) {
       o.rig.root.visible = sh.lit && dF < 60; if (o.prop) o.prop.visible = sh.lit; if (o.seat) o.seat.visible = sh.lit;
       if (!o.rig.root.visible) continue;
-      const dx = p.pos.x - o.x, dz = p.pos.z - o.z, d = Math.hypot(dx, dz); near = Math.min(near, d);
+      const dx = p.pos.x - o.x, dz = p.pos.z - o.z, d = Math.hypot(dx, dz);
       // breathing, and the head turns to whoever comes close
       let look = 0; if (d < 6) { const a = Math.atan2(dx, dz) - o.rig.root.rotation.y; look = Math.max(-55, Math.min(55, Math.atan2(Math.sin(a), Math.cos(a)) * 57.3)); }
       o.pose.hdYaw += (look - o.pose.hdYaw) * Math.min(1, dt * 3);
       o.pose.spPitch = o.base.spPitch + Math.sin(this.t * 0.9 + o.ph) * 0.9;
       o.rig.apply(o.pose);
     }
-    if (!sh.lit || w.state !== 'play' || p.dead) return;
-    if (near > 6.5) this.armed = true; // walk off and come back for the next line (resting by the fire does it too)
-    if (p.state === 'rest') this.armed = true;
-    if (!this.armed || this.cool > 0 || near > 2.9 || w.hud._hintT > 0 || p.state !== 'move') return;
-    for (const e of w.enemies) if (!e.dead && e.aggro && !e.gone && Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) < 16) return; // not in a fight
-    const lines = w.bossDead && this.scene.after ? this.scene.after : this.scene.lines;
-    if (this._set !== lines) { this._set = lines; this.said = 0; }
-    const [who, text] = lines[this.said % lines.length]; this.said++;
-    w.hud.hint(`<span class="who">${WHO[who].name}</span>${text}`, Math.max(7, 3.5 + text.length * 0.055));
-    this.armed = false; this.cool = 4;
   }
 }
 
