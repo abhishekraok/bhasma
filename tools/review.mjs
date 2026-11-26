@@ -6,12 +6,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { open, root, arg } from './browser.mjs';
+import { botReady, runBot } from './bot-run.mjs';
 
 const has = (n) => process.argv.includes(n);
 const level = +arg('--level', 4), bossRuns = +arg('--boss-runs', 2), out = path.resolve(root, `shots/l${level}`);
 fs.mkdirSync(out, { recursive: true });
 const b = await open();
-const ready = (page) => page.waitForFunction(() => window.__g && window.__g.bot && window.__g.bot.ready, null, { timeout: 120000 });
 const R = { level };
 
 // ---- 1 + 2: check and contact sheet ----
@@ -19,7 +19,7 @@ const R = { level };
   const page = await b.page(`?level=${level}&skip&bot`, true);
   const logs = []; page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) logs.push(m.text()); });
   try {
-    await ready(page);
+    await botReady(page);
     R.check = await page.evaluate(() => {
       const g = window.__g; g.audio.muted = true; g.step(1 / 60, 120);
       const gl = g.renderer.getContext(); for (let i = 0; i < 5; i++) { g.step(1 / 60, 1); g.fx.render(); } gl.finish();
@@ -61,12 +61,8 @@ if (!has('--no-bots') && !R.checkFailed) {
     let page = null;
     try {
       page = await b.page(`?level=${level}&skip&bot`, true);
-      await ready(page);
-      const r = await page.evaluate(async (o) => {
-        const g = window.__g; g.audio.muted = true;
-        let r = g.runSync(o, 6000); while (typeof r === 'string' && r.startsWith('running')) { await new Promise((y) => setTimeout(y, 0)); r = g.runSync(null, 6000); }
-        return JSON.parse(r);
-      }, opt);
+      await botReady(page);
+      const r = await page.evaluate(runBot, opt);
       if (page.errors.length) r.pageError = page.errors[0];
       return r;
     } catch (e) { return { failed: e.message }; } finally { if (page) await page.close().catch(() => {}); }

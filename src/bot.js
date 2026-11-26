@@ -294,7 +294,10 @@ export function install(world) {
       const c0 = performance.now();
       while (performance.now() - c0 < 180 && !bot.done) { bot.tick(1 / 60); world.step(1 / 60, 1); ticks++; if (opt.until && opt.until(world, bot)) { bot.done = true; bot.note('until hit'); } }
       if (!bot.done) setTimeout(chunk, 0);
-      else { bot.msPerTick = (performance.now() - t0) / ticks; world.noRender = false; world.hud.show(true); fx.render(); }
+      else {
+        bot.msPerTick = (performance.now() - t0) / ticks; world.noRender = false;
+        if (!world.simOnly) { world.hud.show(true); fx.render(); }
+      }
     };
     chunk();
     return 'started';

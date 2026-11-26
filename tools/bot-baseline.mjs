@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execSync } from 'node:child_process';
 import { open, root, arg } from './browser.mjs';
+import { botReady } from './bot-run.mjs';
 
 const level = +arg('--level', 1);
 const runs = +arg('--runs', 20), parallel = +arg('--parallel', 6), outPath = path.resolve(root, arg('--out', level === 1 ? 'checks/bot-baseline.json' : `checks/bot-baseline-l${level}.json`));
@@ -18,7 +19,7 @@ let failed = 0, left = jobs.length;
 async function one(skill) {
   const page = await b.page(`?level=${level}&bot`, true);
   try {
-    await page.waitForFunction(() => window.__g && window.__g.bot && window.__g.bot.ready, null, { timeout: 120000 });
+    await botReady(page);
     await page.evaluate((s) => window.__g.runBot({ skill: s }), skill);
     await page.waitForFunction(() => window.__g.botRun.done, null, { timeout: 45 * 60000, polling: 1000 });
     const r = await page.evaluate(() => { const rep = window.__g.botReport(); return Object.assign(JSON.parse(window.__g.botBrief()), { kills: rep.kills, gameT: rep.gameT, msPerTick: +rep.msPerTick.toFixed(3) }); });
