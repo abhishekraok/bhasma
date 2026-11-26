@@ -16,6 +16,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { open, root, arg } from './browser.mjs';
+import { botReady, runBot } from './bot-run.mjs';
 
 const has = (n) => process.argv.includes(n);
 const level = +arg('--level', 1), out = path.resolve(root, arg('--out', `shots/l${level}`));
@@ -44,17 +45,14 @@ const logs = [];
 page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) logs.push(m.text()); }); // (this server has no /api: the game's note inbox answers 404 here)
 let code = 0;
 try {
-  await page.waitForFunction((needBot) => window.__g && (!needBot || (window.__g.bot && window.__g.bot.ready)), /\bbot\b/.test(query), { timeout: 120000 });
+  if (/\bbot\b/.test(query)) await botReady(page);
+  else await page.waitForFunction(() => window.__g, null, { timeout: 120000 });
   await page.exposeFunction('__snap', async (name) => { const f = path.join(out, String(name).replace(/[^\w.-]/g, '_') + '.jpg'); await page.screenshot({ path: f, type: 'jpeg', quality: 82 }); return path.relative(root, f).replace(/\\/g, '/'); });
-  const run = page.evaluate(async (src) => {
+  const run = page.evaluate(async ({ src, botSource }) => {
     const g = window.__g; g.audio.muted = true;
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const snap = async (name) => { g.fx.render(); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); return window.__snap(name); };
-    const bot = async (opt) => { // the bot steps the game inside the call; yield now and then so the page stays alive
-      let r = g.runSync(opt || { skill: 'average' }, 6000);
-      while (typeof r === 'string' && r.startsWith('running')) { await sleep(0); r = g.runSync(null, 6000); }
-      return JSON.parse(r);
-    };
+    const bot = new Function(`return (${botSource})`)();
     // the walkable ground from above: height as shade, fires, keepsakes, foes by first letter, the boss ring
     const map = async () => {
       const L = g.level; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
@@ -83,7 +81,7 @@ try {
     const frameMs = async (n = 30) => { const gl = g.renderer.getContext(); for (let i = 0; i < 5; i++) { g.step(1 / 60, 1); g.fx.render(); } gl.finish(); const t0 = performance.now(); for (let i = 0; i < n; i++) { g.step(1 / 60, 1); g.fx.render(); gl.finish(); } return +((performance.now() - t0) / n).toFixed(1); };
     const fn = new (Object.getPrototypeOf(async function () {}).constructor)('g', 'snap', 'bot', 'sleep', 'map', 'frameMs', src);
     return await fn(g, snap, bot, sleep, map, frameMs);
-  }, body);
+  }, { src: body, botSource: runBot.toString() });
   const res = await Promise.race([run, new Promise((_, rej) => setTimeout(() => rej(new Error(`timed out after ${timeout / 1000}s`)), timeout))]);
   console.log(typeof res === 'string' ? res : JSON.stringify(res, null, 1));
 } catch (e) { code = 1; console.error('FAILED:', e.message); }

@@ -26,6 +26,7 @@ const params = new URLSearchParams(location.search);
 // What the browser remembers between levels: the furthest level reached (the game opens there next time), and, while
 // you walk on from a cleared level, the offerings you made beyond what the next level's table gives anyway.
 const TESTING = params.has('skip') || params.has('bot') || params.has('demo'); // test runs neither read nor write it
+const SIM_ONLY = params.has('skip') && params.has('bot') && params.has('sim'); // batch bot runs step the game themselves
 const KEEP = { get(k) { try { return JSON.parse(localStorage.getItem('bhasma.' + k)); } catch { return null; } }, set(k, v) { if (TESTING) return; try { localStorage.setItem('bhasma.' + k, JSON.stringify(v)); } catch { /* a private window */ } } };
 const OFFER = { hp: 12, stam: 5, dmg: 0.05 }; // what one offering at a fire gives
 // The settings menu's choices, kept like progress (test runs use the defaults). vol and cam run 0 to 10.
@@ -55,7 +56,7 @@ const cam = new CameraRig(camera);
 const world = {
   scene, level, fx, hud, input, audio, cam, camera, renderer, LV, tier: LV.tier || { hp: 1, dmg: 1 },
   enemies: [], tokens: new Set(), lock: null, time: 0, real: 0, slow: 1, stopT: 0,
-  state: 'title', timers: [], fadeT: 0, desatT: 0, checkpoint: null, bossDead: false, bossState: 0,
+  state: 'title', timers: [], fadeT: 0, desatT: 0, checkpoint: null, bossDead: false, bossState: 0, simOnly: SIM_ONLY,
   stats: { deaths: 0, kills: 0, t: 0, offerings: 0 }, stain: null, seenArea: [false, false, false], manual: false, noRender: false,
   hitstop(d) { this.stopT = Math.max(this.stopT, d); },
   shake(a) { fx.shake(a); },
@@ -433,7 +434,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 document.addEventListener('visibilitychange', () => { last = performance.now(); });
-requestAnimationFrame(frame);
+if (!SIM_ONLY) requestAnimationFrame(frame);
 
 // test hooks: ?skip jumps past the title; tp() places the player; shot() steps and renders one frame
 world.tp = (x, z, yaw = N, camYaw = yaw, pitch = 0.24) => { player.pos.set(x, level.height(x, z), z); player.yaw = yaw; player.vel.set(0, 0, 0); cam.snap(player); cam.yaw = camYaw; cam.pitch = pitch; };

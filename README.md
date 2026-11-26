@@ -191,6 +191,11 @@ node tools/play.mjs --level 4 --bot average    # a whole playthrough; add --from
 node tools/review.mjs --level 4                # the check, a contact sheet of nine views, and a matrix of bot runs
 ```
 
+`npm run bot-report` compares all levels with the committed average-skill baseline. Add `-- --skill novice` or
+`-- --skill good` to switch skill, and `-- --boss` to start at the last fire and use the boss-only baseline.
+The table shows baseline → current, with medians and 10th–90th percentiles. Clear time uses clears only.
+The default is 20 trials per level. Use `--runs N` and `--parallel N` to tune it, or `--record` to refresh the selected baseline.
+
 ## Unreal export and bot baseline
 
 `src/data.js` holds the spawn, hint and on-screen text tables. `npm run export` writes `unreal/export/` from the

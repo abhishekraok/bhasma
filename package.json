@@ -13,6 +13,7 @@
     "export": "node tools/export.mjs",
     "export:check": "node tools/export.mjs --check",
     "bot-baseline": "node tools/bot-baseline.mjs",
+    "bot-report": "node tools/bot-report.mjs",
     "runs": "node tools/run-summary.mjs",
     "play": "node tools/play.mjs"
   },
