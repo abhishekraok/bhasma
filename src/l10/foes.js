@@ -52,7 +52,7 @@ EB.raktaja = P(Object.assign({}, EB.boss, { hipY: -0.14, spPitch: 10, rAz: 46, r
 // ---------------- numbers ----------------
 // He arrives at a level-19 player: 316 health, damage x1.9. The quick mace blows leave room for a blood-born copy to join in.
 EDEF.raktabija = {
-  rig: 'raktabija', name: 'Raktabīja, the Blood-Seed', hp: 1850, speed: 3.0, walk: 1.5, turn: 3.5, radius: 1.15, aggro: 99, poise: 200, tejas: 4200,
+  rig: 'raktabija', name: 'Raktabīja, the Blood-Seed', hp: 2100, speed: 3.0, walk: 1.5, turn: 3.5, radius: 1.15, aggro: 99, poise: 200, tejas: 4200,
   circle: [4.8, 6.4], hitR: 0.42, heavy: true, boss: true, trail: 0xff4a3a, voice: [42, true],
   attacks: [
     { id: 'sweep', dur: 1.8, act: [[0.77, 0.96]], dmg: 35, stam: 50, range: 5.7, track: 0.68, lunge: [[0.72, 0.93, 1.6]], cd: [1.55, 2.25], w: 2, kb: 7 },
