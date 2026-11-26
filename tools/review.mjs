@@ -2,7 +2,7 @@
 //   1. load check (page errors, floating props, frame cost at the start)
 //   2. shots/l<N>/sheet.jpg: a contact sheet of nine views along the bot's route, the arena and the boss among them
 //   3. bot runs side by side: one whole playthrough at average skill, and the boss alone a few times per skill
-//   node tools/review.mjs --level 9 [--boss-runs 2] [--no-bots] [--no-sheet]
+//   node tools/review.mjs --level 9 [--boss-runs 2] [--skills average,owner] [--no-bots] [--no-sheet]
 import fs from 'node:fs';
 import path from 'node:path';
 import { open, root, arg } from './browser.mjs';
@@ -68,7 +68,7 @@ if (!has('--no-bots') && !R.checkFailed) {
     } catch (e) { return { failed: e.message }; } finally { if (page) await page.close().catch(() => {}); }
   };
   const jobs = [['full average', { skill: 'average' }]];
-  for (const s of ['novice', 'average', 'good']) for (let i = 0; i < bossRuns; i++) jobs.push([`boss ${s}`, { skill: s, from: 'boss' }]);
+  for (const s of arg('--skills', 'novice,average,good').split(',')) for (let i = 0; i < bossRuns; i++) jobs.push([`boss ${s}`, { skill: s, from: 'boss' }]);
   const res = await Promise.all(jobs.map(async ([name, opt]) => [name, await one(opt)]));
   const line = (r) => r.failed ? 'FAILED ' + r.failed : `${r.done ? 'done' : 'NOT DONE'} t=${r.t}s deaths=${r.deaths}${Object.keys(r.deathsBy || {}).length ? ' ' + JSON.stringify(r.deathsBy) : ''} boss=[${(r.boss || []).join(' | ')}]${(r.stuck || []).length ? ' STUCK ' + JSON.stringify(r.stuck) : ''}${r.nan ? ' NAN' : ''}${r.oob ? ' OOB ' + r.oob : ''}${r.pageError ? ' ERR ' + r.pageError : ''}`;
   R.bots = res.map(([n, r]) => `${n}: ${line(r)}`);

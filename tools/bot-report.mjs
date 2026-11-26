@@ -128,7 +128,7 @@ async function main() {
     throw new Error(`Baseline is for ${baseline.mode} ${baseline.skill}, expected ${mode} ${skill}.`);
   }
   if (!record && !baseline) {
-    if (values.baseline) throw new Error(`No ${mode} ${skill} baseline in ${file}.`);
+    if (skill !== 'owner' || values.baseline) throw new Error(`No ${mode} ${skill} baseline in ${file}. Use --record to create it.`);
     console.error(`No saved ${mode} ${skill} baseline. Showing current trials only.`);
   }
 

@@ -255,7 +255,12 @@ async function main() {
   const profiles = candidates(runs);
   const simulation = await collect({ levels, profiles, seeds: [1, 2, 3, 4], parallel });
   const ranking = rankCandidates(runs, simulation);
-  console.log(JSON.stringify({ owner: ranking[0].params, targetRates: defenseRates(runs), ranking }, null, 2));
+  const winnerWithoutSeed = {};
+  for (const seed of simulation.seeds) {
+    const otherSeeds = simulation.runs.filter((trial) => trial.seed !== seed);
+    winnerWithoutSeed[seed] = rankCandidates(runs, { profiles, runs: otherSeeds })[0].name;
+  }
+  console.log(JSON.stringify({ owner: ranking[0].params, targetRates: defenseRates(runs), ranking, winnerWithoutSeed }, null, 2));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
