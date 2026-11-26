@@ -147,7 +147,7 @@ const blades = (b) => ({
   thrust: clip([ // drawn far back, then the whole weight behind the point, down at you
     { t: 0.5, e: 'out', hipYaw: -44, spYaw: -36, hdYaw: 74, hipY: -0.24, hipZ: -0.16, spPitch: 10, rAz: 104, rEl: -22, rR: 0.5, bAz: 6, bEl: -24, lAz: -10, lEl: -8, lR: 0.55, fLz: 0.24, fRz: -0.24 },
     { t: 0.84, e: 'io', hipZ: -0.2, rAz: 112, rR: 0.5 },
-    { t: 0.96, e: 'snap', hipYaw: 6, spYaw: 26, hdYaw: -24, hipY: -0.36, hipZ: 0.34, spPitch: 28, rAz: 6, rEl: -32, rR: 1.0, bAz: 0, bEl: -34, fLz: 0.66 },
+    { t: 0.96, e: 'snap', hipYaw: 6, spYaw: 26, hdYaw: -24, hipY: -0.38, hipZ: 0.34, spPitch: 30, rAz: -2, rEl: -38, rR: 1.0, bAz: 0, bEl: -28, fLz: 0.66 },
     { t: 1.3, e: 'lin' },
     R(2.0, b),
   ], { base: b }),
@@ -223,7 +223,7 @@ const C2 = Object.assign(blades(NB2), {
     { t: 1.8, e: 'out', hipYaw: -6, spYaw: -10, hdYaw: 10, spPitch: -16, hipY: -0.08, rAz: 20, rEl: 100, rR: 0.85, bAz: 8, bEl: 150, lAz: 20, lEl: 70, lR: 0.7 },
     { t: 1.96, e: 'io', rEl: 108, bEl: 160 },
     { t: 2.08, e: 'in', spPitch: 10, rEl: 50, rR: 1, bEl: 50, hipZ: 0.2 },
-    { t: 2.2, e: 'lin', spPitch: 40, hipY: -0.32, hipZ: 0.3, rAz: 4, rEl: -30, bAz: 0, bEl: -50, lAz: 10, lEl: -30, fLz: 0.5 },
+    { t: 2.2, e: 'lin', hipYaw: 4, spYaw: 12, spPitch: 44, hipX: 0.05, hipY: -0.39, hipZ: 0.27, rAz: -26, rEl: -41, bAz: 0, bEl: -23, lAz: 10, lEl: -35, fLz: 0.5 },
     { t: 2.5, e: 'out' },
     R(3.0, NB2),
   ], { base: NB2 }),

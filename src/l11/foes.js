@@ -51,7 +51,7 @@ const b = EB.aruna = POSE(Object.assign({}, EB.boss, { rAz: 50, rEl: -50, rR: 0.
       { t: 1.9, e: 'out', spPitch: -20, hipY: -0.06, hipYaw: 0, spYaw: 0, hdYaw: 0, rAz: 18, rEl: 105, rR: 0.85, bAz: 8, bEl: 150, lAz: 10, lEl: 95, lR: 0.8, hipZ: 0, fRz: -0.12 },
       { t: 2.12, e: 'io', spPitch: -26, rEl: 116, bEl: 164, lEl: 105 },
       { t: 2.2, e: 'in', spPitch: 6, rEl: 60, rR: 1, bEl: 60, lEl: 50, hipZ: 0.12 },
-      { t: 2.28, e: 'lin', spPitch: 42, hipY: -0.38, hipZ: 0.25, rAz: -16, rEl: -40, bAz: 0, bEl: -25, lAz: 5, lEl: -35, lR: 0.9, fLz: 0.45 },
+      { t: 2.28, e: 'lin', spPitch: 42, hipY: -0.38, hipZ: 0.22, rAz: -16, rEl: -56, bAz: 0, bEl: -25, lAz: 5, lEl: -35, lR: 0.9, fLz: 0.45 },
       { t: 2.7, e: 'out' },
       R(3.2, b),
     ], { base: b }),
