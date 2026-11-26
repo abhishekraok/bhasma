@@ -157,7 +157,7 @@ EB.shumbha = B_BOW;
 }
 
 // ---------------- the attack tables ----------------
-// Numbers: arrival health is 388, so an ordinary blow takes 85 to 116, the big telegraphed ones up to about 150.
+// Arrival health is 388. The weapon stages below share the melee damage multiplier set on reset.
 const ARROW = { dmg: 23, speed: 25, size: 2.4 };
 const SETS = [
   [ // the bow: he keeps his distance and looses; up close he strikes with the bow or kicks you away
