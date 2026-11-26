@@ -50,14 +50,14 @@ EB.raktaja = P(Object.assign({}, EB.boss, { hipY: -0.14, spPitch: 10, rAz: 46, r
 }
 
 // ---------------- numbers ----------------
-// He arrives at a level-19 player: 316 health, damage x1.9. An ordinary blow takes about a quarter, the slam a third.
+// He arrives at a level-19 player: 316 health, damage x1.9. The quick mace blows leave room for a blood-born copy to join in.
 EDEF.raktabija = {
-  rig: 'raktabija', name: 'Raktabīja, the Blood-Seed', hp: 2100, speed: 3.0, walk: 1.5, turn: 3.5, radius: 1.15, aggro: 99, poise: 200, tejas: 4200,
+  rig: 'raktabija', name: 'Raktabīja, the Blood-Seed', hp: 1850, speed: 3.0, walk: 1.5, turn: 3.5, radius: 1.15, aggro: 99, poise: 200, tejas: 4200,
   circle: [4.8, 6.4], hitR: 0.42, heavy: true, boss: true, trail: 0xff4a3a, voice: [42, true],
   attacks: [
-    { id: 'sweep', dur: 1.8, act: [[0.77, 0.96]], dmg: 68, stam: 50, range: 5.7, track: 0.68, lunge: [[0.72, 0.93, 1.6]], cd: [1.0, 1.7], w: 2, kb: 7 },
-    { id: 'combo', dur: 2.55, act: [[0.77, 0.96], [1.47, 1.66]], dmg: 54, stam: 44, range: 5.7, track: 0.68, track2: [1.0, 1.42], lunge: [[0.72, 0.93, 1.6], [1.44, 1.63, 1.8]], cd: [1.1, 1.8], w: 1.8, kb: 6.5 },
-    { id: 'slam', dur: 2.35, act: [[1.07, 1.21]], dmg: 98, stam: 75, range: 5.4, track: 0.96, lunge: [[1.04, 1.19, 1.3]], aoe: { t: 1.19, r: 2.8, dmg: 40, stam: 50, at: 'tip', kb: 6 }, cd: [1.1, 1.8], w: 1.6, kb: 6, heavyHit: true },
+    { id: 'sweep', dur: 1.8, act: [[0.77, 0.96]], dmg: 35, stam: 50, range: 5.7, track: 0.68, lunge: [[0.72, 0.93, 1.6]], cd: [1.55, 2.25], w: 2, kb: 7 },
+    { id: 'combo', dur: 2.55, act: [[0.77, 0.96], [1.47, 1.66]], dmg: 28, stam: 44, range: 5.7, track: 0.68, track2: [1.0, 1.42], lunge: [[0.72, 0.93, 1.6], [1.44, 1.63, 1.8]], cd: [1.65, 2.35], w: 1.8, kb: 6.5 },
+    { id: 'slam', dur: 2.35, act: [[1.07, 1.21]], dmg: 67, stam: 75, range: 5.4, track: 0.96, lunge: [[1.04, 1.19, 1.3]], aoe: { t: 1.19, r: 2.8, dmg: 40, stam: 50, at: 'tip', kb: 6 }, cd: [1.35, 2.05], w: 1.6, kb: 6, heavyHit: true },
     { id: 'leap', dur: 2.3, act: [], range: 17, min: 7.5, track: 0.5, leap: [0.55, 1.15], air: [0.58, 1.1], aoe: { t: 1.15, r: 4.0, dmg: 80, stam: 70, at: 'self', kb: 7, heavyHit: true }, cd: [1.0, 1.6], w: 3 },
     { id: 'stomp', dur: 1.2, act: [], range: 2.9, track: 0.1, aoe: { t: 0.55, r: 3.2, dmg: 28, stam: 34, at: 'self', kb: 9 }, cd: [0.8, 1.3], w: 0, close: true },
     { id: 'whirl', dur: 2.2, act: [[0.94, 1.36]], dmg: 62, stam: 52, range: 5.0, track: 0.84, lunge: [[0.7, 0.9, 1.4]], spin: [0.94, 1.36, Math.PI * 2], cd: [1.0, 1.7], w: 1.6, kb: 8, phase: 2, fling: 1.36 },

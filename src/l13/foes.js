@@ -258,7 +258,7 @@ export class Shumbha extends Boss {
     this.next = null;
   }
   reset() {
-    this.dmgK = 0.9; // planner's trim (21:45): at full damage the average bot's worst runs were 8 to 16 tries and the novice rarely won
+    this.dmgK = 0.7; // the quick weapon changes leave little time to heal between contacts
     this.stage = 0; this.stage0 = 1; this.broken = new Set(); this.shards = this.shards || []; this.held = null; this.swapAt = null; this.evSpirit = false; this.dmgTaken = 1;
     super.reset();
     this.base = B_BOW; this.def = Object.assign({}, EDEF.shumbha, { circle: [5, 7.5] });

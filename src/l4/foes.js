@@ -194,9 +194,9 @@ EDEF.kamha = {
   rig: 'kamha', name: 'Kamhāsura, the Mute', hp: 1520, speed: 3.2, walk: 1.5, turn: 3.6, radius: 1.0, aggro: 99, poise: 185, tejas: 3400, circle: [4.8, 6.6], hitR: 0.36, heavy: true, boss: true, trail: 0x8a94a6, voice: [0, true],
   attacks: [
     // chain: what he often goes straight on into, with no pause between (a sweep, then the jab through the gap it left)
-    { id: 'sweep', tell: 'arms', dur: 1.9, act: [[0.82, 1.0]], dmg: 54, stam: 46, range: 5.6, track: 0.72, lunge: [[0.76, 0.98, 1.6]], cd: [0.8, 1.4], w: 2, kb: 6.5, chain: 'thrust' },
-    { id: 'thrust', tell: 'arms', dur: 1.75, act: [[0.8, 0.98]], dmg: 52, stam: 44, range: 7.0, track: 0.74, lunge: [[0.72, 0.94, 2.8]], cd: [0.8, 1.4], w: 2, kb: 7, chain: 'sweep' },
-    { id: 'combo', tell: 'arms', dur: 2.65, act: [[0.82, 1.0], [1.54, 1.72]], dmg: 43, stam: 40, range: 5.6, track: 0.72, track2: [1.04, 1.48], lunge: [[0.76, 0.98, 1.6], [1.5, 1.7, 1.8]], cd: [0.9, 1.5], w: 1.7, kb: 6, chain: 'slam' },
+    { id: 'sweep', tell: 'arms', dur: 1.9, act: [[0.82, 1.0]], dmg: 37, stam: 46, range: 5.6, track: 0.72, lunge: [[0.76, 0.98, 1.6]], cd: [1.05, 1.65], w: 2, kb: 6.5, chain: 'thrust' },
+    { id: 'thrust', tell: 'arms', dur: 1.75, act: [[0.8, 0.98]], dmg: 36, stam: 44, range: 7.0, track: 0.74, lunge: [[0.72, 0.94, 2.8]], cd: [1.05, 1.65], w: 2, kb: 7, chain: 'sweep' },
+    { id: 'combo', tell: 'arms', dur: 2.65, act: [[0.82, 1.0], [1.54, 1.72]], dmg: 34, stam: 40, range: 5.6, track: 0.72, track2: [1.04, 1.48], lunge: [[0.76, 0.98, 1.6], [1.5, 1.7, 1.8]], cd: [0.9, 1.5], w: 1.7, kb: 6, chain: 'slam' },
     { id: 'slam', tell: 'core', dur: 2.6, act: [[1.3, 1.44]], dmg: 69, stam: 80, range: 5.4, track: 1.06, lunge: [[1.26, 1.42, 1.4]], aoe: { t: 1.43, r: 3.0, dmg: 26, stam: 60, at: 'tip', kb: 6.5 }, cd: [0.9, 1.5], w: 1.6, kb: 6.5, heavyHit: true },
     { id: 'stomp', tell: 'legs', dur: 1.25, act: [], range: 3.0, track: 0.1, aoe: { t: 0.6, r: 3.2, dmg: 26, stam: 36, at: 'self', kb: 9 }, cd: [0.7, 1.2], w: 0, close: true, chain: 'thrust' },
     { id: 'vault', tell: 'legs', dur: 2.4, act: [], range: 17, min: 7.5, track: 0.62, leap: [0.62, 1.2], air: [0.64, 1.16], aoe: { t: 1.2, r: 3.8, dmg: 64, stam: 70, at: 'self', kb: 7, heavyHit: true }, cd: [0.8, 1.4], w: 3, chain: 'sweep' },

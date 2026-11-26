@@ -222,7 +222,7 @@ const big = (b) => ({ // what both share: falling, rising, roaring, reeling
 }
 
 // ---------------- numbers ----------------
-// They arrive at a level-15 player: 268 health, damage x1.7. Caṇḍa's cuts take about a seventh each and come in twos
+// They arrive at a level-15 player: 268 health, damage x1.7. Caṇḍa's cuts take under a tenth each and come in twos
 // and threes; Muṇḍa's blows a quarter; the quake, the one he raises the club over his head for (the stone glows in a
 // ring where it will break), a little over a quarter. Between them
 // they carry about 2100 health: less than one boss of this level would, because there are two of them to watch.
@@ -241,8 +241,8 @@ EDEF.canda = {
   rig: 'canda', name: 'Caṇḍa', hp: 980, speed: 5.0, walk: 2.3, turn: 6.5, radius: 0.62, aggro: 99, poise: 220, tejas: 900,
   circle: [3.0, 4.6], hitR: 0.2, heavy: true, trail: 0xffe2a8, voice: [92, true],
   attacks: [
-    { id: 'twin', dur: 1.35, act: [[0.5, 0.62], [0.76, 0.88]], hands: ['R', 'L'], dmg: 37, stam: 34, range: 3.4, track: 0.46, track2: [0.62, 0.74], lunge: [[0.46, 0.6, 1.2], [0.72, 0.86, 1.0]], cd: [0.9, 1.5], w: 2.2, kb: 4 },
-    { id: 'flurry', dur: 1.9, act: [[0.42, 0.52], [0.7, 0.8], [1.0, 1.14]], hands: ['R', 'L', 'R'], dmg: 32, stam: 28, range: 3.2, track: 0.38, track2: [0.52, 0.66], track3: [0.8, 0.96], lunge: [[0.38, 0.5, 0.9], [0.66, 0.78, 0.9], [0.96, 1.1, 1.2]], cd: [1.0, 1.6], w: 1.8, kb: 4 },
+    { id: 'twin', dur: 1.35, act: [[0.5, 0.62], [0.76, 0.88]], hands: ['R', 'L'], dmg: 25, stam: 34, range: 3.4, track: 0.46, track2: [0.62, 0.74], lunge: [[0.46, 0.6, 1.2], [0.72, 0.86, 1.0]], cd: [1.1, 1.7], w: 2.2, kb: 4 },
+    { id: 'flurry', dur: 1.9, act: [[0.42, 0.52], [0.7, 0.8], [1.0, 1.14]], hands: ['R', 'L', 'R'], dmg: 22, stam: 28, range: 3.2, track: 0.38, track2: [0.52, 0.66], track3: [0.8, 0.96], lunge: [[0.38, 0.5, 0.9], [0.66, 0.78, 0.9], [0.96, 1.1, 1.2]], cd: [1.2, 1.8], w: 1.8, kb: 4 },
     { id: 'dash', dur: 1.55, act: [[0.6, 0.84]], hands: ['B'], dmg: 45, stam: 46, range: 9.5, min: 4.2, track: 0.5, lunge: [[0.56, 0.82, 6.5]], cd: [0.9, 1.5], w: 2.4, kb: 6 },
     { id: 'disc', dur: 2.7, act: [[1.0, 1.1]], thrown: true, release: 0.62, dmg: 44, stam: 40, range: 22, min: 6, track: 0.6, cd: [1.0, 1.6], w: 2.6, kb: 4 },
     { id: 'whirl', dur: 2.3, act: [[0.72, 1.17], [1.17, 1.62]], hands: ['B', 'B'], dmg: 36, stam: 40, range: 6.5, track: 0.7, spin: [0.72, 1.62, Math.PI * 4], whirl: [0.72, 1.62, 4.5], cd: [1.0, 1.6], w: 2.6, kb: 5, phase: 2 },
