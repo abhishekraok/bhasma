@@ -1,6 +1,6 @@
 // node tools/melee-check.mjs [--level 1..13] [--kind NAME] [--json]
-// Runs real foe updates and rigs on flat, dry ground at 60 Hz. The player stands
-// idle; the scripted placements isolate the reach of each active window.
+// Runs real foe updates and rigs on flat, dry ground at 60 Hz. Scripted placements
+// isolate the reach of each active window against an idle player.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -244,8 +244,8 @@ if (has('--json')) {
   console.log(JSON.stringify(rows, null, 2));
 } else {
   console.log('Contacts / trials on dry, flat ground');
-  console.log('Hug: 0.02/0.22 m beyond body radii, −15°/0°/+15°; nearby: 0.45/1 m, −25°/0°/+25°.');
-  console.log('Closed in: start at the move’s minimum, then close the gap. Reach: stay planted. Far: move well outside range.');
+  console.log('Hug trials use gaps of 0.02/0.22 m beyond body radii at −15°/0°/+15°. Nearby trials use 0.45/1 m at −25°/0°/+25°.');
+  console.log('Closed-in trials start at the move’s minimum, then move closer. The reach target stays planted. The far target stays well outside range.');
   const rate = (trials, part, profile) => {
     const selected = trials.filter((t) => t.profile === profile);
     return selected.length ? `${selected.filter((t) => t.hits[part]).length}/${selected.length}` : '—';
