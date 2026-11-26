@@ -173,7 +173,7 @@ function makeShield(kind, M) {
   const strikeArc = (radius, angle, steps, thickness, rotate) => {
     const points = Array.from({ length: steps + 1 }, (_, i) => {
       const a = i * angle / steps;
-      const point = V(Math.cos(a) * radius, Math.sin(a) * radius, 0);
+      const point = V().set(Math.cos(a) * radius, Math.sin(a) * radius, 0);
       return rotate ? point.applyQuaternion(rotate) : point;
     });
     const segments = points.slice(1).map((point, i) => [points[i], point]);
@@ -185,7 +185,7 @@ function makeShield(kind, M) {
     dome.rotation.x = Math.PI / 2; dome.position.z = -0.343; dome.castShadow = true; g.add(dome);
     const rim = new THREE.Mesh(new THREE.TorusGeometry(0.277, 0.016, 5, 16), M.gold); g.add(rim);
     const edge = strikeArc(0.277, Math.PI * 2, 8, 0.035);
-    const center = V(0, 0, 0.09);
+    const center = V().set(0, 0, 0.09);
     for (const point of edge.slice(0, -1)) g.userData.strike.segments.push([center, point]);
     g.add(at(ball(0.05, M.gold, 0), 0, 0, 0.09));
     for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; g.add(at(ball(0.026, M.gold, 0), Math.cos(a) * 0.15, Math.sin(a) * 0.15, 0.066)); }
