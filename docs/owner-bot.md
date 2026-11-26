@@ -10,7 +10,7 @@
 | Average | 20/20 | 373 [284–495] | 1 [0–3] | 1 [1–2] | Clefts (12/25) |
 | Good | 20/20 | 346 [283–387] | 0 [0–1] | 1 [1–1] | Clefts (5/9) |
 
-Medians [10th–90th percentiles], paired seeds 11–30. Times use `activeSeconds` from clears only (16 for novice), excluding pauses and respawn waits. Counts include trials capped at 1,500 s and unfinished attempts. Zone fractions count deaths. The bot reached the boss in a median 212 s versus the owner's 296 s. Only seed 16 reproduced his single death to the stamp followed by a second-try clear.
+Medians [10th–90th percentiles], paired seeds 11–30. Times use `activeSeconds` from clears only (16 for novice), excluding pauses and respawn waits. Counts include trials capped at 1,500 s and unfinished attempts. Zone fractions count deaths on each run’s map. Five of the fitted bot’s Clefts deaths fall inside the older Black Stream boundary. In total, 35/42 fell before the arena. The bot reached the boss in a median 212 s versus the owner's 296 s. Only seed 16 reproduced his single death to the stamp followed by a second-try clear.
 
 ## Fit on L3 and L4
 
@@ -30,7 +30,7 @@ Among eight defense settings on seeds 1–4, the first three rows gave a mean re
 
 **Training outcomes.** L3 bot median 269 s to clear. The owner was still on his first attempt at 384 s with zero deaths and 2.7% boss HP left when recording stopped. L4 bot median 455 s, zero deaths, one attempt. Owner 540 s, two deaths on the Crown, three attempts.
 
-**Limits.** L5 field/boss rolls per 100 starts were 43/142 for the owner and 10/101 for the bot. The fitted boss dodge hit the grid ceiling. The bot reacts once per threat, while a player can roll repeatedly for spacing. The bot knows the route and the L5 boss dodge in advance. The owner went from player level 9 to 13 on L5. The standalone bot starts without carried currency and ended seed 11 at level 10. One held-out run and the single verdict that difficulty felt right give no estimate of how much harder a change can be before it feels wrong. These logs predate parry.
+**Limits.** L5 field/boss rolls per 100 starts were 43/142 for the owner and 10/101 for the bot. The fitted boss dodge hit the grid ceiling. The bot reacts once per threat, while a player can roll repeatedly for spacing. The bot knows the route and the L5 boss dodge in advance. The owner went from player level 9 to 13 on L5. The standalone bot starts without carried currency and ended seed 11 at level 10. One held-out run and the single verdict that difficulty felt right give no estimate of how much harder a change can be before it feels wrong. The logs also predate parry and the change to enemy placement near fires.
 
 ## Reproduce
 
@@ -40,5 +40,7 @@ node tools/fit-owner.mjs --parallel 5 "$r/run-20261121-160221-L3.jsonl" "$r/run-
 node tools/fit-owner.mjs --measure "$r/run-20261122-165143-L5.jsonl"
 node tools/owner-sim.mjs --levels 5 --profiles owner,novice,average,good --seeds "$(seq -s, 11 30)" --parallel 5 --output /tmp/owner-l5.json
 ```
+
+For a game change, `npm run bot-report -- --skill owner --parallel 5` compares all 13 levels with the [20-trial-per-level owner baseline](../checks/bot-report-full-owner.json). That command uses unseeded trials and elapsed clear time including respawns.
 
 Codex session owner-bot, November 26, 2026. Based on the [gameplay recorder and playtest bot](../README.md#gameplay-log).
