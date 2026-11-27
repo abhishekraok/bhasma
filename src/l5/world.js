@@ -6,7 +6,7 @@
 // ground stops.
 import * as THREE from 'three';
 import { Level, Batch, M4 } from '../level.js';
-import { rng, fbm, noise2, lerp, sat, smooth, clamp } from '../util.js';
+import { rng, fbm, noise2, lerp, sat, smooth, clamp, visualRandom } from '../util.js';
 
 const V3 = THREE.Vector3;
 export const ARENA5 = { x: 0, z: -152, r: 15, y: 1.6 };
@@ -396,6 +396,19 @@ export class Level5 extends Level {
         acc += seg;
       }
     }
+
+    // Laid limestone leads from the Stone Court into the onward cleft.
+    visualRandom(() => {
+      for (const [x, z, w, d, yaw] of [
+        [1.38, -79.03, 1.9, 0.68, 0.16], [1.12, -79.86, 1.78, 0.67, 0.24],
+        [0.87, -80.65, 1.72, 0.63, 0.30], [0.53, -81.50, 1.53, 0.65, 0.35],
+        [0.10, -82.35, 1.35, 0.64, 0.43],
+      ]) {
+        const dx = Math.sin(yaw) * d / 2, dz = Math.cos(yaw) * d / 2;
+        const grade = (T(x + dx, z + dz) - T(x - dx, z - dz)) / d;
+        box('crag', 0xd6dce2, x, T(x, z) - 0.09, z, w, 0.15, d, yaw, -Math.atan(grade), 0, 0.08);
+      }
+    });
 
     this._backdrop();
     this.partBoxes = B.boxes;

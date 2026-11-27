@@ -1,5 +1,13 @@
 import * as THREE from 'three';
 
+// Rendering and cosmetic geometry allocate Three.js UUIDs. Keep those draws out of seeded fights.
+const nativeRandom = Math.random;
+export function visualRandom(fn) {
+  const saved = Math.random;
+  Math.random = nativeRandom;
+  try { return fn(); } finally { Math.random = saved; }
+}
+
 export const DEG = Math.PI / 180;
 export const TAU = Math.PI * 2;
 export const clamp = (x, a, b) => Math.min(b, Math.max(a, x));

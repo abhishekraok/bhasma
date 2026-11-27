@@ -12,7 +12,7 @@ import { makeAshMarker } from './rig.js';
 import { Enemy, BOSSES, KLASS, Projectiles } from './enemies.js';
 import { CameraRig } from './camera.js';
 import { HUD } from './hud.js';
-import { yawOf, angDiff, sat, damp } from './util.js';
+import { yawOf, angDiff, sat, damp, visualRandom } from './util.js';
 import { N, BIG, fillGlyphs } from './data.js';
 import { Menu } from './menu.js';
 
@@ -25,13 +25,6 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(54, innerWidth / innerHeight, 0.12, 900);
 const params = new URLSearchParams(location.search);
 // ?seed=N (or world.seed(n) later): Math.random repeats run for run, so a bot run or a scripted fight replays exactly.
-// Drawing a frame keeps the browser's own random: how many frames get drawn depends on the clock, not on the game.
-const NATIVE_RANDOM = Math.random;
-function visualRandom(fn) {
-  const saved = Math.random;
-  Math.random = NATIVE_RANDOM;
-  try { return fn(); } finally { Math.random = saved; }
-}
 function seedRandom(n) { // mulberry32
   let a = (+n || 0) >>> 0;
   Math.random = () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
