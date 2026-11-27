@@ -96,7 +96,32 @@ function streakTexture(dark = 1) {
   for (let i = 0; i < W * H; i++) { const q = clamp(v[i], 0, 255); d[i * 4] = q * 0.84; d[i * 4 + 1] = q * 0.91; d[i * 4 + 2] = q; d[i * 4 + 3] = 255; } // cold: blue-black, never brown under the torches
   x.putImageData(img, 0, 0);
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  return t;
+  return { map: t, raster: img };
+}
+
+function streakNormalMap({ data, width, height }) {
+  const canvas = document.createElement('canvas'); canvas.width = width; canvas.height = height;
+  const ctx = canvas.getContext('2d'), image = ctx.createImageData(width, height);
+  // Smooth the blue channel along the vertical runs and treat dark seams as cuts.
+  const intensity = (x, y) => data[4 * (((y + height) % height) * width + (x + width) % width) + 2];
+  const flow = (x, y) => intensity(x, y) * 0.5 + (intensity(x, y - 2) + intensity(x, y + 2)) * 0.25;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const dx = (flow(x - 1, y) - flow(x + 1, y)) * 0.032;
+      const dy = (flow(x, y + 1) - flow(x, y - 1)) * 0.017;
+      const scale = 127 / Math.hypot(dx, dy, 1), i = (y * width + x) * 4;
+      image.data[i] = 128 + dx * scale;
+      image.data[i + 1] = 128 + dy * scale;
+      image.data[i + 2] = 128 + scale;
+      image.data[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+  const map = new THREE.CanvasTexture(canvas);
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.colorSpace = THREE.NoColorSpace;
+  map.anisotropy = 8;
+  return map;
 }
 
 export class Level5 extends Level {
@@ -167,8 +192,9 @@ export class Level5 extends Level {
   _build(renderer) {
     const scene = this.scene, r = rng(20261205), B = new Batch();
     const mats = this._mats();
-    mats.crag = new THREE.MeshStandardMaterial({ vertexColors: true, map: streakTexture(), roughness: 0.6, metalness: 0.08, flatShading: true }); // a little wet sheen: torchlight glints off it rather than browning it
-    mats.cave = new THREE.MeshStandardMaterial({ vertexColors: true, map: streakTexture(0.8), roughness: 0.5, flatShading: true, side: THREE.DoubleSide, envMapIntensity: 0.25 });
+    const { map, raster } = streakTexture();
+    mats.crag = new THREE.MeshStandardMaterial({ vertexColors: true, map, roughness: 0.6, metalness: 0.08, flatShading: true }); // a little wet sheen: torchlight glints off it rather than browning it
+    mats.cave = new THREE.MeshStandardMaterial({ vertexColors: true, map: streakTexture(0.8).map, roughness: 0.5, flatShading: true, side: THREE.DoubleSide, envMapIntensity: 0.25 });
     mats.ash = new THREE.MeshStandardMaterial({ vertexColors: true, map: mats.ground.map, roughness: 1, flatShading: true });
     const { box, cyl, blob, C, circle, addFire, tree, log } = this._kit(B, r);
     const T = (x, z) => this.terrain(x, z);
@@ -181,7 +207,16 @@ export class Level5 extends Level {
     // a black limestone pinnacle standing on the ground at (x, z); returns nothing, registers its foot for camera and collision
     const spires = this.spireList = [];
     // spires are merged by stretch of the level, so that what is out of view (or out of a fire's shadow) is not drawn
-    for (let k = 0; k < 8; k++) mats['crag' + k] = mats.crag;
+    const cleftRock = visualRandom(() => {
+      const material = mats.crag.clone();
+      material.normalMap = streakNormalMap(raster);
+      material.normalScale.setScalar(0.85);
+      material.color.setRGB(0.73, 0.89, 1.07);
+      material.roughness = 0.65;
+      material.metalness = 0.042;
+      return material;
+    });
+    for (let k = 0; k < 8; k++) mats['crag' + k] = k >= 2 && k <= 4 ? cleftRock : mats.crag;
     mats.leafF = mats.leaf; mats.barkF = mats.bark;
     const spire = (x, z, h, rad, o = {}) => {
       const y = (o.y ?? T(x, z)) - 2.2;
