@@ -87,7 +87,14 @@ const world = {
   onEnemyDeath(e) {
     this.stats.kills++;
     fx.motes(e.pos, e.def.boss ? 60 : 8 + Math.round(e.def.tejas / 12), player.pos);
-    const amt = Math.round(e.def.tejas * (e.def.boss ? 1 : this.tier.tejas || 1)); this.after(1.0, () => { player.tejas += amt; });
+    const amt = Math.round(e.def.tejas * (e.def.boss ? 1 : this.tier.tejas || 1));
+    this.after(1.0, () => {
+      if (!player.dead) player.tejas += amt;
+      else if (amt > 0) {
+        this.stain ??= { pos: player.pos.clone(), amount: 0 };
+        this.stain.amount += amt;
+      }
+    });
     this.emit('enemyDeath', e);
     if (this.lock === e) {
       this.lock = null;
