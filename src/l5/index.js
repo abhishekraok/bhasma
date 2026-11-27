@@ -36,7 +36,7 @@ export default {
   hints: [
     { x: 0, z: 6.6, r: 4.2, t: `Kindle the homa fire with {interact}.<br>You come down from Kodachadri stronger, with six mouthfuls of tirtha.` },
     { x: -1.2, z: -20.5, r: 3.2, t: `There is ash on the water, and on the trail. Upstream, something burns what it touches.` },
-    { x: -0.6, z: -47.2, r: 2.8, t: `In the clefts there is no room to walk round a foe. Break a raised shield with {heavy}.` },
+    { x: -0.6, z: -47.2, r: 2.8, t: `No room to circle here. Break the guard with {heavy}.<br>Or tap {parry} just before the spear hits, then {light} to riposte.` },
     { x: 1.2, z: -80.6, r: 2.4, t: `In a cleft this narrow nothing stops a boar's run. Roll through it with {dodge}, not away.` },
     { x: -1.0, z: -110.6, r: 3.0, t: `The lesser crag is called the Enchantress's. They say she danced on this ground, and he followed the dance until his own hand came down on his own head.` },
     { x: 0, z: -129.5, r: 2.6, t: `No shield turns his touch. Roll into the burning hand with {dodge}, not away from it, and see where it goes.` },

@@ -29,7 +29,7 @@ export const HINTS = [
   { x: 1.2, z: -12.5, r: 3.6, t: `{light} Light attack, chained up to three &nbsp;·&nbsp; {heavy} Heavy attack<br>Every swing spends stamina. One who has not seen you can be struck down hard.` },
   { x: 0.5, z: -23.5, r: 3.6, t: `{dodge} Roll through a blow &nbsp;·&nbsp; {block} Raise your shield<br>{sprint} to sprint` },
   { x: -1.5, z: -37, r: 3.4, t: `{lock} Lock on to a foe &nbsp;·&nbsp; {heal} Drink tirtha to mend` },
-  { x: 0, z: -48.6, r: 3.2, t: `A raised shield turns light blows.<br>Break it with {heavy}, or step around it.` },
+  { x: 0, z: -48.6, r: 3.2, t: `A raised shield turns light blows. Use {heavy} or circle it.<br>Tap {parry} just before the spear hits, then {light} to riposte.` },
   { x: -8.8, z: -66.6, r: 3.4, t: `What the fallen leave is tejas, the light the Goddess is made of.<br>At a kindled fire, {offer} offers it to her and makes you stronger.` }, // the second fire: what the story says tejas is (STORY.md)
 ];
 export const AREAS = [['ರುದ್ರಭೂಮಿ', 'The Burning Ground'], ['ದೇಗುಲದ ಅಂಗಳ', 'Forecourt of the Fallen Temple'], ['ಕಲ್ಯಾಣಿ', 'The Sunken Kalyani']];
