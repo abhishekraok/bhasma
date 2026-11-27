@@ -190,8 +190,9 @@ class Bot {
       this.move(6.5 - p.pos.x, -52.4 - p.pos.z); this.checkStuck(dt, 'rounding terrace'); return;
     }
     if (st.go) {
-      const dx = st.go[0] - p.pos.x, dz = st.go[1] - p.pos.z, d = Math.hypot(dx, dz);
-      if (d < 0.9) { this.i++; this.stuckT = 0; this.useAge = 0; return; }
+      if (Math.hypot(st.go[0] - p.pos.x, st.go[1] - p.pos.z) < 0.9) { this.i++; this.stuckT = 0; this.useAge = 0; return; }
+      const [x, z] = (this.lv === 2 && this.l2Detour(...st.go)) || st.go;
+      const dx = x - p.pos.x, dz = z - p.pos.z, d = Math.hypot(dx, dz);
       this.move(dx, dz); this.lookToward(yawOf(dx, dz));
       v.sprint = d > 6 && p.stam > 40;
       this.checkStuck(dt, `route step ${this.i} → ${st.go}`);
@@ -212,6 +213,32 @@ class Bot {
       const AR = w.level.arena, dx = AR.x - p.pos.x, dz = AR.z - p.pos.z; this.move(dx, dz); this.checkStuck(dt, 'walking to boss');
     }
   }
+
+  l2Detour(x, z) {
+    const p = this.w.player, from = p.pos;
+    const dx = x - from.x, dz = z - from.z;
+    const doors = dz < 0 ? [-58.7, -77.3] : [-77.3, -58.7];
+    for (const door of doors) {
+      const side = Math.sign(door - z), exit = door - side * 0.9;
+      if ((from.z - exit) * side <= 0 || (z - exit) * side >= 0) continue;
+      const xAt = (edge) => from.x + dx * clamp((edge - from.z) / dz, 0, 1);
+      if (Math.max(Math.abs(xAt(door + side * 0.7)), Math.abs(xAt(door - side * 0.7))) < 1.1) continue;
+      // Line up with the doorway on this side, then cross before turning toward the goal.
+      return [0, door + (Math.abs(from.x) > 0.9 ? side : -side) * 1.3];
+    }
+    if (Math.max(from.z, z) < -78 && Math.min(from.z, z) > -134.2) {
+      const steps = Math.ceil(Math.hypot(dx, dz) / 0.5);
+      for (let i = 1; i < steps; i++) {
+        const t = i / steps;
+        if (!this.w.level.inside(from.x + dx * t, from.z + dz * t, p.radius)) {
+          // The landings are wider than the flights. Move to the centre before leaving a landing.
+          return [0, Math.abs(from.x) > 0.9 ? from.z : z];
+        }
+      }
+    }
+    return null;
+  }
+
   checkStuck(dt, what) {
     const p = this.w.player;
     if (p.pos.distanceTo(this.lastPos) > 0.6) { this.lastPos.copy(p.pos); this.stuckT = 0; return; }
@@ -251,8 +278,13 @@ class Bot {
       return;
     }
     if (open && p.stam > 26 && this.waitT <= 0) {
-      if (d > reach) { this.move(dx, dz); v.sprint = d > 6 && p.stam > 50; this.checkStuck(dt, 'closing on ' + e.kind); }
-      else if (this.thinkT <= 0) {
+      if (d > reach) {
+        const detour = this.lv === 2 && this.l2Detour(e.pos.x, e.pos.z);
+        if (detour) this.move(detour[0] - p.pos.x, detour[1] - p.pos.z);
+        else this.move(dx, dz);
+        v.sprint = d > 6 && p.stam > 50;
+        this.checkStuck(dt, 'closing on ' + e.kind);
+      } else if (this.thinkT <= 0) {
         const guarded = e.def.guard && e.guardHp > 0 && st === 'fight';
         this.swing((st === 'idle' || st === 'stun' || guarded || (st === 'broken' && e.t < 0.6)) && p.stam > 40);
         this.swings = 1; this.thinkT = S.think; this.m.swingStarts = (this.m.swingStarts || 0) + 1;
