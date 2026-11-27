@@ -7,7 +7,6 @@ import { Rig, KINDS, newPose, copyPose, lerpPose } from '../rig.js';
 import { EB, EC, R, P, stag, clip, sample } from '../anims.js';
 import { QuadRig, Quad, quadAnimate, quadHits, QREST } from './quad.js';
 import { fillGlyphs } from '../data.js';
-import { GLYPH } from '../input.js';
 import { clamp, lerp, sat, smooth, angDiff, turnToward, yawOf } from '../util.js';
 
 const V3 = THREE.Vector3;
@@ -321,7 +320,7 @@ class Mahisha extends Boss {
         this.swapped = true; this.part++; this.setForm(this.nextForm);
         const D = this.def; w.bossBar(this.barFrac(), w.LV.bossKn + '  ·  ' + D.name);
         if (this.part === ORDER.length - 1) w.onBossPhase(2);
-        else if (D.hint) w.hud.hint(fillGlyphs(D.hint, GLYPH[w.input.device]), 7);
+        else if (D.hint) w.hud.hint(D.hint.includes('{') ? (glyphs) => fillGlyphs(D.hint, glyphs) : D.hint, 7);
         this._smoke(40, 1.1);
       }
       if (this.t >= 2.3) { this.invulnerable = false; this.cd = 0.4; this.setState('fight', 0.2); }

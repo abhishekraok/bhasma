@@ -123,7 +123,7 @@ function startGame() {
   cam.mode = 'play'; cam.snap(player); cam.yaw = N; cam.pitch = 0.3;
   player.startScripted('wake', () => {
     hud.area(AREAS[0][0], AREAS[0][1]); world.seenArea[0] = true;
-    world.after(4.5, () => hud.hint(`${G().move} Move &nbsp;·&nbsp; ${G().look} Look`, 7));
+    world.after(4.5, () => hud.hint((glyphs) => `${glyphs.move} Move &nbsp;·&nbsp; ${glyphs.look} Look`, 7));
   }, 0);
   player.t = 0.6;
 }
@@ -373,7 +373,7 @@ function tick(raw) {
   const p = player.pos, zn = level.zone(p.z);
   if (!player.dead) {
     if (zn < 3 && !world.seenArea[zn] && world.state === 'play' && player.state !== 'wake') { world.seenArea[zn] = hud.area(AREAS[zn][0], AREAS[zn][1]); }
-    for (const h of HINTS) if (!h.done && Math.hypot(p.x - h.x, p.z - h.z) < h.r && player.state !== 'wake') { h.done = true; hud.hint(fillGlyphs(h.t, G()), 9); }
+    for (const h of HINTS) if (!h.done && Math.hypot(p.x - h.x, p.z - h.z) < h.r && player.state !== 'wake') { h.done = true; hud.hint((glyphs) => fillGlyphs(h.t, glyphs), 9); }
     if (!world.bossDead && !boss.awake && LV.trigger(p)) {
       level.gate.on = true; boss.wake(); level.setArenaFires(true); world.bossState = 1;
       hud.boss(true, LV.bossKn + '  ·  ' + boss.def.name); hud.bossHp(1);

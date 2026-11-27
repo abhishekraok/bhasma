@@ -8,7 +8,7 @@ export class HUD {
     this.el = $('hud'); this.hp = $('hpbar'); this.st = $('stbar'); this.soma = $('soma'); this.tejas = $('tejas');
     this.bossEl = $('boss'); this.promptEl = $('prompt'); this.hintEl = $('hint'); this.areaEl = $('area'); this.bigEl = $('big'); this.lockEl = $('lock');
     this.title = $('title'); this.pauseEl = $('pause'); this.endEl = $('end'); this.padnote = $('padnote');
-    this._prompt = null; this._hintT = 0; this._areaT = 0; this._bigT = 0; this._tejas = -1; this._soma = -1; this._dev = null;
+    this._prompt = null; this._hintT = 0; this._formatHint = null; this._areaT = 0; this._bigT = 0; this._tejas = -1; this._soma = -1; this._dev = null;
   }
   show(v) { this.el.classList.toggle('hidden', !v); }
   bars(p) {
@@ -30,7 +30,11 @@ export class HUD {
     else this.promptEl.querySelector('.riposte')?.remove(); // a combat opening ends immediately, even while the backdrop fades
     this.promptEl.classList.toggle('on', !!html);
   }
-  hint(html, dur = 8) { this.hintEl.innerHTML = html; this.hintEl.classList.add('on'); this._hintT = dur; }
+  hint(content, dur = 8) {
+    this._formatHint = typeof content === 'function' ? content : null;
+    this.hintEl.innerHTML = this._formatHint ? this._formatHint(GLYPH[this._dev]) : content;
+    this.hintEl.classList.add('on'); this._hintT = dur;
+  }
   area(dev, en, dur = 4.5) {
     if (this._bigT > 0) return false;
     this.areaEl.children[0].textContent = dev; this.areaEl.children[1].textContent = en;
@@ -52,7 +56,12 @@ export class HUD {
   }
   controls(dev) { // the controls page of the menus, for the device in use; true when it changed
     if (dev === this._dev) return false; this._dev = dev;
-    const G = GLYPH[dev], rows = [['Move', G.move], ['Camera', G.look], ['Light attack', G.light], ['Heavy attack', G.heavy], ['Combos · tap late in each swing', `${G.light}${G.light}${G.light} &nbsp;·&nbsp; ${G.light}${G.light}${G.heavy} &nbsp;·&nbsp; ${G.heavy}${G.light}${G.light}`, 'wide'], ['Roll / backstep', G.dodge], ['Sprint', G.sprint], ['Raise shield', G.block], ['Parry, then strike to riposte', `${G.parry} then ${G.light}`], ['Drink tirtha', G.heal], ['Lock on', G.lock], ['Interact', G.interact], ['Offer tejas at a fire', G.offer], ['Menu', G.pause], ['Leave a note (screenshot + voice)', G.note, 'noterow']];
+    const G = GLYPH[dev];
+    if (this._formatHint) {
+      if (this._hintT > 0 || Number(getComputedStyle(this.hintEl).opacity) > 0) this.hintEl.innerHTML = this._formatHint(G);
+      else this._formatHint = null;
+    }
+    const rows = [['Move', G.move], ['Camera', G.look], ['Light attack', G.light], ['Heavy attack', G.heavy], ['Combos · tap late in each swing', `${G.light}${G.light}${G.light} &nbsp;·&nbsp; ${G.light}${G.light}${G.heavy} &nbsp;·&nbsp; ${G.heavy}${G.light}${G.light}`, 'wide'], ['Roll / backstep', G.dodge], ['Sprint', G.sprint], ['Raise shield', G.block], ['Parry, then strike to riposte', `${G.parry} then ${G.light}`], ['Drink tirtha', G.heal], ['Lock on', G.lock], ['Interact', G.interact], ['Offer tejas at a fire', G.offer], ['Menu', G.pause], ['Leave a note (screenshot + voice)', G.note, 'noterow']];
     const html = rows.map((r) => `<div${r[2] ? ` class="${r[2]}"` : ''}><span>${r[0]}</span><span>${r[1]}</span></div>`).join('');
     this.ctlHtml = `<div class="ctl">${html}</div>`; return true;
   }
