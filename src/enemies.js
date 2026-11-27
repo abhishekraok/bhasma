@@ -141,6 +141,7 @@ export class Enemy {
     this.vel.set(0, 0, 0); this.knock.set(0, 0, 0);
     this.hp = d.hp; this.poise = d.poise; this.guardHp = d.guard || 0; this.poiseT = 0;
     this.state = 'idle'; this.t = 0; this.ts = 1; this.dead = false; this.gone = false; this.aggro = false; this.active = false;
+    this.alertSoon = null;
     this.cd = rand(0.2, 0.7); this.cur = null; this.next = null; this.pickT = 0; this.hasToken = false; this.airborne = false;
     this.ph = Math.random() * 6; this.speedN = 0; this.fade = 1; this.fadeDur = 0.1; this.stuckT = 0; this.sideT = 0; this.strafeT = rand(1, 3);
     this.phase = 1; this.stunned = false;
@@ -152,6 +153,7 @@ export class Enemy {
   _idlePose() { return this.spawn.idle === 'kneel' && this.clips.kneel && !this.aggro ? this.clips.kneel : this.base; }
 
   setState(s, fade = 0.12) {
+    this.alertSoon = null; // a delayed shout belongs to the current idle state
     this.state = s; this.t = 0;
     copyPose(this.from, this.pose); this.from.bodyPitch = ((this.from.bodyPitch + 180) % 360 + 360) % 360 - 180;
     this.fade = 0; this.fadeDur = fade;
@@ -162,7 +164,7 @@ export class Enemy {
     if (this.aggro || this.dead) return;
     this.aggro = true; this.setState('alert', 0.2);
     if (!silent) this.w.audio.growl(this.kind, false, this.def.voice);
-    for (const e of this.w.enemies) if (e !== this && !e.dead && !e.aggro && e.spawn.group != null && e.spawn.group === this.spawn.group) e.alertSoon = 0.25 + Math.random() * 0.5;
+    for (const e of this.w.enemies) if (!e.dead && !e.aggro && e.state === 'idle' && e.spawn.group != null && e.spawn.group === this.spawn.group) e.alertSoon = 0.25 + Math.random() * 0.5;
   }
 
   pick(dist) {
@@ -197,7 +199,7 @@ export class Enemy {
     if (this.dead || this.gone) return 'none';
     const w = this.w, d = this.def;
     if (this.invulnerable) { w.fx.sparks(h.point, _a.copy(h.dir).multiplyScalar(-1), 6, 3, [0.8, 0.8, 1]); w.audio.block(0.6); return 'blocked'; }
-    if (!this.aggro) { this.aggro = true; h = Object.assign({}, h, { dmg: h.dmg * 1.6, poise: 999 }); w.audio.crit(); }
+    if (!this.aggro) { this.aggro = true; this.alertSoon = null; h = Object.assign({}, h, { dmg: h.dmg * 1.6, poise: 999 }); w.audio.crit(); }
     // shield guard (sentinel): frontal hits are absorbed until the guard breaks
     if (d.guard && this.guardHp > 0 && (this.state === 'fight' || this.state === 'alert' || this.state === 'idle')) {
       const frontal = -(h.dir.x * Math.sin(this.yaw) + h.dir.z * Math.cos(this.yaw)) > 0.25;
