@@ -302,7 +302,7 @@ export class Level5 extends Level {
       spire(x, z, 12 + r() * 30 + (Math.abs(x) > 25 ? 10 : 0), rad, { uv: 0.06 });
     }
     torch(-2.4, -50.5); torch(-5.0, -59.2); torch(0.6, -66.2);
-    torch(6.6, -71.6); torch(-2.4, -77.6); torch(-2.6, -84.4, false); torch(1.8, -91.4);
+    torch(6.6, -71.6); torch(-2.4, -77.6); torch(-2.6, -84.4, false, { h: 1.1 }); torch(1.8, -91.4);
     this._dhuni(B, box, cyl, C, FIRES.court[0], null, FIRES.court[1], 'court', 'Homa of the Stone Court', addFire);
     { // the hermit's ledge: a grass mat, a pot, a lamp, and the kamandalu he left
       const x = 13.4, z = -81.4, y = T(x, z);
