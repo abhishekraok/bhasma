@@ -47,7 +47,7 @@ export default {
     { k: 'boss', x: 0, z: -157, yaw: toS },
   ],
   hints: [
-    { x: 0, z: 3.5, r: 4.2, t: `Kindle the homa fire with {interact}.<br>You come as Hampi left you, with six mouthfuls of tirtha. The rain does not put the fire out.` },
+    { x: 0, z: 3.5, r: 4.2, t: `At a homa fire, press {interact} to kindle or rest.<br>You come as Hampi left you, with six mouthfuls of tirtha. The rain does not put the fire out.` },
     { x: 3.8, z: -31.5, r: 3, t: `Between the rows a boar has room to run, and once it runs it cannot turn. Roll aside with {dodge}.` },
     { x: 1.2, z: -48.6, r: 3, t: `The bridges are narrow and the flood is fast. There is no room to step round a spear: roll through its point with {dodge}.` },
     { x: -3.4, z: -78.4, r: 3.2, t: `The boatmen say the river runs red with the earth of the hills every monsoon.<br>This year it ran red before the rain came.` },

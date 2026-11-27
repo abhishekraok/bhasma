@@ -72,7 +72,7 @@ export default {
     { k: 'boss', x: 0, z: -176, yaw: toS },
   ],
   hints: [
-    { x: 0, z: 5, r: 4.2, t: `Kindle the homa fire with {interact}.<br>The host's fires are only fires. This one was a homa fire once.` },
+    { x: 0, z: 5, r: 4.2, t: `At a homa fire, press {interact} to kindle or rest.<br>The host's fires are only fires. This one was a homa fire once.` },
     { x: 1.0, z: -15.5, r: 3, t: `They stand in pairs here, a shield in front and a spear behind it. A shield gives way to heavy blows ({heavy}), or to a blade from the side.` },
     { x: -15, z: -25.8, r: 2.4, t: `The plateau ends here. Far below is the road you came up by; ahead, the host's fires go on past counting.` },
     { x: 0, z: -37.5, r: 2.6, t: `Arrows do not pass through canvas, stakes or crates. Put something between you and a bowman.` },

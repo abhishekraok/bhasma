@@ -32,7 +32,7 @@ export default {
     { k: 'boss', x: 0, z: -160.5, yaw: toN },
   ],
   hints: [
-    { x: 0, z: 3.6, r: 4.2, t: `Kindle the homa fire with {interact}.<br>You come as the fort left you: as strong as you will be, and with six mouthfuls of tirtha.` },
+    { x: 0, z: 3.6, r: 4.2, t: `At a homa fire, press {interact} to kindle or rest.<br>You come as the fort left you: as strong as you will be, and with six mouthfuls of tirtha.` },
     { x: -0.8, z: -3, r: 2.6, t: `In the cloud you see them late. Climb with {block} ready.` },
     { x: 0.3, z: -46.5, r: 3, t: `The ridge is too narrow to go round a foe. Roll through with {dodge}, or break a shield with {heavy}.` },
     { x: -2.6, z: -78.3, r: 4.4, t: `The east is turning. The sun has not risen on the three worlds since the kings took them.` },

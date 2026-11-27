@@ -48,7 +48,7 @@ export const LEVELS = [
       { k: 'boss', x: 0, z: -149, yaw: toN },
     ],
     hints: [
-      { x: 0, z: 3.5, r: 4.2, t: `Kindle the homa fire with {interact}.<br>You come as the first night left you: stronger, and with one more mouthful of tirtha.` },
+      { x: 0, z: 3.5, r: 4.2, t: `At a homa fire, press {interact} to kindle or rest.<br>You come as the first night left you: stronger, and with one more mouthful of tirtha.` },
       { x: 0, z: -7, r: 3, t: `The fields are shallow. Fight in them if the bund is too narrow.` },
       { x: 1.5, z: -21.5, r: 3.4, t: `A spear outreaches your sword. Slip past the point with {dodge}, then strike.` },
       { x: 0, z: -58.6, r: 2.2, t: `Under a roof there is less room to swing, and less to see.` },
@@ -91,7 +91,7 @@ export const LEVELS = [
       { k: 'boss', x: 0, z: -151, yaw: toXp },
     ],
     hints: [
-      { x: 0, z: 3.5, r: 4.2, t: `Kindle the homa fire with {interact}.<br>You come as the hill left you: stronger again, and with five mouthfuls of tirtha.` },
+      { x: 0, z: 3.5, r: 4.2, t: `At a homa fire, press {interact} to kindle or rest.<br>You come as the hill left you: stronger again, and with five mouthfuls of tirtha.` },
       { x: -6, z: -16.5, r: 3, t: `A boar scrapes the ground before it runs, and once it runs it cannot turn and no shield will stop it. Roll aside with {dodge}, then strike its flank.` },
       { x: 1.6, z: -74.6, r: 2.4, t: `The pool below is shallow: fight in it. Your shield turns a boar's tusks, never its run.` },
       { x: -0.5, z: -125, r: 2.4, t: `Nothing stops the great one. Stand before a tree, step aside, and let the tree stop it.` },

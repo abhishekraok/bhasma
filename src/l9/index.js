@@ -59,7 +59,7 @@ export default {
     { k: 'boss', x: 0, z: -159, yaw: toS },
   ],
   hints: [
-    { x: 0, z: 5.5, r: 4.2, t: `Kindle the homa fire with {interact}.<br>You come with four mouthfuls of tirtha, not six. In this drought a fire gives back two and no more; what you still carry, you keep.` },
+    { x: 0, z: 5.5, r: 4.2, t: `At a homa fire, press {interact} to kindle or rest.<br>You come with four mouthfuls of tirtha, not six. In this drought a fire gives back two and no more; what you still carry, you keep.` },
     { x: 4.6, z: -11.2, r: 2.6, t: `Water seeps out under these roots. Drink with {interact}.<br>A seep gives two mouthfuls, then stays dry until you rest at a fire.` },
     { x: -1, z: -50.5, r: 3.2, t: `The dust here stands up and walks. Strike it before it is on its feet.` },
     { x: 0, z: -99.4, r: 3, t: `The tank is dry to its floor, and its well is mud.` },

@@ -66,7 +66,7 @@ export default {
     { k: 'boss', x: 0, z: -163, yaw: toS },
   ],
   hints: [
-    { x: 0, z: 4, r: 4.2, t: `Kindle the homa fire with {interact}.<br>Above you is the twin kings' last wall. The storm over it is theirs too.` },
+    { x: 0, z: 4, r: 4.2, t: `At a homa fire, press {interact} to kindle or rest.<br>Above you is the twin kings' last wall. The storm over it is theirs too.` },
     { x: 0, z: -5, r: 3, t: `The kings' own guard: a shield that turns light blows. Break it with {heavy}, or get round it.` },
     { x: 0.5, z: -19.5, r: 3, t: `The way turns under the wall so that nothing comes at the gate straight, and the bastion watches the turn.<br>Keep moving, or keep your shield up with {block}.` },
     { x: -5.5, z: -53, r: 3, t: `Archers stand on the bastions where no stair reaches. Their arrows stop where the walls do.` },

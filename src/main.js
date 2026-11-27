@@ -123,7 +123,15 @@ function startGame() {
   cam.mode = 'play'; cam.snap(player); cam.yaw = N; cam.pitch = 0.3;
   player.startScripted('wake', () => {
     hud.area(AREAS[0][0], AREAS[0][1]); world.seenArea[0] = true;
-    world.after(4.5, () => hud.hint((glyphs) => `${glyphs.move} Move &nbsp;·&nbsp; ${glyphs.look} Look`, 7));
+    const { x, z } = player.pos;
+    const remindMove = () => {
+      if (world.state !== 'play' || player.dead || Math.hypot(player.pos.x - x, player.pos.z - z) >= 0.5) return;
+      const remaining = hud.hintRemaining;
+      // Give the current hint its full CSS fade-out before replacing its text.
+      if (remaining) world.after(remaining + 0.6, remindMove);
+      else hud.hint((glyphs) => `${glyphs.move} Move &nbsp;·&nbsp; ${glyphs.look} Look`, 7);
+    };
+    world.after(4.5, remindMove);
   }, 0);
   player.t = 0.6;
 }

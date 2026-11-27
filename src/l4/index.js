@@ -37,7 +37,7 @@ export default {
     { k: 'boss', x: 0, z: -165.0, yaw: toS },
   ],
   hints: [
-    { x: 0, z: 3.5, r: 4.2, t: `Kindle the homa fire with {interact}.<br>You come as the forest left you: stronger again, and with six mouthfuls of tirtha.` },
+    { x: 0, z: 3.5, r: 4.2, t: `At a homa fire, press {interact} to kindle or rest.<br>You come as the forest left you: stronger again, and with six mouthfuls of tirtha.` },
     { x: 1, z: -40.5, r: 3.2, t: `The grass up here is tall enough to lie in, and things do. Watch it where it moves against the wind.` },
     { x: 0.8, z: -54.6, r: 2.6, t: `The spine is narrow and the drop is long. A spear reaches far on it: slip past the point with {dodge}.` },
     { x: 0.6, z: -77.4, r: 2.6, t: `Archers keep the rocks above the ridge, and their arrows fly along it. Close on them, or keep your shield up with {block}.` },

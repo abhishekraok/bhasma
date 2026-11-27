@@ -35,7 +35,7 @@ export default {
     { k: 'boss', x: -4.5, z: -156, yaw: toS },
   ],
   hints: [
-    { x: 0, z: 6.2, r: 4.2, t: `Kindle the homa fire with {interact}.<br>You come as the drought left you: harder than you were, and with six mouthfuls of tirtha.` },
+    { x: 0, z: 6.2, r: 4.2, t: `At a homa fire, press {interact} to kindle or rest.<br>You come as the drought left you: harder than you were, and with six mouthfuls of tirtha.` },
     { x: 2.4, z: -25.6, r: 3, t: `A boar in the cut field. When it scrapes the ground, roll aside with {dodge} and strike its flank.` },
     { x: -1.2, z: -48.6, r: 2.6, t: `No hand stacked these stones, and none will topple them. The ways between them are narrow: draw foes out one at a time.` },
     { x: 0.5, z: -89.2, r: 2.6, t: `Below, the river. The ford is knee-deep, a heavy one holds this bank, and an archer keeps the hall on the far one: cross quickly, or behind your shield with {block}.` },

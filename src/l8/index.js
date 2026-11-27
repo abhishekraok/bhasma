@@ -36,7 +36,7 @@ export default {
     { k: 'canda', x: 3.6, z: -157.6, yaw: toS, leash: 99, aggroR: 0 },
   ],
   hints: [
-    { x: 0, z: 4.6, r: 4.2, t: `Kindle the homa fire with {interact}.<br>Mahiṣa's hill is behind you. The kings' own troops are harder than his were.` },
+    { x: 0, z: 4.6, r: 4.2, t: `At a homa fire, press {interact} to kindle or rest.<br>Mahiṣa's hill is behind you. The kings' own troops are harder than his were.` },
     { x: 1.2, z: -4.4, r: 2.8, t: `A preta kneels with its back to you. Strike before it turns and the blow lands twice as hard.` },
     { x: 2.6, z: -25.8, r: 3, t: `A club that size swings slowly and lands hard. Roll through it with {dodge}, then strike while it is still coming up.` },
     { x: 8.4, z: -36.4, r: 2.6, t: `An archer holds the head of the stair. Climb behind your shield with {block}.` },

@@ -33,7 +33,7 @@ export default {
     { k: 'boss', x: 0, z: -161, yaw: toN },
   ],
   hints: [
-    { x: 0, z: 3.5, r: 4.2, t: `Kindle the homa fire with {interact}.<br>You come as the war camp left you: stronger, and with six mouthfuls of tirtha.` },
+    { x: 0, z: 3.5, r: 4.2, t: `At a homa fire, press {interact} to kindle or rest.<br>You come as the war camp left you: stronger, and with six mouthfuls of tirtha.` },
     { x: 2.4, z: -8.4, r: 3.2, t: `Mahiṣa's buffalo graze the foot of his hill. One that lowers its horns and paws the ground is about to run, and no shield stops it. Step out of its line with {dodge}.` },
     { x: 0, z: -22.5, r: 3, t: `A thousand steps to the summit. On a stair the one above you has the reach: fight on the landings.` },
     { x: 0, z: -104.5, r: 3, t: `The bull of the hill lies at rest, as it lay before Mahiṣa came. It has never risen for him.` },
