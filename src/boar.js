@@ -266,6 +266,12 @@ function boarHits(e, dist, dy) {
   const fx = Math.sin(e.yaw), fz = Math.cos(e.yaw), rx = p.pos.x - e.pos.x, rz = p.pos.z - e.pos.z, along = rx * fx + rz * fz, side = rx * fz - rz * fx;
   if (A.charge) {
     const c0 = A.charge[0], c1 = A.charge[1];
+    if (!e.evDone.scrape && t >= c0 * 0.25 && t < c0) {
+      e.evDone.scrape = true;
+      const yaw = w.cam.yaw;
+      const pan = ((e.pos.z - p.pos.z) * Math.sin(yaw) - (e.pos.x - p.pos.x) * Math.cos(yaw)) / (dist || 1);
+      w.audio.boarScrape(pan, !!d.boss);
+    }
     if (t < c0 && A.turn) e.yaw = turnToward(e.yaw, yawOf(rx, rz), A.turn * dt);
     if (t >= c0 && t < c1) {
       const moved = Math.hypot(e.pos.x - e._lx, e.pos.z - e._lz), want = A.charge[2] * e.ts * dt;

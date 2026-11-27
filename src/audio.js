@@ -33,14 +33,14 @@ export class GameAudio {
     return { f, g };
   }
   _ok(key, gap) { if (!this.ctx || this.muted || this.ctx.state !== 'running') return false; if (!key) return true; const n = this.ctx.currentTime; if (this.thr[key] && n - this.thr[key] < gap) return false; this.thr[key] = n; return true; }
-  _noise(o) { // {dur, type, f0, f1, q, gain, a, when, dest, rev}
+  _noise(o) { // {dur, type, f0, f1, q, gain, a, when, dest, rev, offset}
     const c = this.ctx, t = (o.when ?? c.currentTime), s = c.createBufferSource(); s.buffer = this.nbuf; s.loop = true;
     const f = c.createBiquadFilter(); f.type = o.type || 'bandpass'; f.Q.value = o.q ?? 1;
     f.frequency.setValueAtTime(o.f0, t); if (o.fm) f.frequency.exponentialRampToValueAtTime(o.fm, t + o.dur * 0.4); if (o.f1) f.frequency.exponentialRampToValueAtTime(o.f1, t + o.dur);
     const g = c.createGain(), a = o.a ?? 0.005;
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(o.gain, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + o.dur);
     s.connect(f); f.connect(g); g.connect(o.dest || this.sfx); if (o.rev) { const r = c.createGain(); r.gain.value = o.rev; g.connect(r); r.connect(this.rev); }
-    s.start(t, Math.random() * 1.5); s.stop(t + o.dur + 0.05);
+    s.start(t, o.offset ?? Math.random() * 1.5); s.stop(t + o.dur + 0.05);
   }
   _tone(o) { // {f0, f1, dur, type, gain, a, when, dest, rev, vib, vibD, lp}
     const c = this.ctx, t = (o.when ?? c.currentTime), os = c.createOscillator(); os.type = o.type || 'sine';
@@ -57,6 +57,13 @@ export class GameAudio {
   }
 
   // ---------------- combat ----------------
+  boarScrape(side, big) {
+    if (!this._ok()) return;
+    const dest = this.ctx.createStereoPanner?.() ?? this.sfx;
+    if (dest.pan) { dest.pan.value = 0.8 * Math.max(-1, Math.min(1, side)); dest.connect(this.sfx); }
+    this._tone({ f0: big ? 90 : 145, f1: big ? 45 : 72, type: 'triangle', dur: 0.1, gain: big ? 0.24 : 0.14, dest });
+    this._noise({ f0: 630, fm: 1650, f1: 430, q: 0.75, a: 0.035, dur: 0.29, gain: big ? 0.38 : 0.28, dest, offset: 0.42 });
+  }
   whoosh(k = 1, enemy = false) { if (!this._ok()) return; this._noise({ dur: 0.2 * k, f0: enemy ? 300 : 500, fm: enemy ? 1100 / k : 1900 / k, f1: 350, q: 1.3, gain: enemy ? 0.2 : 0.26 }); }
   hit(heavy, big) {
     if (!this._ok('hit', 0.03)) return;
