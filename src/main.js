@@ -325,6 +325,7 @@ function bossSlain() {
 
 // ---------------- frame ----------------
 const _v = new THREE.Vector3();
+const COMBAT_STATES = new Set(['attack', 'parry', 'riposte', 'blockhit', 'stagger', 'gbreak', 'kd']);
 function tick(raw) {
   input.poll(raw);
   world.real += raw;
@@ -435,6 +436,10 @@ function tick(raw) {
   if (level.arenaDecal) level.arenaDecal.material.opacity = damp(level.arenaDecal.material.opacity, 0.06 + hot * 0.34, 1.5, raw);
   if (level.veil) level.veil.material.uniforms.uA.value = damp(level.veil.material.uniforms.uA.value, world.bossDead ? 0 : level.gate.on ? 1 : 0.6, 2, raw);
 
+  // Move an arrival title out of the fight once, including if the first attack comes during its fade.
+  if (world.state === 'play' && !player.dead && hud.areaCentered
+    && (world.lock || COMBAT_STATES.has(player.state)
+      || world.enemies.some((e) => !e.dead && e.state === 'attack' && e.pos.distanceToSquared(p) < 81))) hud.compactArea();
   hud.bars(player); hud.update(raw);
   if (world.lock) {
     camera.updateMatrixWorld(); // the HUD projects before the renderer picks up this frame's camera turn

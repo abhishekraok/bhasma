@@ -51,6 +51,10 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color:
 #area .kn { font-family: 'Rozha One', serif; font-size: 30px; color: var(--gold); letter-spacing: .05em; }
 #area .en { font-family: 'Rozha One', serif; font-size: 44px; letter-spacing: .14em; text-transform: uppercase; margin-top: 2px; }
 #area .en::after { content: ''; display: block; width: 340px; height: 1px; margin: 8px auto 0; background: linear-gradient(90deg, transparent, var(--gold), transparent); }
+#area.compact { top: .8vh; left: 4.2vw; right: auto; display: flex; align-items: baseline; gap: .65em; text-shadow: 0 1px 4px #000, 0 0 8px #000; }
+#area.compact .kn, #area.compact .en { font-size: clamp(12px, 3vh, 20px); line-height: 1.1; letter-spacing: .06em; margin: 0; }
+#area.compact .en::after { display: none; }
+body:has(:is(#pause, #end, #bye, #say):not(.hidden)) #area.compact { visibility: hidden; }
 #big { top: 36vh; padding: 26px 0 22px; background: linear-gradient(90deg, transparent, rgba(0, 0, 0, .72) 25%, rgba(0, 0, 0, .72) 75%, transparent); transition: opacity 1.2s; }
 #big.on { opacity: 1; }
 #big .kn { font-family: 'Rozha One', serif; font-size: 34px; color: var(--gold); }
