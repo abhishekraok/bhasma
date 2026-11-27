@@ -149,6 +149,7 @@ export class Level8 extends Level {
   }
   sideX(z) { return [along(this._wTab, z), along(this._eTab, z)]; }
   camOK(x, y, z) { return super.camOK(x, y, z) && !this.inRock(x, y, z); }
+  terrainBlocksSight(x, y, z) { return this.inRock(x, y, z) || super.terrainBlocksSight(x, y, z); }
   arrowStop(x, y, z) { return this.inRock(x, y, z); }
 
   // ---------------- construction ----------------

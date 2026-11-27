@@ -1,8 +1,10 @@
 // Level 2, Kroda's Hill: drowned paddies → a courtyard manor (thotti mane) → the hill stair → the penance ground.
 // Same rules as level 1: 2D walkable shapes minus obstacles, plus a height function. This one climbs.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Level, Batch, M4, MOON_DIR, SKY_GLSL } from './level.js';
 import { rng, fbm, noise2, lerp, sat, smooth } from './util.js';
+import { ARECA_FROND, DISTANT_FROND } from './palm-fronds.js';
 
 const V3 = THREE.Vector3;
 export const ARENA2 = { x: 0, z: -145, r: 12.5, y: 12 };
@@ -117,13 +119,16 @@ export class Level2 extends Level {
     // ---- props of this country ----
     const areca = (x, z, s = 1) => { // betel-nut palm: a thin straight stem and a small crown
       const y = this.terrain(x, z) - 0.3, h = (8.5 + r() * 4) * s, lean = (r() - 0.5) * 0.08;
-      cyl('bark', 0x4b4a40, x, y, z, 0.055 * s, 0.085 * s, h, 5, r() * 6, lean, lean);
-      const fg = new THREE.ConeGeometry(0.22, 1, 4), nf = 7 + Math.floor(r() * 3), ty = y + h;
+      const yaw = r() * 6;
+      cyl('bark', 0x4b4a40, x, y, z, 0.055 * s, 0.085 * s, h, 5, yaw, lean, lean);
+      const crown = new V3(0, h / 2, 0).applyMatrix4(M4(x, y + h / 2, z, yaw, 1, 1, 1, lean, lean));
+      const nf = 7 + Math.floor(r() * 3);
       for (let i = 0; i < nf; i++) {
         const a = (i / nf) * 6.283 + r() * 0.5, droop = 0.95 + r() * 0.7, len = (1.5 + r() * 0.6) * s;
-        B.add('leaf', fg, M4(x + Math.sin(a) * Math.sin(droop) * len / 2, ty + Math.cos(droop) * len / 2, z + Math.cos(a) * Math.sin(droop) * len / 2, a, 1.5 * s, len, 0.2, droop, 0), i % 2 ? C.leaf : C.leaf2, 0.18);
+        const pitch = droop - Math.PI / 2 - (i < 2 ? 0.26 : 0);
+        B.add('leaf', ARECA_FROND, M4(crown.x, crown.y, crown.z, a, 0.39 * s, len, len, pitch), i % 2 ? 0x345437 : 0x465e39, 0.14);
       }
-      blob('leaf', 0x6a5a22, x, ty - 0.35, z, 0.16 * s, 1.2, 0);
+      blob('leaf', 0x6a5a22, crown.x, crown.y - 0.22 * s, crown.z, 0.16 * s, 1.5, 0);
     };
     const banana = (x, z) => {
       const y = this.terrain(x, z) - 0.1, fg = new THREE.ConeGeometry(0.34, 1, 4);
@@ -573,7 +578,25 @@ export class Level2 extends Level {
       const a = -0.5 + (i / 70) * 3.5, d = 120 + rr() * 60, h = 14 + rr() * 20;
       add(ico, Math.sin(a) * d + 10, -3, Math.cos(a) * d - 40, h * 1.6, h, h * 1.6);
     }
-    for (let i = 0; i < 40; i++) { const a = -1.4 + rr() * 4.4, d = 80 + rr() * 90, h = 18 + rr() * 12, x = Math.sin(a) * d, z = Math.cos(a) * d - 20; if (x < -55) continue; add(cy, x, h / 2 - 2, z, 0.4, h, 0.4); add(ico, x, h - 1.5, z, 6, 2, 6).rotation.y = rr() * 3; }
+    // A single distant grove batch. The taller crowns break through the wooded ridge behind the paddies.
+    const trunks = cy.toNonIndexed().deleteAttribute('normal').deleteAttribute('uv');
+    const frond = DISTANT_FROND.clone().deleteAttribute('normal');
+    const palms = [];
+    for (let i = 0; i < 40; i++) {
+      const a = -1.4 + rr() * 4.4, d = 80 + rr() * 90, h = 18 + rr() * 12;
+      const x = Math.sin(a) * d, z = Math.cos(a) * d - 20;
+      if (x < -55) continue;
+      const yaw = rr() * 3, size = 0.80 + h / 100;
+      const height = h + 3.5 + Math.max(0, h - 23) * 0.55;
+      palms.push(trunks.clone().applyMatrix4(M4(x, height / 2 - 2, z, 0, 0.4, height, 0.4)));
+      for (let j = 0; j < 7; j++) {
+        const turn = yaw + j * Math.PI * 2 / 7;
+        const pitch = -0.43 + (j % 3) * 0.32;
+        const reach = (4.4 + (j % 3) * 0.65) * size;
+        palms.push(frond.clone().applyMatrix4(M4(x, height - 1.95, z, turn, 0.9 * size, reach, reach, pitch)));
+      }
+    }
+    g.add(new THREE.Mesh(mergeGeometries(palms), mat));
     for (const [dir, R, a0, span, hb, hk, col] of [[1, 520, -0.1, 2.9, 40, 80, 0x0d1226], [1, 760, 0.3, 2.7, 70, 120, 0x0b0f20]]) { // the Ghats: a near ridge and the wall behind it
       const N = 80, pos = [];
       const H = (a) => hb + hk * Math.pow(Math.max(0, Math.sin(((a - a0) / span) * Math.PI)), 0.55) * (0.5 + 0.5 * fbm(a * 3.3 + R * 0.01, 7.7, 3));

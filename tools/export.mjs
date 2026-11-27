@@ -15,7 +15,7 @@ const out = path.join(root, 'unreal/export'), manifestPath = path.join(out, 'man
 const sha = (buf) => createHash('sha256').update(buf).digest('hex');
 // The files whose content can change the export. index.html also feeds it (title and pause text), but its
 // markup changes for other reasons, so --check looks for those exported strings in it instead of hashing it.
-const SOURCES = ['anims', 'audio', 'body', 'data', 'enemies', 'export', 'level', 'level2', 'levels', 'main', 'player', 'rig', 'util'].map((f) => `src/${f}.js`);
+const SOURCES = ['anims', 'audio', 'body', 'data', 'enemies', 'export', 'level', 'level2', 'levels', 'main', 'palm-fronds', 'player', 'rig', 'util'].map((f) => `src/${f}.js`);
 function pageTextMissing() {
   const squash = (s) => s.replace(/\s+/g, ''); // a <br> leaves no space in the page's text
   const page = squash(fs.readFileSync(path.join(root, 'index.html'), 'utf8').replace(/<[^>]+>/g, ''));

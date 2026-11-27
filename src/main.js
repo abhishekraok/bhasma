@@ -232,14 +232,18 @@ function resume() {
 }
 
 function pickLock(sw = 0, maxD = 20) {
-  const p = player; let best = null, bs = 1e9;
+  const p = player.pos, eye = p.clone(); eye.y += 1.5;
+  const anchor = sw ? world.lock?.pos : null;
+  const yaw = anchor ? yawOf(anchor.x - p.x, anchor.z - p.z) : cam.yaw;
+  let best = null, bs = Infinity;
   for (const e of world.enemies) {
-    if (e.dead || e.gone || !e.active || (e.def.boss && !e.awake)) continue;
-    const dx = e.pos.x - p.pos.x, dz = e.pos.z - p.pos.z, d = Math.hypot(dx, dz);
-    if (d > maxD || Math.abs(e.pos.y - p.pos.y) > 5) continue;
-    const a = angDiff(cam.yaw, yawOf(dx, dz));
-    if (sw === 0) { if (Math.abs(a) > 1.2 && d > 3) continue; const sc = Math.abs(a) * 8 + d; if (sc < bs) { bs = sc; best = e; } }
-    else if (e !== world.lock && a * sw < -0.02) { const sc = Math.abs(a) + d * 0.02; if (sc < bs) { bs = sc; best = e; } }
+    if ((sw && e === world.lock) || e.dead || e.gone || !e.active || (e.def.boss && !e.awake)) continue;
+    const dx = e.pos.x - p.x, dz = e.pos.z - p.z, d = Math.hypot(dx, dz);
+    if (d > maxD || Math.abs(e.pos.y - p.y) > 5) continue;
+    const a = angDiff(yaw, yawOf(dx, dz));
+    if (sw ? a * sw >= -0.02 : Math.abs(a) > 1.2 && d > 3) continue;
+    const sc = sw ? Math.abs(a) + d * 0.02 : Math.abs(a) * 8 + d;
+    if (sc < bs && level.sightClear(eye, e.rig.chestPos)) { bs = sc; best = e; }
   }
   return best;
 }
@@ -438,7 +442,11 @@ function tick(raw) {
   if (level.veil) level.veil.material.uniforms.uA.value = damp(level.veil.material.uniforms.uA.value, world.bossDead ? 0 : level.gate.on ? 1 : 0.6, 2, raw);
 
   hud.bars(player); hud.update(raw);
-  if (world.lock) { _v.copy(world.lock.rig.chestPos).project(camera); hud.lock((_v.x * 0.5 + 0.5) * innerWidth, (-_v.y * 0.5 + 0.5) * innerHeight, _v.z < 1); } else hud.lock(0, 0, false);
+  if (world.lock) {
+    camera.updateMatrixWorld(); // the HUD projects before the renderer picks up this frame's camera turn
+    _v.copy(world.lock.rig.chestPos).project(camera);
+    hud.lock((_v.x * 0.5 + 0.5) * innerWidth, (-_v.y * 0.5 + 0.5) * innerHeight, _v.z >= -1 && _v.z <= 1);
+  } else hud.lock(0, 0, false);
   let fn = 0; for (const f of level.fires) if (f.on && !f.noParticles) fn = Math.max(fn, sat(1 - f.pos.distanceTo(p) / 10) * (f.emberOnly ? 0.3 : 1));
   audio.update(raw, { zone: level.ambience(zn), fireNear: fn, boss: world.bossState > 0 && boss.state !== 'rise' ? world.bossState : 0, dead: player.dead });
 }

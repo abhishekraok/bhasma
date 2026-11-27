@@ -6,8 +6,10 @@ import { Reflector } from 'three/addons/objects/Reflector.js';
 import { stoneTextures, grainTexture, mandalaTexture, moonTexture } from './tex.js';
 import { rng, fbm, noise2, clamp, lerp, sat, smooth } from './util.js';
 import { keepsakeMesh } from './keepsakes.js';
+import { COCONUT_FROND } from './palm-fronds.js';
 
 const V3 = THREE.Vector3;
+const sightRay = new THREE.Ray(), sightBox = new THREE.Box3(), sightHit = new V3();
 export const MOON_DIR = new V3(0.52, 0.6, -0.61).normalize();
 export const ARENA = { x: 0, z: -133, r: 12.5, y: -9 };
 const SKY_GLSL = `vec3 skyCol(vec3 d, vec3 uMoon, vec3 uGlow){ float h=d.y;
@@ -158,6 +160,39 @@ export class Level {
   }
   walkSd(x, z) { let m = 1e9; for (const s of this.shapes) m = Math.min(m, this._sd(s, x, z)); return m; }
   inside(x, z, r = 0) { return this.walkSd(x, z) + r <= 0; }
+
+  sightClear(a, b) {
+    const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
+    const horizontalSq = dx * dx + dz * dz, lengthSq = horizontalSq + dy * dy;
+    if (lengthSq === 0) return true;
+    const length = Math.sqrt(lengthSq), lowY = Math.min(a.y, b.y);
+    sightRay.origin.copy(a);
+    sightRay.direction.set(dx, dy, dz).multiplyScalar(1 / length);
+    // Authored walls extend up to their collision top. The lower bound can sit below the whole sight segment.
+    for (const wall of this.boxes) {
+      if ((wall.dyn && !wall.on) || lowY >= wall.top) continue;
+      sightBox.min.set(wall.x0, lowY - 1, wall.z0);
+      sightBox.max.set(wall.x1, wall.top, wall.z1);
+      if (sightBox.containsPoint(a) || (sightRay.intersectBox(sightBox, sightHit) && sightHit.distanceToSquared(a) < lengthSq)) return false;
+    }
+    for (const post of this.circles) {
+      if (lowY >= post.top) continue;
+      // Find the closest point to the post on the portion of the segment below its top.
+      const tTop = dy === 0 ? 0 : (post.top - a.y) / dy;
+      const from = dy < 0 ? Math.max(0, tTop) : 0;
+      const to = dy > 0 ? Math.min(1, tTop) : 1;
+      const x = a.x - post.x, z = a.z - post.z;
+      const t = clamp(-(x * dx + z * dz) / (horizontalSq || 1), from, to);
+      if ((x + dx * t) ** 2 + (z + dz * t) ** 2 < post.r ** 2) return false;
+    }
+    const steps = Math.max(2, Math.ceil(length / 0.5));
+    for (let i = 1; i < steps; i++) {
+      const t = i / steps;
+      if (this.terrainBlocksSight(a.x + dx * t, a.y + dy * t, a.z + dz * t)) return false;
+    }
+    return true;
+  }
+  terrainBlocksSight(x, y, z) { return y < this.ground(x, z) - 0.05; }
 
   camOK(x, y, z) {
     let ok = false;
@@ -321,11 +356,11 @@ export class Level {
         cyl('bark', 0x4a3d33, px + Math.sin(la) * Math.sin(t) * seg / 2, py, pz + Math.cos(la) * Math.sin(t) * seg / 2, 0.1 * s, 0.14 * s, seg + 0.25, 5, la, t, 0);
         px += Math.sin(la) * Math.sin(t) * seg; pz += Math.cos(la) * Math.sin(t) * seg; py += Math.cos(t) * seg;
       }
-      const nf = 9 + Math.floor(r() * 3), fg = new THREE.ConeGeometry(0.3, 1, 4);
+      const nf = 9 + Math.floor(r() * 3);
       for (let i = 0; i < nf; i++) {
         const a = (i / nf) * 6.283 + r() * 0.4, droop = 1.15 + r() * 0.75, len = (2.9 + r() * 1.1) * s;
-        const dx = Math.sin(a) * Math.sin(droop), dy = Math.cos(droop), dz = Math.cos(a) * Math.sin(droop);
-        B.add('leaf', fg, M4(px + dx * len / 2, py + 0.1 + dy * len / 2, pz + dz * len / 2, a, 1.7 * s, len, 0.2, droop, 0), i % 2 ? C.leaf : C.leaf2, 0.18);
+        const pitch = droop - Math.PI / 2 - (i < 2 ? 0.2 : 0);
+        B.add('leaf', COCONUT_FROND, M4(px, py + 0.04, pz, a, 0.66 * s, len, len, pitch), i % 2 ? 0x304831 : 0x3d5636, 0.14);
       }
       blob('bark', 0x2e2a20, px, py - 0.15, pz, 0.3 * s, 0.9, 0);
     };
