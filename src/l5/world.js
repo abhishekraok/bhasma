@@ -1,7 +1,7 @@
 // Level 5, Yana: a stream through black-soiled forest → narrow clefts between black limestone spires → a cave through
 // the foot of the great crag, under a shaft of moonlight → a bowl of ash between the two great crags.
 // The rock is blue-black, streaked grey where water runs down it; whatever the asura has touched lies about as ash.
-// The stone starts at the ford, not far into the forest: Yana should not open like the levels before it (owner, 2026-11-22).
+// The owner wanted Yana to look different from the earlier forests (2026-11-22). One outcrop is visible from the homa; the walls start at the ford.
 // Same rules as every level: 2D walkable shapes, a height function, and something standing wherever the walkable
 // ground stops.
 import * as THREE from 'three';
@@ -302,7 +302,7 @@ export class Level5 extends Level {
     this._dhuni(B, box, cyl, C, FIRES.stream[0], null, FIRES.stream[1], 'stream', 'Homa of the Black Stream', addFire);
     torch(3.8, 6.8); torch(-4.6, -3.6);
     for (const [x, z, rot] of [[-3.4, 7.8, 0.4], [3.2, -1.0, -0.3]]) { const y = T(x, z); box('stone', 0x3a3a3e, x, y - 0.3, z, 0.55, 1.6, 0.22, rot, 0.04, 0); circle(x, z, 0.32, y + 1.3); } // two old marker stones
-    giant(-7.4, 12.6, 1.25); giant(5.6, -6.4, 1.0);
+    giant(-7.4, 12.6, 1.25); giant(7.6, -6.4, 1.0);
     // stepping stones across the ford, and black rock showing through the forest floor
     for (const [x, z, s] of [[-3.6, -22.6, 0.42], [-2.2, -23.6, 0.38], [-0.9, -24.4, 0.4], [0.4, -25.4, 0.36]]) { const y = T(x, z); B.add('crag', new THREE.CylinderGeometry(s, s * 1.15, 0.5, 7), M4(x, y - 0.12, z, r() * 3), ROCKD, 0.1, 0.2); }
     // the hollow: a black rock with a lamp at its foot, under a forest giant
@@ -443,6 +443,15 @@ export class Level5 extends Level {
         const grade = (T(x + dx, z + dz) - T(x - dx, z - dz)) / d;
         box('crag', 0xd6dce2, x, T(x, z) - 0.09, z, w, 0.15, d, yaw, -Math.atan(grade), 0, 0.08);
       }
+    });
+
+    // Give the opening homa one exposed limestone face beyond the playable clearing.
+    visualRandom(() => {
+      const x = -7.1, z = -1.55, y = T(x, z) - 1.4;
+      const rock = spireGeo(4.85, 1.65, rng(20261128), { sharp: 0.43, bump: 0.46, step: 1.05, lx: -0.036, lz: -0.018 });
+      B.add('crag2', rock, M4(x, y, z, 0.72), 0x97afcd, 0.11, 0.09);
+      rock.dispose();
+      circle(x, z, 1.5, y + 5.05);
     });
 
     this._backdrop();
