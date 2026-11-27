@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Level, Batch, M4, MOON_DIR, SKY_GLSL } from './level.js';
 import { rng, fbm, noise2, lerp, sat, smooth, visualRandom } from './util.js';
 import { ARECA_FROND, DISTANT_FROND } from './palm-fronds.js';
+import { strawTexture } from './tex.js';
 
 const V3 = THREE.Vector3;
 export const ARENA2 = { x: 0, z: -145, r: 12.5, y: 12 };
@@ -148,9 +149,15 @@ export class Level2 extends Level {
       if (solid) circle(x, z, 0.3, y + 2.4);
     };
     const haystack = (x, z, s = 1) => {
-      const y = this.terrain(x, z) - 0.1;
-      B.add('bark', new THREE.CylinderGeometry(0.95 * s, 1.25 * s, 1.5 * s, 9), M4(x, y + 0.75 * s, z, r() * 3), STRAW, 0.14);
-      B.add('bark', new THREE.ConeGeometry(1.15 * s, 1.5 * s, 9), M4(x, y + 2.25 * s, z, r() * 3), STRAW, 0.14);
+      const y = this.terrain(x, z) - 0.1, color = 0xae9f77;
+      B.add('straw', new THREE.CylinderGeometry(0.95 * s, 1.25 * s, 1.5 * s, 9), M4(x, y + 0.75 * s, z, r() * 3), color, 0.07, null);
+      const cone = new THREE.ConeGeometry(1.15 * s, 1.5 * s, 9);
+      const uv = cone.attributes.uv, side = cone.groups[0], index = cone.index.array;
+      // Give each side triangle a centered tip so the straw runs towards the crown.
+      for (let i = side.start; i < side.start + side.count; i += 3) {
+        uv.setX(index[i + 2], (uv.getX(index[i]) + uv.getX(index[i + 1])) / 2);
+      }
+      B.add('straw', cone, M4(x, y + 2.25 * s, z, r() * 3), color, 0.07, null);
       cyl('bark', WOOD, x, y + 2.7 * s, z, 0.03, 0.04, 0.9 * s, 5);
       circle(x, z, 1.25 * s, y + 3 * s);
     };
@@ -429,7 +436,16 @@ export class Level2 extends Level {
       }
     });
     this.partBoxes = B.boxes;
+    // Build the extra material batch without shifting the existing seeded mesh allocations.
+    const straw = new Batch();
+    straw.parts.straw = B.parts.straw;
+    delete B.parts.straw;
     this.meshes = B.build(scene, mats);
+    visualRandom(() => {
+      mats.straw = mats.bark.clone();
+      mats.straw.map = strawTexture();
+      this.meshes.straw = straw.build(scene, mats).straw;
+    });
     this._grass(r, this.q.grass);
     this._decals(); this._paddyWater(); this._sea(); this._farFields(); this._falls(); this._sky(renderer); this._lights();
   }

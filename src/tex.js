@@ -62,6 +62,37 @@ export function grainTexture() {
   return t;
 }
 
+export function strawTexture() {
+  const w = 512, h = 256, c = canvas(w, h), ctx = c.getContext('2d'), r = rng(138);
+  ctx.fillStyle = '#bdaa83';
+  ctx.fillRect(0, 0, w, h);
+  for (let i = 0; i < 950; i++) {
+    const x = r() * w, y = r() * (h + 70) - 65;
+    const len = 12 + r() * 37, drift = (Math.sin(x * 0.043 + y * 0.037) * 0.16 + (r() - 0.5) * 0.2) * len;
+    const bundle = 127 + r() * 112;
+    for (let j = 0; j < 4; j++) {
+      const px = x + (r() - 0.5) * 5, py = y + (r() - 0.5) * 19;
+      const end = len * (0.35 + r()), width = 0.55 + r() * 1.75;
+      const light = Math.round(bundle + (r() - 0.5) * 22);
+      ctx.fillStyle = `rgba(${light},${Math.round(light * 0.94)},${Math.round(light * 0.79)},${0.32 + r() * 0.5})`;
+      for (const offset of (px < 14 || px > w - 14 ? [-w, 0, w] : [0])) {
+        const start = px + offset;
+        ctx.beginPath();
+        ctx.moveTo(start, py);
+        ctx.quadraticCurveTo(start + drift * 0.4, py + end * 0.45, start + drift, py + end);
+        ctx.quadraticCurveTo(start + drift * 0.4 + width, py + end * 0.4, start + width * 0.36, py);
+        ctx.fill();
+      }
+    }
+  }
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = THREE.RepeatWrapping;
+  map.repeat.x = 2;
+  map.anisotropy = 8;
+  return map;
+}
+
 export function mandalaTexture(S = 1024) {
   const c = canvas(S, S), x = c.getContext('2d');
   x.translate(S / 2, S / 2);

@@ -29,7 +29,8 @@ class Batch {
     g.applyMatrix4(m);
     for (const name of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(name)) g.deleteAttribute(name);
     const pos = g.attributes.position, n = pos.count, p = pos.array;
-    const col = new Float32Array(n * 3), uv = new Float32Array(n * 2);
+    // A null scale keeps the source geometry's UVs.
+    const col = new Float32Array(n * 3), uv = uvS === null ? null : new Float32Array(n * 2);
     _c.set(color);
     const bb = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9, key];
     for (let i = 0; i < p.length; i += 3) { if (p[i] < bb[0]) bb[0] = p[i]; if (p[i + 1] < bb[1]) bb[1] = p[i + 1]; if (p[i + 2] < bb[2]) bb[2] = p[i + 2]; if (p[i] > bb[3]) bb[3] = p[i]; if (p[i + 1] > bb[4]) bb[4] = p[i + 1]; if (p[i + 2] > bb[5]) bb[5] = p[i + 2]; }
@@ -45,14 +46,16 @@ class Batch {
         const st = 0.72 + 0.56 * fbm(x * 0.23 + y * 0.11, z * 0.23 - y * 0.07, 3);
         const j = (i + k) * 3;
         col[j] = _c.r * fv * st; col[j + 1] = _c.g * fv * st; col[j + 2] = _c.b * fv * st;
-        const q = (i + k) * 2;
-        if (ny >= nx && ny >= nz) { uv[q] = x * uvS; uv[q + 1] = z * uvS; }
-        else if (nx >= nz) { uv[q] = z * uvS; uv[q + 1] = y * uvS; }
-        else { uv[q] = x * uvS; uv[q + 1] = y * uvS; }
+        if (uv) {
+          const q = (i + k) * 2;
+          if (ny >= nx && ny >= nz) { uv[q] = x * uvS; uv[q + 1] = z * uvS; }
+          else if (nx >= nz) { uv[q] = z * uvS; uv[q + 1] = y * uvS; }
+          else { uv[q] = x * uvS; uv[q + 1] = y * uvS; }
+        }
       }
     }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    if (uv) g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     (this.parts[key] ||= []).push(g);
   }
   build(scene, mats) {

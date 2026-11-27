@@ -341,7 +341,7 @@ def main():
             inst['brass' if q['color'] == 0xb08a3e else 'claypots'].append({'pos': pos.round(3).tolist(), 'r': round(pr, 3), 'h': round(ph, 3)})
             continue
         if mat is None:
-            mat = {'stone': 'granite', 'bark': 'bark', 'metal': 'iron', 'cloth': 'cloth', 'leaf': 'palmLeaf'}[key]
+            mat = {'stone': 'granite', 'bark': 'bark', 'metal': 'iron', 'cloth': 'cloth', 'leaf': 'palmLeaf', 'straw': 'straw'}[key]
         if typ == 'PlaneGeometry':
             quad(B, mat, m, q['p']['width'], q['p']['height'])
             continue
