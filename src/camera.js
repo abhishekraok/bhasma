@@ -3,15 +3,15 @@ import * as THREE from 'three';
 import { clamp, damp, dampAngle, yawOf, noise2 } from './util.js';
 
 const V3 = THREE.Vector3;
-const _f = new V3(), _want = new V3(), _look = new V3(), _pt = new V3();
+const _f = new V3(), _want = new V3(), _look = new V3(), _pt = new V3(), _sideEye = new V3();
 
 export class CameraRig {
   constructor(camera) {
     this.cam = camera; this.yaw = Math.PI; this.pitch = 0.24; this.base = 4.5; this.curDist = 4.5;
-    this.pivot = new V3(); this.fov = 54; this.punchK = 0; this.idleT = 0; this.mode = 'play'; this.orbitT = 0; this.zoom = 0;
+    this.pivot = new V3(); this.fov = 54; this.punchK = 0; this.idleT = 0; this.mode = 'play'; this.orbitT = 0; this.zoom = 0; this.shoulder = 0;
   }
   punch(k) { this.punchK = Math.min(1.4, this.punchK + k); }
-  snap(player) { this.pivot.set(player.pos.x, player.pos.y + 1.5, player.pos.z); this.yaw = player.yaw; this.pitch = 0.24; this.curDist = this.base; }
+  snap(player) { this.pivot.set(player.pos.x, player.pos.y + 1.5, player.pos.z); this.yaw = player.yaw; this.pitch = 0.24; this.curDist = this.base; this.shoulder = 0; }
 
   update(dt, w) {
     const cam = this.cam, p = w.player, inp = w.input, lk = w.lock;
@@ -43,24 +43,48 @@ export class CameraRig {
     }
     // pivot
     _pt.set(p.pos.x, p.pos.y + 1.5, p.pos.z);
-    let dist = this.base + this.zoom;
+    let dist = this.base + this.zoom, wantedShoulder = 0;
     if (lk) {
       const d = Math.hypot(lk.pos.x - p.pos.x, lk.pos.z - p.pos.z);
       _pt.x += (lk.pos.x - p.pos.x) * 0.1; _pt.z += (lk.pos.z - p.pos.z) * 0.1; _pt.y += clamp((lk.height - 1.8) * 0.16, 0, 0.5);
       dist += clamp(d * 0.11, 0, 1.5) + (lk.def.boss ? 1.1 : 0);
+      if (!lk.def.boss) wantedShoulder = -1.25 * clamp((4.6 - d) / 2.6, 0, 1) * clamp((2.3 - lk.height) / 0.4, 0, 1);
     }
     const kx = 1 - Math.exp(-16 * dt), ky = 1 - Math.exp(-9 * dt);
     this.pivot.x += (_pt.x - this.pivot.x) * kx; this.pivot.z += (_pt.z - this.pivot.z) * kx; this.pivot.y += (_pt.y - this.pivot.y) * ky;
-    const cp = Math.cos(this.pitch);
-    _f.set(Math.sin(this.yaw) * cp, -Math.sin(this.pitch), Math.cos(this.yaw) * cp);
+    const cp = Math.cos(this.pitch), sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
+    _f.set(sy * cp, -Math.sin(this.pitch), cy * cp);
     _want.copy(this.pivot).addScaledVector(_f, -dist);
     const t = w.level.camRay(this.pivot, _want), maxD = Math.max(0.7, dist * t - 0.15);
     if (maxD < this.curDist) this.curDist = maxD; else this.curDist = damp(this.curDist, Math.min(dist, maxD), 4.5, dt);
     cam.position.copy(this.pivot).addScaledVector(_f, -this.curDist);
+    if (wantedShoulder || this.shoulder) {
+      const clear = (offset, checkSight = false) => {
+        _sideEye.set(cam.position.x - cy * offset, cam.position.y, cam.position.z + sy * offset);
+        return w.level.camRay(this.pivot, _sideEye) === 1 && (!checkSight || !lk || w.level.sightClear(_sideEye, lk.rig.chestPos));
+      };
+      const wanted = wantedShoulder * Math.min(1, this.curDist / dist);
+      const goal = wanted && clear(wanted, true) ? wanted : 0;
+      let shift = damp(this.shoulder, goal, 8, dt);
+      if (Math.abs(shift - goal) < 0.015) shift = goal;
+      else if (!clear(shift)) {
+        // If geometry enters the camera path faster than the offset fades, keep the clear part.
+        let lo = 0, hi = 1;
+        for (let i = 0; i < 4; i++) {
+          const mid = (lo + hi) * 0.5;
+          if (clear(shift * mid)) lo = mid; else hi = mid;
+        }
+        shift *= lo;
+      }
+      this.shoulder = shift;
+      cam.position.x -= cy * shift; cam.position.z += sy * shift;
+    }
     // shake
     const tr = w.fx.trauma, s = tr * tr, tt = w.fx.time * 34;
     cam.position.x += (noise2(tt, 1.3) - 0.5) * s * 0.5; cam.position.y += (noise2(tt, 7.7) - 0.5) * s * 0.42; cam.position.z += (noise2(tt, 13.1) - 0.5) * s * 0.5;
-    _look.copy(this.pivot).addScaledVector(_f, 6);
+    // Converge near the fighters while keeping movement and target switching on the control yaw.
+    const lookAhead = 6, aimShift = this.shoulder * (1 - (this.curDist + lookAhead) / (this.curDist + 1.8));
+    _look.copy(this.pivot).addScaledVector(_f, lookAhead); _look.x -= cy * aimShift; _look.z += sy * aimShift;
     _look.x += (noise2(tt, 21.4) - 0.5) * s * 0.7; _look.y += (noise2(tt, 33.9) - 0.5) * s * 0.7;
     cam.lookAt(_look);
     cam.rotateZ((noise2(tt, 45.2) - 0.5) * s * 0.07);
