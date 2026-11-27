@@ -363,6 +363,7 @@ export class Camara extends Boss {
     this.side = 1; this.ph0 = Math.random() * 6; this.stunDur = 0; this.aimS = 0;
     super.reset();
     this.fade = 1; this._lx = this.pos.x; this._lz = this.pos.z; this.arrived = false; this.cries = 0; this.chained = false; this.rThrow = null; this.javT = 4;
+    this.lockOnEntry = null;
     this.state = 'sit'; this.invulnerable = true;
     elephantAnimate(this, 0, 0);
     this.rig.root.visible = false; this.active = false;
@@ -374,9 +375,10 @@ export class Camara extends Boss {
   _animate(dt, speed) { elephantAnimate(this, dt, speed); }
   _hits(dist, dy) { elephantHits(this, dist, dy); }
   wake() { if (this.awake) return; this.awake = true; this.aggro = true; this.state = 'wait'; this.t = 0; } // he waits in the pavilion while Cikṣura fights
-  summon() { // Cikṣura has fallen: the gate opens and the elephant comes through it
+  summon(lockOnEntry) { // Cikṣura has fallen: the gate opens and the elephant comes through it
     if (this.state !== 'wait' || this.dead) return;
     this.state = 'enter'; this.t = 0; this.fade = 1; this.arrived = false; this.cries = 0; this.hp = Math.min(this.hp, this.rest);
+    this.lockOnEntry = lockOnEntry;
   }
   pick(dist) {
     const p = this.w.player, behind = Math.abs(angDiff(this.yaw, yawOf(p.pos.x - this.pos.x, p.pos.z - this.pos.z))) > 1.9;
@@ -430,7 +432,10 @@ export class Camara extends Boss {
     if (this.arrived && this.cries === 2 && t - this.arriveT > 0.45) { this.cries = 3; w.l6.trumpet(w, 1.4); w.shake(0.6); w.fx.ring(this.pos, 6, 60, 0.15); }
     this._animate(dt, moving ? sp : 0);
     this.pushPlayer();
-    if (this.arrived && t - this.arriveT > 1.9) { this.invulnerable = false; this.cd = 0.5; this.setState('fight', 0.3); if (!w.player.dead) w.lock = this; }
+    if (this.arrived && t - this.arriveT > 1.9) {
+      this.invulnerable = false; this.cd = 0.5; this.setState('fight', 0.3);
+      this.lockOnEntry?.(); this.lockOnEntry = null;
+    }
   }
   // the player cannot stand inside the elephant: push out of a capsule along its length
   pushPlayer() {

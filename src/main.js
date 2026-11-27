@@ -60,6 +60,7 @@ const SPAWNS = LV.spawns, HINTS = LV.hints.map((h) => ({ ...h })), AREAS = LV.ar
 document.title = 'Bhasma — ' + LV.name;
 const level = new LV.Level(scene, fx, renderer, LOW ? { grass: 0.4, shadow: 2048 } : {});
 const cam = new CameraRig(camera);
+let manualLockAt = -Infinity;
 
 const world = {
   scene, level, fx, hud, input, audio, cam, camera, renderer, LV, tier: LV.tier || { hp: 1, dmg: 1 },
@@ -69,6 +70,10 @@ const world = {
   hitstop(d) { this.stopT = Math.max(this.stopT, d); },
   shake(a) { fx.shake(a); },
   after(t, fn) { this.timers.push({ t, fn }); },
+  guardAutoLock(apply) {
+    const requestedAt = this.real;
+    return () => { if (!player.dead && manualLockAt < requestedAt) apply(); };
+  },
   onEnemyHit(e) { if (e.def.boss) hud.bossHp(e.barFrac ? e.barFrac() : e.hp / e.def.hp); },
   // ---- for level packs (BUILDING-LEVELS.md) ----
   onTick: [], // plug-ins (people.js) that want a turn each tick: fn(dt)
@@ -84,7 +89,10 @@ const world = {
     fx.motes(e.pos, e.def.boss ? 60 : 8 + Math.round(e.def.tejas / 12), player.pos);
     const amt = Math.round(e.def.tejas * (e.def.boss ? 1 : this.tier.tejas || 1)); this.after(1.0, () => { player.tejas += amt; });
     this.emit('enemyDeath', e);
-    if (this.lock === e) this.lock = null, this.after(0.25, () => { if (!this.lock && !player.dead) this.lock = pickLock(0, 9); });
+    if (this.lock === e) {
+      this.lock = null;
+      this.after(0.25, this.guardAutoLock(() => { if (!this.lock) this.lock = pickLock(0, 9); }));
+    }
     if (e.def.boss && !this.bossDead) bossSlain();
   },
   onPlayerDeath() { playerDied(); this.emit('playerDeath'); },
@@ -357,12 +365,19 @@ function tick(raw) {
   let dt = raw * world.slow;
   if (world.stopT > 0) { world.stopT -= raw; dt *= 0.04; }
   world.time += dt; if (!player.dead && !world.bossDead) world.stats.t += raw;
+  // Resolve manual intent before due handoffs. A failed acquire can still use an automatic lock.
+  const priorLock = world.lock;
+  const toggleLock = input.pressed.has('lock');
+  const chosenLock = toggleLock && !priorLock && !player.dead ? pickLock() : null;
+  const switchTarget = priorLock && (input.pressed.has('targetLeft') || input.pressed.has('targetRight'));
+  if (!player.dead && ((toggleLock && priorLock) || chosenLock || switchTarget)) manualLockAt = world.real;
   for (let i = world.timers.length - 1; i >= 0; i--) { const t = world.timers[i]; t.t -= raw; if (t.t <= 0) { world.timers.splice(i, 1); t.fn(); } }
 
   // lock-on
-  if (input.pressed.has('lock') && !player.dead) {
-    if (world.lock) world.lock = null;
-    else { world.lock = pickLock(); if (!world.lock) { cam.yaw = player.yaw; cam.pitch = 0.24; } else audio.ui(); }
+  if (toggleLock && !player.dead) {
+    if (priorLock) world.lock = null;
+    else if (chosenLock) { world.lock = chosenLock; audio.ui(); }
+    else if (!world.lock) { cam.yaw = player.yaw; cam.pitch = 0.24; }
   }
   if (world.lock) {
     const L = world.lock;
@@ -385,7 +400,7 @@ function tick(raw) {
     if (!world.bossDead && !boss.awake && LV.trigger(p)) {
       level.gate.on = true; boss.wake(); level.setArenaFires(true); world.bossState = 1;
       hud.boss(true, LV.bossKn + '  ·  ' + boss.def.name); hud.bossHp(1);
-      world.after(1.6, () => { if (!player.dead && !boss.dead) world.lock = boss; });
+      world.after(1.6, world.guardAutoLock(() => { if (boss.awake && !boss.dead) world.lock = boss; }));
       world.emit('bossWake');
     }
     if (world.stain) {
