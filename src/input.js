@@ -27,7 +27,7 @@ export class Input {
     this._mouseDX = 0; this._mouseDY = 0;
     this._mouseBtn = [false, false, false];
     this._prevBtn = [];
-    this._bHeld = 0; this._bWasDown = false; this._sprintLatch = false;
+    this._bHeld = 0; this._bArmed = false;
     this._stickFlick = 0;
     this._pad = null;
     this.sens = { mouse: 0.0024, padYaw: 2.9, padPitch: 1.7 };
@@ -154,14 +154,17 @@ export class Input {
 
       // B: tap = roll (fires on release), hold = sprint
       const bDown = down(1);
-      if (bDown) {
+      if (edge(1)) {
+        NV.add('back');
+        this._bArmed = !this.menu; // only a new press in play can roll or sprint
+      }
+      if (bDown && this._bArmed) {
         this._bHeld += dt;
         if (this._bHeld > TAP_TIME) sprint = true;
-      } else {
-        if (this._bWasDown && this._bHeld <= TAP_TIME) P.add('dodge');
-        this._bHeld = 0;
+      } else if (!bDown) {
+        if (this._bArmed && this._bHeld <= TAP_TIME) P.add('dodge');
+        this._bHeld = 0; this._bArmed = false;
       }
-      this._bWasDown = bDown;
 
       if (down(4)) block = true;
       if (edge(5)) P.add('light');
@@ -175,7 +178,6 @@ export class Input {
       if (edge(14)) P.add('targetLeft');
       if (edge(15)) P.add('targetRight');
       if (edge(0)) NV.add('ok');
-      if (edge(1)) { NV.add('back'); if (this.menu) this._bHeld = 1; } // a B that closes a menu is not a roll when it is let go
       if (down(12)) ny = 1; else if (down(13)) ny = -1;
       if (down(14)) nx = -1; else if (down(15)) nx = 1;
       if (Math.abs(ly) > 0.55 && Math.abs(ly) >= Math.abs(lx)) ny = ly < 0 ? 1 : -1; else if (Math.abs(lx) > 0.55) nx = lx > 0 ? 1 : -1;
@@ -186,6 +188,7 @@ export class Input {
       }
     } else {
       this._prevBtn.length = 0;
+      this._bHeld = 0; this._bArmed = false;
     }
 
     // menus: one step when a direction is pressed, then repeating while it is held

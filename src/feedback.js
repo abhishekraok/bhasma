@@ -149,7 +149,8 @@ class Feedback {
     this.isOpen = false; this.mode = null; this.el.classList.add('hidden'); this.text.blur();
     // buttons held while the box was open must not fire in the game when it resumes
     const pad = inp._readPad ? inp._readPad() : null;
-    if (pad) { inp._prevBtn = pad.buttons.map((b) => b.pressed || b.value > 0.45); } inp._bWasDown = false; inp._bHeld = 0;
+    if (pad) inp._prevBtn = pad.buttons.map((b) => b.pressed || b.value > 0.45);
+    inp._bArmed = false; inp._bHeld = 0;
     inp._kPressed.clear(); inp._keys.clear(); inp.capture = false;
     const a = w.audio; if (a && a.master && this.gain != null) a.master.gain.setTargetAtTime(this.gain, a.ctx.currentTime, 0.1);
     w.manual = this.wasManual;
