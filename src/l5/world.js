@@ -6,6 +6,7 @@
 // ground stops.
 import * as THREE from 'three';
 import { Level, Batch, M4 } from '../level.js';
+import { softDot } from '../tex.js';
 import { rng, fbm, noise2, lerp, sat, smooth, clamp, visualRandom } from '../util.js';
 
 const V3 = THREE.Vector3;
@@ -504,7 +505,10 @@ export class Level5 extends Level {
       const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)]; let dx = b[0] - a[0], dz = b[1] - a[1]; const L = Math.hypot(dx, dz) || 1;
       const W = caveW(cz) * 0.8, H = caveH(cz) * 0.8, x = cx - dz / L * Math.cos(th) * W, z = cz + dx / L * Math.cos(th) * W, y = this.prof(cz) + Math.sin(th) * H;
       if (Math.hypot(x - SHAFT.x, z - SHAFT.z) < 3.2) continue;
-      const len = 0.3 + r() * r() * 2.2; B.add('cave', new THREE.ConeGeometry(0.06 + len * 0.09, len, 5), M4(x, y - len / 2 + 0.3, z, r() * 3, 1, 1, 1, Math.PI, 0), 0x98a0ae, 0.1, 0.2);
+      const len = 0.3 + r() * r() * 2.2;
+      // Keep the east-side stalactite above the camera as it turns into the first cave fight.
+      const drop = Math.hypot(x - 1.3, z + 100.55) < 0.25 ? Math.min(len, 0.72) : len;
+      B.add('cave', new THREE.ConeGeometry(0.06 + len * 0.09, drop, 5), M4(x, y - drop / 2 + 0.3, z, r() * 3, 1, 1, 1, Math.PI, 0), 0x98a0ae, 0.1, 0.2);
     }
     // the crag's own bulk: pinnacles packed round the passage, and the face of it at each mouth
     for (let i = 0; i < 1400; i++) {
@@ -622,7 +626,10 @@ export class Level5 extends Level {
     }));
     this.beam.position.set(SHAFT.x, y0 + 15, SHAFT.z); this.beam.renderOrder = 6; this.scene.add(this.beam);
     this.moonPool = this.fx.addLight({ pos: new V3(SHAFT.x, y0 + 4.5, SHAFT.z), color: 0x8fb0ff, intensity: 30, dist: 11, on: true, prio: 1.4, flicker: 0, cast: false });
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(2.3, 28), new THREE.MeshBasicMaterial({ color: 0x5a6a90, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(3.1, 28), new THREE.MeshBasicMaterial({
+      color: 0x5a6a90, map: visualRandom(softDot), transparent: true, opacity: 0.25,
+      blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4,
+    }));
     disc.rotation.x = -Math.PI / 2; disc.position.set(SHAFT.x, y0 + 0.06, SHAFT.z); disc.renderOrder = 2; this.scene.add(disc);
   }
   // bats: a few flocks wheeling over the clefts and the cave mouth, and some high round the crags
