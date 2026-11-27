@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Level, Batch, M4, MOON_DIR, SKY_GLSL } from './level.js';
-import { rng, fbm, noise2, lerp, sat, smooth } from './util.js';
+import { rng, fbm, noise2, lerp, sat, smooth, visualRandom } from './util.js';
 import { ARECA_FROND, DISTANT_FROND } from './palm-fronds.js';
 
 const V3 = THREE.Vector3;
@@ -419,6 +419,15 @@ export class Level2 extends Level {
     }
 
     this._backdrop();
+    visualRandom(() => { // Tie the last bamboo rails into the west haystack.
+      const ax = -6.902, az = 7.364, bx = -5.74, bz = 8.42;
+      const ay = this.terrain(ax, az) - 0.12, by = this.terrain(bx, bz) - 0.12;
+      const dx = bx - ax, dy = by - ay, dz = bz - az, len = Math.hypot(dx, dy, dz);
+      for (const h of [0.52, 0.98]) {
+        log('bark', h > 0.7 ? 0x8a7a48 : 0x7a6a3e, (ax + bx) / 2, (ay + by) / 2 + h, (az + bz) / 2,
+          0.024, 0.03, len + 0.2, 5, Math.atan2(dx, dz), -Math.asin(dy / len));
+      }
+    });
     this.partBoxes = B.boxes;
     this.meshes = B.build(scene, mats);
     this._grass(r, this.q.grass);
