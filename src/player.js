@@ -137,6 +137,14 @@ export class Player {
     }
     return null;
   }
+  get canRiposte() {
+    if (this.dead || this.stam <= 0) return false;
+    // A successful parry can buffer the response during hitstop, before the shield can chain.
+    const ready = this.state === 'move' || (this.state === 'parry' && this.parryHit)
+      || (this.state === 'roll' && this.t >= this.rollDef.cancel)
+      || (this.state === 'attack' && this.t >= this.atk.combo);
+    return !!ready && this._ripTarget() !== null;
+  }
   startRiposte(e) {
     this.buf = null; this.ripE = e; this.ripDone = false; this.atkName = 'riposte'; this.lastAtk = null;
     this.yaw = yawOf(e.pos.x - this.pos.x, e.pos.z - this.pos.z);

@@ -22,7 +22,13 @@ export class HUD {
   flashSoma() { this.soma.classList.remove('flash'); void this.soma.offsetWidth; this.soma.classList.add('flash'); }
   boss(on, name) { this.bossEl.classList.toggle('on', on); if (name) this.bossEl.firstElementChild.textContent = name; }
   bossHp(f) { const w = Math.max(0, f) * 100 + '%', b = this.bossEl.lastElementChild; b.children[1].style.width = w; b.children[0].style.width = w; }
-  prompt(html) { if (html === this._prompt) return; this._prompt = html; if (html) this.promptEl.innerHTML = html; this.promptEl.classList.toggle('on', !!html); }
+  prompt(html) {
+    if (html === this._prompt) return;
+    this._prompt = html;
+    if (html) this.promptEl.innerHTML = html;
+    else this.promptEl.querySelector('.riposte')?.remove(); // a combat opening ends immediately, even while the backdrop fades
+    this.promptEl.classList.toggle('on', !!html);
+  }
   hint(html, dur = 8) { this.hintEl.innerHTML = html; this.hintEl.classList.add('on'); this._hintT = dur; }
   area(dev, en, dur = 4.5) { if (this._bigT > 0) return false; this.areaEl.children[0].textContent = dev; this.areaEl.children[1].textContent = en; this.areaEl.classList.add('on'); this._areaT = dur; return true; }
   big(dev, en, cls = '', dur = 4) { this.areaEl.classList.remove('on'); this._areaT = 0; this.bigEl.className = 'on ' + cls; this.bigEl.children[0].textContent = dev; this.bigEl.children[1].textContent = en; this._bigT = dur; }

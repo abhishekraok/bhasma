@@ -417,6 +417,7 @@ function tick(raw) {
   const talk = !player.dead && player.state === 'move' && world.state === 'play' && world.talk && world.talk(G()); // the people at a fire (people.js)
   if (talk) { prompt = talk.prompt; act = talk.act; }
   if (offering) prompt += `<span class="fire-offer">${offering}</span>`; // A talks or rests; an offer keeps its own button
+  if (world.state === 'play' && player.canRiposte) prompt = `${prompt ?? ''}<span class="riposte">${G().light} Riposte</span>`;
   hud.prompt(prompt);
   if (act && input.pressed.has('interact')) act();
   if (canOffer && input.pressed.has('offer')) offer();
