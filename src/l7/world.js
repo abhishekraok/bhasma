@@ -4,6 +4,7 @@
 // Same rules as the other levels: walkable shapes minus obstacles, plus a height function. The stair is ramps.
 import * as THREE from 'three';
 import { Level, Batch, M4 } from '../level.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, fbm, noise2, lerp, sat, smooth, clamp } from '../util.js';
 
 const V3 = THREE.Vector3;
@@ -455,10 +456,10 @@ export class Level7 extends Level {
   }
   _backdrop() { // the plain all round, its villages' lamps, and a few far hills
     const g = new THREE.Group(), rr = rng(17);
-    // villages strung along roads across the plain, and the city to the north-west a carpet of them
+    // villages strung along roads across the plain, and the city out beyond the foot a carpet of them behind its palace
     const towns = [];
     for (let i = 0; i < 46; i++) { const a = rr() * 6.283, d = 180 + Math.pow(rr(), 0.7) * 950; towns.push([Math.sin(a) * d, Math.cos(a) * d - 120, 5 + rr() * 22, 60 + rr() * 140]); }
-    towns.push([-260, -720, 220, 1400], [-90, -640, 90, 500], [380, -520, 60, 260]);
+    towns.push([-250, 670, 220, 1400], [-90, -640, 90, 500], [380, -520, 60, 260]);
     const P = [], Cc = [], Pb = [], Cb = [];
     const lamp = (x, z, w, big) => { if (Math.abs(x) < 95 && z > -260 && z < 70) return; const k = rr(), c = k < 0.75 ? [1.0 * w, 0.6 * w, 0.26 * w] : k < 0.92 ? [0.95 * w, 0.85 * w, 0.62 * w] : [0.7 * w, 0.8 * w, 1.0 * w]; (big ? Pb : P).push(x, PLAIN - 0.2, z); (big ? Cb : Cc).push(...c); };
     for (const t of towns) for (let i = 0; i < t[3]; i++) { const a = rr() * 6.283, d = Math.pow(rr(), 1.5) * t[2], big = rr() < 0.05; lamp(t[0] + Math.sin(a) * d, t[1] + Math.cos(a) * d * 0.8, (0.32 + rr() * 0.4) * (big ? 0.75 : 1), big); }
@@ -473,7 +474,62 @@ export class Level7 extends Level {
     // a few low hills far out on the plain, barely darker than the sky behind them
     const mat = new THREE.MeshBasicMaterial({ color: 0x08090f, fog: false }), ico = new THREE.IcosahedronGeometry(1, 1);
     for (let i = 0; i < 16; i++) { const a = rr() * 6.283, d = 900 + rr() * 300, h = 12 + rr() * 30; const m = new THREE.Mesh(ico, mat); m.position.set(Math.sin(a) * d, PLAIN - h * 0.5, Math.cos(a) * d - 100); m.scale.set(h * (3 + rr() * 3), h, h * 2.5); g.add(m); }
+    this._palace(g);
     this.scene.add(g); this.backdrop = g;
+  }
+  // Mysuru's palace out on the plain, lit for Dasara: a dark mass drawn in rows of lamps. It stands at the near edge of
+  // the city and faces the hill, so it is in sight from the foot (look back, to the right), from every landing and
+  // from the summit.
+  // Local frame: x along the front, z toward the hill, metres before the scale.
+  _palace(g) {
+    const S = 1.5, X = -180, Z = 480, STONE = 0x3a2a1c, PINK = 0x4a2a2c, GOLD = 0x7a5c22, o = 0.4; // o: how far the lamps stand off the stone
+    const parts = [], P = [], C = [], rr = rng(23), c = new THREE.Color();
+    const add = (geo, hex) => { c.set(hex); const n = geo.attributes.position.count, col = new Float32Array(n * 3); for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); parts.push(geo); };
+    const box = (w, h, d, x, y, z) => add(new THREE.BoxGeometry(w, h, d).translate(x, y + h / 2, z), STONE);
+    const drum = (r, h, x, y, z) => add(new THREE.CylinderGeometry(r, r, h, 8).translate(x, y + h / 2, z), STONE);
+    const lamp = (x, y, z, w = 1) => { const k = (0.5 + rr() * 0.3) * w; P.push(x, y, z); C.push(k, 0.66 * k, 0.26 * k); };
+    const line = (x0, y0, z0, x1, y1, z1, step = 1.2) => { const n = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0, z1 - z0) / step)); for (let i = 0; i <= n; i++) { const u = i / n; lamp(lerp(x0, x1, u), lerp(y0, y1, u), lerp(z0, z1, u)); } };
+    const arch = (x, y, z, w, h) => { // two jambs and a round head
+      const r = w / 2, hj = h - r, n = Math.max(4, Math.round(Math.PI * r));
+      line(x - r, y, z, x - r, y + hj, z); line(x + r, y, z, x + r, y + hj, z);
+      for (let i = 1; i < n; i++) { const a = (i / n) * Math.PI; lamp(x - Math.cos(a) * r, y + hj + Math.sin(a) * r, z); }
+    };
+    const ring = (x, y, z, r, n) => { for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; lamp(x + Math.sin(a) * r, y, z + Math.cos(a) * r); } };
+    const dome = (r, x, y, z, hex = PINK, w = 1) => { // a dome and its finial, a ring of lamps at the foot and eight strings up it
+      add(new THREE.SphereGeometry(r, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 1.2, 1).translate(x, y, z), hex);
+      add(new THREE.ConeGeometry(r * 0.12, r * 0.9, 5).translate(x, y + r * 1.6, z), GOLD);
+      ring(x, y, z, r + o, Math.round(r * 5));
+      for (let m = 0; m < 8; m++) for (let i = 1; i <= 4; i++) { const a = (m / 8) * Math.PI * 2, t = (i / 5) * Math.PI / 2, q = Math.cos(t) * (r + o); lamp(x + Math.sin(a) * q, y + Math.sin(t) * (r + o) * 1.2, z + Math.cos(a) * q, w); }
+      lamp(x, y + r * 2.1, z, 1.6 * w);
+    };
+    const tower = (x, z, r, h, floors) => { // eight-sided, a string of lamps up each corner and round each floor
+      drum(r, h, x, 0, z); dome(r * 1.06, x, h, z);
+      for (const y of floors) ring(x, y, z, r + o, Math.round(r * 4));
+      for (let m = 0; m < 8; m++) { const a = (m / 8) * Math.PI * 2, tx = x + Math.sin(a) * (r + o), tz = z + Math.cos(a) * (r + o); line(tx, 0.5, tz, tx, h, tz, 1.6); }
+    };
+    const zf = 13 + o, zp = 19 + o, zt = 13 + o; // the fronts of the wings, the portico and the great tower
+    box(75, 17, 26, 0, 0, 0); box(24, 20, 8, 0, 0, 15); box(10, 13, 10, 0, 20, 8);
+    for (const sx of [-1, 1]) {
+      for (const y of [6, 11.5, 17]) { line(sx * 12, y, zf, sx * 37.5, y, zf); line(sx * (37.5 + o), y, -13, sx * (37.5 + o), y, 13); }
+      for (const cx of [21, 25.6, 30.2]) { arch(sx * cx, 0.6, zf, 3.6, 4.8); arch(sx * cx, 6.6, zf, 3.2, 4.3); arch(sx * cx, 12.1, zf, 3.2, 4.3); }
+      tower(sx * 37.5, 10, 4.6, 23, [6, 11.5, 17, 23]); tower(sx * 14.5, 16, 3.2, 25, [7, 13.5, 20, 25]);
+      for (const [x, y, z] of [[26, 17, 9], [7, 20, 14]]) { drum(1.6, 2.6, sx * x, y, z); dome(1.9, sx * x, y + 2.6, z); }
+      // the portico: its edge, a lesser arch beside the great one on two floors, the tower's corner above
+      line(sx * 12, 0.5, zp, sx * 12, 20, zp); line(sx * 3.9, 7, zp, sx * 12, 7, zp);
+      arch(sx * 7.9, 0.6, zp, 4, 6); arch(sx * 7.9, 7.6, zp, 4, 5.3); arch(sx * 7.9, 14.1, zp, 3.6, 5);
+      line(sx * 5, 20, zt, sx * 5, 33, zt); for (const y of [26.5, 33]) line(sx * (5 + o), y, 3, sx * (5 + o), y, 13);
+    }
+    for (const y of [13.5, 20]) line(-12, y, zp, 12, y, zp);
+    arch(0, 0.6, zp, 7.5, 12.2); arch(0, 14.1, zp, 3.6, 5);
+    for (const y of [26.5, 33]) line(-5, y, zt, 5, y, zt);
+    arch(0, 20.8, zt, 4, 5); arch(0, 27.2, zt, 4, 5);
+    drum(4.2, 3, 0, 33, 8); ring(0, 34.5, 8, 4.2 + o, 18); dome(4.6, 0, 36, 8, GOLD, 1.3); // the gilded dome over it all
+    line(-46, 0.4, 40, 46, 0.4, 40, 3); // the fort wall before it
+    const body = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }));
+    const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); pg.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+    const lamps = new THREE.Points(pg, new THREE.PointsMaterial({ size: 2.0, sizeAttenuation: false, vertexColors: true, fog: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    const pal = new THREE.Group(); pal.add(body, lamps);
+    pal.position.set(X, PLAIN - 0.3, Z); pal.rotation.y = Math.atan2(-X, -60 - Z); pal.scale.setScalar(S); g.add(pal);
   }
   _sky(renderer) {
     const mat = new THREE.ShaderMaterial({
