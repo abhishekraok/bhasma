@@ -156,8 +156,11 @@ the local server as `feedback/runs/run-<date>-<time>-L<level>.jsonl`, one file p
   dodged / hit); every hit you land; each enemy attack as it starts; kills, deaths, respawns, fires kindled, rests,
   offerings, pickups, area changes, the boss waking, changing phase and dying.
 
+The end screen asks "How fun was that?" (◀ ▶, one to five stars); the answer goes into the same log, as the label
+the log's measures of difficulty can be fitted to.
+
 `npm run runs` prints a summary of the latest run (time per area, deaths and what caused them, damage taken by
-attack, swings used and landed, rolls, heals); `npm run runs -- --all` lists every run and `npm run runs -- <id>`
+attack, swings used and landed, rolls, heals, how near death it got, and the fun rating); `npm run runs -- --all` lists every run and `npm run runs -- <id>`
 picks one. The format is described at the top of `src/record.js`. Bot runs (`?bot`, `?demo`) are not recorded
 unless `?record` is added; `?norecord` switches recording off. A note's `at` time and a run's `at` plus `t` put the
 two on one clock.

@@ -18,9 +18,16 @@ function load(file) {
 function summarise(rows) {
   const head = rows.find((r) => r.k === 'start') || {}, hz = head.hz || 10, zones = head.zones || [];
   const S = { devices: [], head, samples: 0, byZone: {}, deaths: [], struck: {}, dmgTaken: 0, swings: {}, landed: 0, swung: 0, rolls: 0, dodged: 0, heals: 0, kills: 0, offers: 0, lowStam: 0, guard: 0, boss: [], hitsDealt: 0, dmgDealt: 0 };
-  let zone = head.zone ?? 0, swing = null, fight = null;
+  let zone = head.zone ?? 0, swing = null, fight = null, maxHp = head.player?.hp || 1, fightMin = 1, dipped = false;
+  S.low = 0; S.close = 0; S.winMin = null; S.fun = 0;
   for (const r of rows) {
-    if (r.k === 's') { S.samples++; inc(S.byZone, zone); if (r.sm < 15) S.lowStam++; if (r.f & 2) S.guard++; S.end = r.t; continue; }
+    if (r.k === 's') {
+      S.samples++; inc(S.byZone, zone); if (r.sm < 15) S.lowStam++; if (r.f & 2) S.guard++; S.end = r.t;
+      // how near death it got: time at low health, dips under a quarter that were climbed back out of, the low point of each boss fight
+      maxHp = Math.max(maxHp, r.hp); const f = r.hp / maxHp;
+      if (r.f & 4) dipped = false; else { if (f < 0.35) S.low++; if (f < 0.25) dipped = true; else if (dipped && f > 0.5) { S.close++; dipped = false; } fightMin = Math.min(fightMin, f); }
+      continue;
+    }
     if (r.k !== 'e') continue;
     switch (r.e) {
       case 'zone': zone = r.z; break;
@@ -34,15 +41,17 @@ function summarise(rows) {
       case 'offer': S.offers++; break;
       case 'struck': { const k = r.by + (r.atk ? '/' + r.atk : ''), o = (S.struck[k] ||= { hit: 0, blocked: 0, dodged: 0, dmg: 0 }); if (r.res === 'dodged') o.dodged++; else if (r.res === 'parried') o.parried = (o.parried || 0) + 1; else if (r.res === 'blocked' || r.res === 'broken') o.blocked++; else { o.hit++; o.dmg += r.dmg; S.dmgTaken += r.dmg; } break; }
       case 'death': S.deaths.push({ t: r.t, x: r.x, z: r.z, by: r.by + (r.atk ? '/' + r.atk : ''), zone }); if (fight) { S.boss.push({ dur: r.t - fight, won: false }); fight = null; } break;
-      case 'bossWake': fight = r.t; break;
-      case 'bossDead': if (fight) { S.boss.push({ dur: r.t - fight, won: true }); fight = null; } S.won = true; break;
+      case 'bossWake': fight = r.t; fightMin = 1; break;
+      case 'bossDead': if (fight) { S.boss.push({ dur: r.t - fight, won: true }); fight = null; } S.won = true; S.winMin = fightMin; break;
+      case 'rate': S.fun = r.fun; break; // the player's own verdict on the end screen, 1 to 5; the last one counts
     }
   }
   if (swing && swing.hit) S.landed++;
   S.play = S.samples / hz; S.zoneNames = zones;
   return S;
 }
-function oneLine(id, S) { return `${id}  level ${S.head.level ?? '?'}  played ${mmss(S.play)}  deaths ${S.deaths.length}  kills ${S.kills}  ${S.won ? 'boss beaten' : 'not finished'}`; }
+const pct = (f) => `${Math.round(100 * f)}%`;
+function oneLine(id, S) { return `${id}  level ${S.head.level ?? '?'}  played ${mmss(S.play)}  deaths ${S.deaths.length}  boss tries ${S.boss.length}  low point of the win ${S.winMin == null ? '-' : pct(S.winMin)}  close calls ${S.close}  fun ${S.fun || '-'}  ${S.won ? 'boss beaten' : 'not finished'}`; }
 function report(id, S) {
   const h = S.head, out = [];
   out.push(`${id}  ${h.name || ''} (level ${h.level ?? '?'})  started ${h.at ? new Date(h.at).toLocaleString() : '?'}  ${[h.device, ...S.devices].filter((d, i, a) => d && d !== a[i - 1]).join(' → ')}${h.bot ? '  [bot]' : ''}`);
@@ -50,6 +59,7 @@ function report(id, S) {
   out.push('time by area: ' + Object.entries(S.byZone).map(([z, n]) => `${S.zoneNames[z] || 'zone ' + z} ${mmss(n / (h.hz || 10))}`).join('  ·  '));
   if (S.deaths.length) out.push('deaths:\n' + S.deaths.map((d) => `  ${mmss(d.t - (h.t || 0))}  ${S.zoneNames[d.zone] || 'zone ' + d.zone} at (${d.x}, ${d.z})  by ${d.by}`).join('\n'));
   if (S.boss.length) out.push('boss: ' + S.boss.map((b, i) => `attempt ${i + 1} ${mmss(b.dur)} ${b.won ? 'won' : 'died'}`).join('  ·  '));
+  out.push(`tension: under 35% health for ${mmss(S.low / (h.hz || 10))}  ·  close calls ${S.close}${S.winMin == null ? '' : `  ·  lowest health in the winning fight ${pct(S.winMin)}`}  ·  fun ${S.fun ? `${S.fun}/5` : 'not rated'}`);
   const st = Object.entries(S.struck).sort((a, b) => b[1].dmg - a[1].dmg);
   if (st.length) out.push(`took ${S.dmgTaken} damage:\n` + st.map(([k, o]) => `  ${k.padEnd(18)} hit ${String(o.hit).padStart(2)} (${o.dmg})  blocked ${o.blocked}  dodged ${o.dodged}${o.parried ? `  parried ${o.parried}` : ''}`).join('\n'));
   out.push(`swings ${S.swung}, landed ${S.landed} (${S.swung ? Math.round(100 * S.landed / S.swung) : 0}%), ${S.dmgDealt} damage dealt:  ` + Object.entries(S.swings).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join('  '));

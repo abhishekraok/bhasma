@@ -232,7 +232,13 @@ const pauseRoot = { onBack: resume, items: () => [
   { label: 'Quit level', act: () => pauseMenu.open(confirmScreen(pauseMenu, 'Quit level?', `You go back to the start menu. ${world.bossDead ? '' : lost()}`, 'Quit level', toTitle)) },
   { label: 'Quit to desktop', act: () => pauseMenu.open(confirmScreen(pauseMenu, 'Quit to desktop?', world.bossDead ? 'The game closes.' : lost(), 'Quit', quitGame)) },
 ] };
+// How the level felt, asked on its end screen and written into the play log (`npm run runs` shows it): the label the
+// log's measures of difficulty get fitted to. ◀ ▶ set it; nothing is saved until one is pressed.
+const FUN = ['not rated', 'dull', 'so-so', 'fine', 'good', 'great'];
+let fun = 0, endAt = 0;
 const endRoot = { items: () => [
+  { label: 'How fun was that?', value: () => fun ? `${'★'.repeat(fun)}<span style="opacity:.25">${'★'.repeat(5 - fun)}</span> ${FUN[fun]}` : FUN[0], act: () => endMenu.move(1),
+    step: (d) => { if (performance.now() - endAt < 800) return; fun = fun ? (fun - 1 + d + 5) % 5 + 1 : d > 0 ? 1 : 5; if (world.recorder) world.recorder.ev('rate', { fun }); } }, // (a stick still held from the fight must not rate it)
   { label: 'Go on', sub: NEXT ? `${NEXT.num} · ${NEXT.name}` : '', hidden: !NEXT, act: () => { KEEP.set('carry', { to: NEXT.id, level: player.level, tejas: player.tejas }); gotoLevel(NEXT); } },
   { label: 'Keep wandering', act: () => { hud.endEl.classList.add('hidden'); world.state = 'play'; input.menu = false; } },
   { label: 'Start menu', act: toTitle },
@@ -342,7 +348,7 @@ function bossSlain() {
   world.after(11, () => {
     const t = Math.round(world.stats.t), mm = Math.floor(t / 60), ss = String(t % 60).padStart(2, '0');
     hud.end([['time', `${mm}:${ss}`], ['deaths', world.stats.deaths], ['foes unmade', world.stats.kills], ['offerings', world.stats.offerings]], LV.end);
-    world.state = 'end'; input.menu = true; endMenu.root(endRoot);
+    world.state = 'end'; input.menu = true; endAt = performance.now(); endMenu.root(endRoot);
   });
 }
 
