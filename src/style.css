@@ -164,7 +164,7 @@ i.kb { border-radius: .3em; padding: 0 .5em; background: #24211e; border: 1.5px 
 #saytext { flex: 1; min-height: 150px; margin: 10px 0 12px; padding: 12px 14px; resize: none; background: rgba(0, 0, 0, .5); color: var(--cream); border: 1px solid rgba(227, 183, 101, .3); font: 19px/1.5 'Eczar', Georgia, serif; outline: none; user-select: text; -webkit-user-select: text; }
 #saytext:focus { border-color: rgba(227, 183, 101, .75); }
 .sayk { font-size: 15px; color: #cfc3ad; }
-#chip { position: absolute; left: 50%; top: 2.2vh; transform: translateX(-50%); font-size: 15px; padding: 4px 18px 3px; color: var(--ink); background: var(--gold); border-radius: 2px; opacity: 0; transition: opacity .8s; }
+#chip { position: absolute; right: 4.2vw; top: 1.6vh; font-size: 15px; padding: 4px 18px 3px; color: var(--ink); background: var(--gold); border-radius: 2px; opacity: 0; transition: opacity .8s; }
 #chip.on { opacity: .92; }
 .notes { margin: 0 auto; max-width: 720px; text-align: left; font-size: 15px; color: #cfc3ad; }
 .mbody .notes h4 { display: none; } /* the screen's own heading says it */

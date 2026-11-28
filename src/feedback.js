@@ -199,14 +199,17 @@ class Feedback {
       this.seen.set(n.id, n.status);
     }
     if (this.build == null) this.build = d.build;
-    else if (d.build !== this.build && d.build !== '0') { this.chip.textContent = 'A new build is ready · reload (F5) when it suits you'; this.chip.classList.add('on'); }
+    else if (d.build !== this.build && d.build !== '0' && d.build !== this.told) { // say it once, briefly; the pause menu keeps the reminder
+      this.told = d.build; this.chip.textContent = 'A new build is ready · reload (F5) when it suits you'; this.chip.classList.add('on');
+      clearTimeout(this.chipT); this.chipT = setTimeout(() => this.chip.classList.remove('on'), 9000);
+    }
     this.renderList();
   }
   renderList() {
     if (!this.list) return;
     const label = { new: 'waiting', working: 'being worked on', done: 'addressed', asked: 'question for you', skipped: 'not changed' };
     const rows = this.notes.slice(-5).reverse().map((n) => `<div class="n ${esc(n.status)}"><b>${+n.id.slice(3)}</b><span>${esc((n.text || '(voice only)').slice(0, 110))}${n.reply ? `<em>${esc(n.reply)}</em>` : ''}</span><i>${label[n.status] || esc(n.status)}</i></div>`).join('');
-    this.list.innerHTML = rows ? `<h4>Your notes</h4>${rows}` : '';
+    this.list.innerHTML = (this.told ? '<h4>A new build is ready · reload (F5)</h4>' : '') + (rows ? `<h4>Your notes</h4>${rows}` : '');
   }
 }
 

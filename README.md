@@ -167,7 +167,8 @@ two on one clock.
 `src/main.js` game flow · `levels.js` (the level table: world, spawns, text, arrival stats) · `level.js` (shared
 level machinery and level 1) · `level2.js` · `level3.js` · `data.js` (level 1 tables, also read by the Unreal export) ·
 `player.js` · `enemies.js` · `rig.js` + `anims.js` (procedural two-legged rig and clips) · `boar.js` (the four-legged
-rig, its poses, and the two boars; not in the Unreal export yet) ·
+rig, its poses, and the two boars; not in the Unreal export yet) · `organic.js` (the animals' skins: one mesh swept
+through a row of ovals, for torsos, legs, horns and trunks) ·
 `fx.js` (particles, post) · `camera.js` · `input.js` · `audio.js` · `hud.js` · `menu.js` (the start, pause and end menus' list widget; main.js builds the screens) · `feedback.js` (the note box, a plug-in;
 its inbox API is in `vite.config.js`) · `people.js` (the three people who sit at the fires and what they say, another plug-in) · `record.js` (the gameplay log, another plug-in; read with `tools/run-summary.mjs`) · `bot.js` (dev-only playtest bot and
 animation contact sheets, loaded with `?bot`).

@@ -3,6 +3,7 @@
 // is worked out each frame from what it is doing. Both share one rule the player has to learn: a boar that has
 // started to run cannot stop or turn much, and one that runs into something is dazed.
 import * as THREE from 'three';
+import { sweep, legSkin } from './organic.js';
 import { Enemy, Boss, EDEF, BOSSES, KLASS } from './enemies.js';
 import { mergeJointMeshes } from './rig.js';
 import { DEG, clamp, lerp, sat, smooth, damp, angDiff, turnToward, yawOf } from './util.js';
@@ -37,19 +38,18 @@ export class BoarRig {
 
     const G = (parent, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; };
     const root = this.root = new THREE.Group(), piv = this.piv = G(root), body = this.body = G(piv);
-    const ball = new THREE.SphereGeometry(1, 14, 10);
+    const ball = new THREE.SphereGeometry(1, 24, 16);
     const add = (parent, geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.scale.set(sx, sy, sz); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m; };
     const sph = (parent, mat, sx, sy, sz, x, y, z) => add(parent, ball, mat, x, y, z, 0, 0, 0, sx, sy, sz);
-    const cyl = (parent, mat, rt, rb, h, x, y, z, rx = 0, ry = 0, rz = 0, seg = 10) => add(parent, new THREE.CylinderGeometry(rt, rb, h, seg), mat, x, y, z, rx, ry, rz);
-    const cone = (parent, mat, r, h, x, y, z, rx = 0, ry = 0, rz = 0, seg = 6) => add(parent, new THREE.ConeGeometry(r, h, seg), mat, x, y, z, rx, ry, rz);
+    const cyl = (parent, mat, rt, rb, h, x, y, z, rx = 0, ry = 0, rz = 0, seg = 16) => add(parent, new THREE.CylinderGeometry(rt, rb, h, seg), mat, x, y, z, rx, ry, rz);
+    const cone = (parent, mat, r, h, x, y, z, rx = 0, ry = 0, rz = 0, seg = 10) => add(parent, new THREE.ConeGeometry(r, h, seg), mat, x, y, z, rx, ry, rz);
     const dome = (c, ry, cz, rz, z) => { const u = (z - cz) / rz; return u * u < 1 ? c + ry * Math.sqrt(1 - u * u) : 0; };
     const top = (z) => Math.max(dome(0.66, 0.27, -0.02, 0.5, z), dome(0.74, 0.31, 0.27, 0.3, z), dome(0.72, 0.24, 0.46, 0.2, z), dome(0.64, 0.25, -0.4, 0.26, z)); // the line of the back
 
     // ---- trunk: a deep chest and high shoulders, sloping to small hindquarters ----
-    sph(body, M.hide, 0.25, 0.27, 0.5, 0, 0.66, -0.02);
-    sph(body, M.hide, 0.25, 0.31, 0.3, 0, 0.74, 0.27);
-    sph(body, M.hide, 0.2, 0.24, 0.2, 0, 0.72, 0.46);
-    sph(body, M.hide, 0.225, 0.25, 0.26, 0, 0.64, -0.4);
+    // one skin from rump to neck (see organic.js): its top is the line of the back, each station [z, underside, half-width]
+    const skin = (parent, mat, stations, o) => add(parent, sweep(stations, o), mat, 0, 0, 0);
+    skin(body, M.hide, [[-0.63, 0.56, 0.1], [-0.5, 0.45, 0.19], [-0.36, 0.4, 0.225], [-0.16, 0.39, 0.245], [0.04, 0.39, 0.25], [0.24, 0.42, 0.255], [0.42, 0.48, 0.215], [0.56, 0.53, 0.18]].map(([z, under, w]) => [0, (top(z) + under) / 2, z, w, (top(z) - under) / 2]), { around: 24 });
     sph(body, M.hide2, 0.2, 0.14, 0.4, 0, 0.5, 0);
     for (let i = 0; i < 10; i++) { // the crest of bristles, tallest over the shoulders
       const u = i / 9, z = lerp(0.58, -0.3, u), k = Math.sin(Math.min(1, u * 1.5 + 0.22) * Math.PI), h = 0.08 + 0.13 * k;
@@ -61,7 +61,7 @@ export class BoarRig {
     // ---- head: a long wedge, small ears, tusks curving up from the lower jaw ----
     const head = this.head = G(body, 0, 0.72, 0.5); head.rotation.order = 'YXZ';
     sph(head, M.hide, 0.165, 0.185, 0.21, 0, 0, 0.13);
-    cyl(head, M.hide, 0.062, 0.128, 0.42, 0, -0.045, 0.42, Math.PI / 2 + 0.1);
+    skin(head, M.hide, [[0, -0.024, 0.2, 0.128, 0.135], [0, -0.045, 0.42, 0.095, 0.1], [0, -0.066, 0.63, 0.064, 0.064]], { around: 16, cap: [0.5, 0.3] }); // the long wedge of the snout
     sph(head, M.snout, 0.064, 0.064, 0.03, 0, -0.068, 0.635);
     for (const sx of [-1, 1]) {
       const ear = cone(head, M.hide2, 0.06, 0.16, sx * 0.13, 0.17, 0.03, -0.25, 0, -sx * 0.55, 5); ear.scale.z = 0.45;
@@ -69,7 +69,7 @@ export class BoarRig {
       add(head, new THREE.SphereGeometry(K.boss ? 0.022 : 0.019, 8, 6), this.eyeMat, sx * 0.108, 0.04, 0.275);
     }
     const jaw = this.jaw = G(head, 0, -0.1, 0.16), tk = K.tusk;
-    cyl(jaw, M.hide2, 0.04, 0.09, 0.4, 0, -0.03, 0.22, Math.PI / 2 + 0.04);
+    skin(jaw, M.hide2, [[0, -0.022, 0.02, 0.09, 0.07], [0, -0.03, 0.22, 0.065, 0.05], [0, -0.038, 0.42, 0.04, 0.035]], { around: 14, cap: [0.5, 0.4] });
     // a cone standing on `base` and leaning rx (forward) and rz (sideways); returns where its point is
     const spike = (parent, r, h, base, rx, rz) => { const ax = new V3(0, 1, 0).applyEuler(new THREE.Euler(rx, 0, rz)); cone(parent, M.bone, r, h, base.x + ax.x * h / 2, base.y + ax.y * h / 2, base.z + ax.z * h / 2, rx, 0, rz); return base.clone().addScaledVector(ax, h); };
     const tips = [];
@@ -93,10 +93,9 @@ export class BoarRig {
     // ---- legs: short, thin below the joint ----
     const leg = (x, z, front) => {
       const up = G(body, x, 0.5, z), lo = G(up, 0, -0.27, 0), hoof = G(lo, 0, -0.23, 0);
-      const g1 = new THREE.CylinderGeometry(front ? 0.085 : 0.1, 0.05, 0.27, 8); g1.translate(0, -0.135, 0); add(up, g1, M.hide, 0, 0, 0);
-      if (!front) sph(up, M.hide, 0.1, 0.15, 0.13, 0, -0.04, 0);
-      const g2 = new THREE.CylinderGeometry(0.045, 0.034, 0.2, 7); g2.translate(0, -0.1, 0); add(lo, g2, M.hide2, 0, 0, 0);
-      add(lo, new THREE.CylinderGeometry(0.036, 0.046, 0.05, 7), M.hoof, 0, -0.205, 0.005);
+      const sk = legSkin({ a: 0.27, b: 0.2, r: [0.085, 0.05, 0.045, 0.034], front }); // a swelling ham or forearm, thin below the joint
+      add(up, sk.up, M.hide, 0, 0, 0); add(lo, sk.lo, M.hide2, 0, 0, 0);
+      skin(lo, M.hoof, [[0, -0.186, 0.008, 0.04, 0.045], [0, -0.23, 0.012, 0.047, 0.055]], { around: 14, along: 2, cap: [0.3, 0] });
       return { up, lo, hoof };
     };
     this.legs = { fl: leg(0.15, this.zF, true), fr: leg(-0.15, this.zF, true), bl: leg(0.14, this.zR, false), br: leg(-0.14, this.zR, false) };

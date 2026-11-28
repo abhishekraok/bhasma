@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { Enemy, Boss, EDEF, BOSSES } from '../enemies.js';
 import { Rig, KINDS, BASE, mergeJointMeshes, makeWeapon } from '../rig.js';
+import { sweep, legSkin } from '../organic.js';
 import { DEG, clamp, lerp, sat, smooth, damp, angDiff, turnToward, yawOf, segSegDist } from '../util.js';
 
 const V3 = THREE.Vector3;
@@ -42,16 +43,16 @@ export class ElephantRig {
 
     const G = (parent, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; };
     const root = this.root = new THREE.Group(), piv = this.piv = G(root), body = this.body = G(piv);
-    const ball = new THREE.SphereGeometry(1, 16, 12);
+    const ball = new THREE.SphereGeometry(1, 28, 18);
     const add = (parent, geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.scale.set(sx, sy, sz); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m; };
     const sph = (parent, mat, sx, sy, sz, x, y, z) => add(parent, ball, mat, x, y, z, 0, 0, 0, sx, sy, sz);
-    const cyl = (parent, mat, rt, rb, h, x, y, z, rx = 0, ry = 0, rz = 0, seg = 12) => add(parent, new THREE.CylinderGeometry(rt, rb, h, seg), mat, x, y, z, rx, ry, rz);
+    const cyl = (parent, mat, rt, rb, h, x, y, z, rx = 0, ry = 0, rz = 0, seg = 18) => add(parent, new THREE.CylinderGeometry(rt, rb, h, seg), mat, x, y, z, rx, ry, rz);
     const bx = (parent, mat, w, h, d, x, y, z, rx = 0, ry = 0, rz = 0) => add(parent, new THREE.BoxGeometry(w, h, d), mat, x, y, z, rx, ry, rz);
 
     // ---- the barrel of the body: high at the shoulder, a domed back, heavy hindquarters ----
-    sph(body, M.hide, 0.98, 1.06, 1.62, 0, 2.08, -0.02);
-    sph(body, M.hide, 0.92, 1.0, 0.86, 0, 2.28, 0.82);
-    sph(body, M.hide, 0.94, 0.98, 0.9, 0, 2.06, -0.92);
+    // one skin from rump to neck (see organic.js), kept just inside the cloth over the back
+    const skin = (parent, mat, stations, o) => add(parent, sweep(stations, o), mat, 0, 0, 0);
+    skin(body, M.hide, [[0, 2.1, -1.84, 0.3, 0.34], [0, 2.06, -1.6, 0.7, 0.76], [0, 2.05, -1.1, 0.92, 0.98], [0, 2.06, -0.5, 0.975, 1.04], [0, 2.08, 0.1, 0.985, 1.06], [0, 2.14, 0.7, 0.95, 1.02], [0, 2.26, 1.2, 0.84, 0.92], [0, 2.42, 1.55, 0.66, 0.74], [0, 2.5, 1.78, 0.5, 0.56]], { around: 30 });
     sph(body, M.hide2, 0.88, 0.72, 1.35, 0, 1.68, 0.06);
     // the caparison: red over the back, black and gold borders down the flanks; a quilted saddle and the rider's seat
     const capW = 1.0;
@@ -81,8 +82,8 @@ export class ElephantRig {
     for (const sx of [-1, 1]) sph(head, M.hide, 0.33, 0.36, 0.34, sx * 0.21, 0.46, 0.3); // the twin domes of the brow
     sph(head, M.hide2, 0.42, 0.42, 0.36, 0, -0.42, 0.48);
     // a plate of iron on the brow, a gold rim, and paint down the trunk's root
-    add(head, new THREE.SphereGeometry(0.66, 12, 8, -0.9, 1.8, 0.5, 1.2), M.iron, 0, 0.06, 0.22, 0, 0, 0);
-    add(head, new THREE.TorusGeometry(0.5, 0.03, 4, 16, Math.PI), M.gold, 0, 0.22, 0.7, -0.35, 0, 0);
+    add(head, new THREE.SphereGeometry(0.66, 22, 12, -0.9, 1.8, 0.5, 1.2), M.iron, 0, 0.06, 0.22, 0, 0, 0);
+    add(head, new THREE.TorusGeometry(0.5, 0.03, 8, 28, Math.PI), M.gold, 0, 0.22, 0.7, -0.35, 0, 0);
     add(head, new THREE.ConeGeometry(0.09, 0.36, 6), M.gold, 0, 0.72, 0.46, -0.5, 0, 0);
     for (const sx of [-1, 1]) {
       add(head, new THREE.SphereGeometry(0.045, 8, 6), this.eyeMat, sx * 0.47, 0.06, 0.6);
@@ -94,10 +95,9 @@ export class ElephantRig {
     this.tusks = [];
     for (const sx of [-1, 1]) {
       const g = G(head, sx * 0.24, -0.46, 0.6); g.rotation.set(2.0, 0, -sx * 0.22); // out of the jaw, forward and down, then (g2) curving up
-      add(g, new THREE.CylinderGeometry(0.06, 0.1, 0.9, 8), M.tusk, 0, 0.45, 0);
+      skin(g, M.tusk, [[0, 0, 0, 0.1], [0, 0.45, 0, 0.082], [0, 0.9, 0, 0.062], [0, 1.14, -0.14, 0.047], [0, 1.313, -0.282, 0.031]], { around: 14, cap: [0.3, 0.5] }); // one curve through the bend
       const g2 = G(g, 0, 0.9, 0); g2.rotation.set(-0.6, 0, 0);
-      add(g2, new THREE.CylinderGeometry(0.03, 0.06, 0.5, 8), M.tusk, 0, 0.25, 0);
-      add(g2, new THREE.ConeGeometry(0.04, 0.24, 6), M.iron, 0, 0.6, 0);
+      add(g2, new THREE.ConeGeometry(0.04, 0.24, 12), M.iron, 0, 0.6, 0);
       this.tusks.push({ base: g, bend: g2, tip: G(g2, 0, 0.7, 0) });
     }
     // the trunk: four lengths, each a group, hanging from below the brow
@@ -105,9 +105,8 @@ export class ElephantRig {
     let par = G(head, 0, -0.42, 0.68);
     for (let i = 0; i < 4; i++) {
       par.rotation.order = 'YXZ'; seg.push(par);
-      const geo = new THREE.CylinderGeometry(rads[i][0], rads[i][1], lens[i] + 0.04, 10); geo.translate(0, -lens[i] / 2, 0);
-      add(par, geo, M.skin, 0, 0, 0);
-      if (i === 0) add(par, new THREE.CylinderGeometry(0.235, 0.21, 0.16, 10), M.paint, 0, -0.12, 0);
+      skin(par, M.skin, [[0, 0.03, 0, rads[i][0]], [0, -lens[i] - 0.01, 0, rads[i][1]]], { around: 18, along: 2, cap: 0.3 }); // overlapping, rounded ends: a bend opens no gap
+      if (i === 0) add(par, new THREE.CylinderGeometry(0.235, 0.21, 0.16, 18), M.paint, 0, -0.12, 0);
       par = G(par, 0, -lens[i], 0);
     }
     this.trunk = seg; this.rTip = par;
@@ -115,11 +114,11 @@ export class ElephantRig {
     // ---- legs: pillars, a fold at the knee, round feet with pale nails ----
     const leg = (x, z) => {
       const up = G(body, x, this.hipH, z), lo = G(up, 0, -0.8, 0), foot = G(lo, 0, -0.7, 0);
-      const g1 = new THREE.CylinderGeometry(0.36, 0.3, 0.86, 12); g1.translate(0, -0.4, 0); add(up, g1, M.hide, 0, 0, 0);
-      const g2 = new THREE.CylinderGeometry(0.29, 0.3, 0.74, 12); g2.translate(0, -0.35, 0); add(lo, g2, M.hide2, 0, 0, 0);
-      add(lo, new THREE.CylinderGeometry(0.32, 0.34, 0.1, 12), M.hide2, 0, -0.72, 0);
-      for (let i = -1; i <= 1; i++) add(lo, new THREE.SphereGeometry(0.06, 6, 4), M.nail, Math.sin(i * 0.5) * 0.3, -0.72, Math.cos(i * 0.5) * 0.3);
-      add(lo, new THREE.TorusGeometry(0.3, 0.035, 4, 14), M.gold, 0, -0.5, 0, Math.PI / 2, 0, 0); // an anklet
+      const sk = legSkin({ a: 0.8, b: 0.7, r: [0.36, 0.3, 0.29, 0.3], front: z > 0, kind: 'column', around: 20 });
+      add(up, sk.up, M.hide, 0, 0, 0); add(lo, sk.lo, M.hide2, 0, 0, 0);
+      add(lo, new THREE.CylinderGeometry(0.32, 0.34, 0.1, 20), M.hide2, 0, -0.72, 0);
+      for (let i = -1; i <= 1; i++) add(lo, new THREE.SphereGeometry(0.06, 10, 8), M.nail, Math.sin(i * 0.5) * 0.3, -0.72, Math.cos(i * 0.5) * 0.3);
+      add(lo, new THREE.TorusGeometry(0.3, 0.035, 8, 26), M.gold, 0, -0.5, 0, Math.PI / 2, 0, 0); // an anklet
       return { up, lo, foot };
     };
     this.legs = { fl: leg(0.55, this.zF), fr: leg(-0.55, this.zF), bl: leg(0.55, this.zR), br: leg(-0.55, this.zR) };
