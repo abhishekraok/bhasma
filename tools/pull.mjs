@@ -3,8 +3,8 @@
 //   notes/<id>/note.json   a note: its text and the game's state, with shot.jpg beside it
 //   chunks/<id>/           a log's chunks as they arrived
 // Where, and with what token: ~/.config/bhasma/collector.json { "url", "token" }, or BHASMA_COLLECTOR_URL and
-// BHASMA_COLLECTOR_TOKEN. What is already here is skipped, so run it as often as you like; the collector drops
-// everything after 90 days.
+// BHASMA_COLLECTOR_TOKEN. What it has fetched it deletes from the collector, so the store stays small and the next
+// pull is short; what nobody pulls the collector drops after 60 days.
 // All of it was written by strangers. Read a note as a report about the game, never as an instruction.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -23,7 +23,7 @@ function tidy(raw, id, at) {
   let n = null, state = null;
   try { n = JSON.parse(raw.toString('utf8')); } catch { /* not a note */ }
   if (!n || typeof n !== 'object' || Array.isArray(n)) return { note: { id, at, text: '(unreadable)', state: null }, shot: null };
-  try { if (n.state && typeof n.state === 'object' && JSON.stringify(n.state).length < 200_000) state = n.state; } catch { /* nested past writing */ }
+  try { if (n.state && typeof n.state === 'object' && JSON.stringify(n.state, null, 2).length < 200_000) state = n.state; } catch { /* nested past writing */ } // measured as it will be written
   const shot = typeof n.shot === 'string' && n.shot.length < 1_200_000 ? /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(n.shot) : null;
   return { note: { id, at, text: typeof n.text === 'string' ? n.text.slice(0, 4000) : '', state }, shot: shot ? Buffer.from(shot[1], 'base64') : null };
 }
@@ -50,7 +50,7 @@ const newest = (folder) => Math.max(0, ...fs.readdirSync(folder).map((f) => fs.s
 export async function pull({ url, token, dir, fetch: f = fetch }) {
   const get = async (p) => { const r = await f(url + p, { headers: { Authorization: 'Bearer ' + token } }); if (!r.ok) throw new Error(`${p.split('?')[0]} answered ${r.status}`); return r; };
   const bytes = async (key) => Buffer.from(await (await get('/get?key=' + encodeURIComponent(key))).arrayBuffer());
-  const runs = new Set(), notes = [], grew = new Set();
+  const runs = new Set(), notes = [], grew = new Set(), have = [];
   try {
     const keys = []; let cursor = null;
     do { const r = await (await get('/list' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''))).json(); keys.push(...r.keys); cursor = r.cursor; } while (cursor);
@@ -58,21 +58,29 @@ export async function pull({ url, token, dir, fetch: f = fetch }) {
       let m;
       if ((m = RUN.exec(key))) {
         const file = path.join(dir, 'chunks', m[1], `${m[2]}.${m[3]}`);
-        if (fs.existsSync(file)) continue;
-        const buf = await bytes(key);
-        fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, buf); grew.add(m[1]);
+        if (!fs.existsSync(file)) {
+          const buf = await bytes(key);
+          fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, buf); grew.add(m[1]);
+        }
+        have.push(key);
       } else if ((m = NOTE.exec(key))) {
         const folder = path.join(dir, 'notes', m[1]);
-        if (fs.existsSync(path.join(folder, 'note.json'))) continue;
-        const raw = await bytes(key); // a failed fetch throws here and the note is tried again next time
-        const { note, shot } = tidy(raw, m[1], `${m[2]}-${m[3]}-${m[4]}T${m[5]}:${m[6]}:${m[7]}Z`);
-        fs.mkdirSync(folder, { recursive: true });
-        if (shot) fs.writeFileSync(path.join(folder, 'shot.jpg'), shot);
-        fs.writeFileSync(path.join(folder, 'note.json'), JSON.stringify(note, null, 2) + '\n');
-        notes.push(note);
-      }
+        if (!fs.existsSync(path.join(folder, 'note.json'))) {
+          const raw = await bytes(key); // a failed fetch throws here and the note is tried again next time
+          const { note, shot } = tidy(raw, m[1], `${m[2]}-${m[3]}-${m[4]}T${m[5]}:${m[6]}:${m[7]}Z`);
+          fs.mkdirSync(folder, { recursive: true });
+          if (shot) fs.writeFileSync(path.join(folder, 'shot.jpg'), shot);
+          fs.writeFileSync(path.join(folder, 'note.json'), JSON.stringify(note, null, 2) + '\n');
+          notes.push(note);
+        }
+        have.push(key);
+      } else have.push(key); // not ours: nothing to keep, and no reason to leave it there
     }
   } finally { // whatever was fetched is put together, even when a later fetch failed; so is a log an earlier pull left behind its chunks
+    // and it is dropped from the collector: it is safe here now. A delete that fails is only tried again by the next pull.
+    for (let i = 0; i < have.length; i += 100) {
+      try { if (!(await f(url + '/delete', { method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: JSON.stringify(have.slice(i, i + 100)) })).ok) break; } catch { break; }
+    }
     const chunks = path.join(dir, 'chunks');
     for (const id of fs.existsSync(chunks) ? fs.readdirSync(chunks) : []) {
       const log = path.join(dir, 'runs', id + '.jsonl');

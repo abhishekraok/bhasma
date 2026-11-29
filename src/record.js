@@ -24,16 +24,22 @@ export class Recorder {
     this.w = world; this.manual = manual; this.lines = []; this.nextS = 0; this.lastFlush = performance.now(); this.started = false; this.last = new Map();
     this.sentLines = 0; this.sentBytes = 0; this.failed = 0; this.prev = {};
     const d = new Date(), z = (n) => String(n).padStart(2, '0');
-    this.id = `run-${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}-L${world.LV ? world.LV.id : 1}`;
-    if (COLLECTOR) this.id += '-' + Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join(''); // many players, one collector
-    this.seq = 0; this.far = !!COLLECTOR && typeof CompressionStream === 'function'; // far: the log goes to the collector, not to a server of our own
-    this.waiting = []; this.held = false; // chunks not yet known to have arrived; held: the player is not sharing, so nothing is recorded
+    this.base = `run-${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}-L${world.LV ? world.LV.id : 1}`;
+    this.far = !!COLLECTOR; // far: the log goes to the collector, not to a server of our own
+    this.held = false; // held: the player is not sharing, so nothing is recorded
+    this._name();
     this._hook();
     if (manual) return;
     const loop = () => { requestAnimationFrame(loop); this.tick(); };
     requestAnimationFrame(loop);
     addEventListener('pagehide', () => this.flush(true));
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') this.flush(true); });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') this.flush(!this.far); }); // far: a hidden tab can still send properly and hear the answer
+  }
+  // A run's name, and for the collector a fresh one each time: many players send there, and a log that starts again
+  // after sharing was off is a new log.
+  _name() {
+    this.id = this.far ? this.base + '-' + Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('') : this.base;
+    this.seq = 0; this.waiting = []; // chunks not yet known to have arrived
   }
   ev(e, o) { if (this.started && !this.held) this.lines.push(JSON.stringify(Object.assign({ k: 'e', t: r2(this.w.real), e }, o))); }
 
@@ -82,7 +88,7 @@ export class Recorder {
     if (!this.started) {
       if (w.state !== 'play') return;
       this.started = true; this.held = false; this._start();
-    } else if (this.held) { this.held = false; this.last.clear(); this._start(); } // sharing is back on: a new header, and nothing from before it
+    } else if (this.held) { this.held = false; this.last.clear(); this._name(); this._start(); } // sharing is back on: a new log, with nothing from before it
     this._watch();
     if (w.state === 'play' && w.real >= this.nextS) { this.nextS = Math.max(this.nextS + 1 / HZ, w.real - 0.5 / HZ); this._sample(); }
     if (!this.manual && performance.now() - this.lastFlush > (this.far ? FAR_FLUSH_S : FLUSH_S) * 1000) this.flush(false);
@@ -139,8 +145,9 @@ export class Recorder {
     const url = (c) => `${COLLECTOR}/run?id=${this.id}&n=${c.n}`;
     const stop = () => { this.off = true; this.lines.length = 0; this.waiting.length = 0; };
     const done = (c) => { const i = this.waiting.indexOf(c); if (i < 0) return; this.waiting.splice(i, 1); this.sentLines += c.count; this.sentBytes += c.body.length; this.failed = 0; };
-    if (last) { // the page is going away and cannot wait for gzip: what has not left yet goes as it is
-      for (const c of this.waiting.filter((c) => !c.gone)) if (navigator.sendBeacon && navigator.sendBeacon(url(c) + '&raw=1', c.body)) done(c);
+    if (last) { // the page is going away and cannot wait for gzip: what has not left yet goes as it is. A beacon is
+      // never answered, so the chunk also stays here: a page that lives on after all sends it again under the same number.
+      for (const c of this.waiting.filter((c) => !c.gone)) if (navigator.sendBeacon) navigator.sendBeacon(url(c) + '&raw=1', c.body);
       return;
     }
     return Promise.all(this.waiting.filter((c) => !c.busy).map((c) => {
@@ -156,6 +163,7 @@ export class Recorder {
 (function install() {
   const q = new URLSearchParams(location.search);
   if (q.has('norecord')) return;
+  if (COLLECTOR && typeof CompressionStream !== 'function') return; // the published game on a browser that cannot gzip: no log at all
   if (!q.has('record') && (q.has('bot') || q.has('demo') || q.has('skip') || q.has('export'))) return;
   if (window.__g && window.__g.player && window.__g.enemies.length) { window.__g.recorder = new Recorder(window.__g); return; }
   setTimeout(install, 100);

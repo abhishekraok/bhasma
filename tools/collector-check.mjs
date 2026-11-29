@@ -11,6 +11,7 @@ import { pull } from './pull.mjs';
 const store = new Map(); let full = false;
 const DATA = {
   async put(k, v) { if (full) throw new Error('daily limit'); store.set(k, Buffer.from(v)); },
+  async delete(k) { store.delete(k); },
   async get(k) { const v = store.get(k); return v ? v.buffer.slice(v.byteOffset, v.byteOffset + v.byteLength) : null; },
   async list({ cursor } = {}) { const all = [...store.keys()].sort(), at = +cursor || 0; return { keys: all.slice(at, at + 2).map((name) => ({ name })), list_complete: at + 2 >= all.length, cursor: String(at + 2) }; }, // two at a time: pull must page
 };
@@ -47,6 +48,8 @@ assert.equal((await call('/list')).status, 401, 'no token');
 assert.equal((await call('/list', { headers: { Authorization: 'Bearer wrong' } })).status, 401, 'wrong token');
 assert.equal((await call('/list', { headers: { Authorization: 'Bearer ' } }, { ...env, PULL_TOKEN: '' })).status, 401, 'no token set: nobody reads');
 assert.equal((await call('/get?key=' + encodeURIComponent([...store.keys()][0]), { headers: { Origin: GAME } })).status, 401, 'the game itself cannot read');
+assert.equal((await call('/delete', { method: 'POST', body: JSON.stringify([...store.keys()]), headers: { Origin: GAME } })).status, 401, 'nor delete');
+assert.equal(store.size, 5);
 
 // pull: files appear, a second pull fetches nothing, junk names no file
 store.set('run/../../outside/0000.gz', Buffer.from('x')); store.set('weird', Buffer.from('x'));
@@ -62,6 +65,7 @@ try {
   assert.equal(fs.readFileSync(path.join(dir, 'notes', good.id, 'shot.jpg'), 'utf8'), 'jpeg');
   assert.ok(a.notes.some((n) => n.text === '(unreadable)'));
   assert.ok(!fs.existsSync(path.join(dir, '..', 'outside')) && !fs.existsSync(path.join(dir, 'outside')), 'a made-up key wrote nothing outside');
+  assert.equal(store.size, 0, 'what was pulled is gone from the collector, and so is the junk');
   const b = await pull({ url: U, token: TOKEN, dir, fetch: viaWorker });
   assert.equal(b.runs.size + b.notes.length, 0, 'a second pull has nothing new');
   await assert.rejects(pull({ url: U, token: 'wrong', dir, fetch: viaWorker }), /401/);
@@ -86,8 +90,10 @@ try {
   await post('/note', JSON.stringify({ text: 'still here', state: { level: '\u001b[2J' } }));
   const d = await pull({ url: U, token: TOKEN, dir, fetch: viaWorker });
   assert.equal(d.notes.length, 2); assert.ok(d.notes.some((n) => n.text === 'still here'));
+  assert.equal(store.size, 0);
+  for (const n of fs.readdirSync(path.join(dir, 'notes'))) assert.ok(fs.statSync(path.join(dir, 'notes', n, 'note.json')).size < 300_000, 'no note grew on the way to disk');
 } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 
 // the store refusing (the free plan's daily writes are spent) is an answer, not a crash
 full = true; assert.equal((await post('/note', '{"text":"late"}')).status, 503);
-console.log('collector: origins, limits, token, a note and a three-chunk log through pull all passed.');
+console.log('collector: origins, limits, the token, and notes and logs through pull (interrupted, hostile and repeated) all passed.');

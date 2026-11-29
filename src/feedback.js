@@ -81,12 +81,12 @@ class Feedback {
   }
   shot(lines) { // the frame as seen, at most 1600 px wide, with the HUD's numbers written in the corner
     this.w.fx.render();
-    const sw = this.gl.width, sh = this.gl.height, w = Math.min(1600, sw), h = Math.round(w * sh / sw);
+    const sw = this.gl.width, sh = this.gl.height, w = Math.min(this.far ? 1280 : 1600, sw), h = Math.round(w * sh / sw); // smaller when it is uploaded
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     const x = c.getContext('2d'); x.drawImage(this.gl, 0, 0, w, h);
     const fs = Math.max(11, Math.round(h / 54)); x.font = `${fs}px monospace`; x.textBaseline = 'top';
     lines.forEach((line, i) => { const y = 8 + i * (fs + 6); x.fillStyle = 'rgba(0,0,0,.6)'; x.fillRect(6, y - 3, x.measureText(line).width + 12, fs + 5); x.fillStyle = '#ffe9b0'; x.fillText(line, 12, y); });
-    return c.toDataURL('image/jpeg', 0.86);
+    return c.toDataURL('image/jpeg', this.far ? 0.8 : 0.86);
   }
 
   // ---- open / send / cancel ----
