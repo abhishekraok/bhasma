@@ -22,6 +22,12 @@ function commit() {
 function buildId() { // changes whenever a new build is published
   try { return String(Math.round(fs.statSync(path.join(ROOT, 'dist', 'index.html')).mtimeMs)); } catch { return '0'; }
 }
+// An agent waiting on the inbox touches feedback/listening every few seconds (DEVELOPMENT.md, Feedback loop). One that
+// is busy with a note has stopped waiting, so a note marked working counts as well.
+function listening(notes) {
+  try { if (Date.now() - fs.statSync(path.join(INBOX, 'listening')).mtimeMs < 45000) return true; } catch { /* nobody has listened yet */ }
+  return notes.some((n) => n.status === 'working');
+}
 function listNotes() {
   if (!fs.existsSync(INBOX)) return [];
   const out = [];
@@ -90,13 +96,13 @@ function feedbackApi() {
       return;
     }
     if (url !== '/api/feedback') return next();
-    if (req.method === 'GET') return json(200, { notes: listNotes().slice(-12), build: buildId() });
+    if (req.method === 'GET') { const notes = listNotes(); return json(200, { notes: notes.slice(-12), build: buildId(), listening: listening(notes) }); }
     if (req.method !== 'POST') return json(405, { error: 'method' });
     const chunks = []; let size = 0, dead = false;
     req.on('data', (c) => { size += c.length; if (size > MAX_BODY) { dead = true; json(413, { error: 'too large' }); req.destroy(); } else chunks.push(c); });
     req.on('end', () => {
       if (dead) return;
-      try { json(200, { ok: true, id: saveNote(JSON.parse(Buffer.concat(chunks).toString('utf8'))) }); } catch (e) { json(400, { error: String(e && e.message || e) }); }
+      try { json(200, { ok: true, id: saveNote(JSON.parse(Buffer.concat(chunks).toString('utf8'))), listening: listening(listNotes()) }); } catch (e) { json(400, { error: String(e && e.message || e) }); }
     });
   };
   return { name: 'bhasma-feedback', configureServer(s) { s.middlewares.use(handle); }, configurePreviewServer(s) { s.middlewares.use(handle); } };

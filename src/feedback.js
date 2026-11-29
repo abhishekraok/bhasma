@@ -167,8 +167,8 @@ class Feedback {
     if (audio) { body.audio = await blobToBase64(audio.blob); body.audioType = audio.blob.type; }
     this.busy = false; this._close();
     let id = null;
-    try { const r = await fetch('/api/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); id = (await r.json()).id; } catch { /* reported below */ }
-    if (id) { this.seen.set(id, 'new'); this.w.hud.hint(`Note ${+id.slice(3)} saved${text ? '' : ' (voice only: no words were heard)'}. Keep playing.`, 5); this.poll(); }
+    try { const r = await (await fetch('/api/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json(); id = r.id; this.listening = !!r.listening; } catch { /* reported below */ }
+    if (id) { this.seen.set(id, 'new'); this.w.hud.hint(`Note ${+id.slice(3)} saved${text ? '' : ' (voice only: no words were heard)'}. ${this.listening ? 'Keep playing.' : 'No agent is listening, so it will wait.'}`, this.listening ? 5 : 7); this.poll(); }
     else this.w.hud.hint('The note could not be saved. Is the game running from its own server (npm start)?', 8);
     this.lastId = id;
   }
@@ -192,7 +192,7 @@ class Feedback {
     if (r.status === 404 || r.status === 405) { this.off = true; document.body.classList.add('nonotes'); return; }
     if (!r.ok) return;
     try { d = await r.json(); } catch { this.off = true; document.body.classList.add('nonotes'); return; }
-    this.notes = d.notes || [];
+    this.notes = d.notes || []; this.listening = !!d.listening;
     for (const n of this.notes) {
       const was = this.seen.get(n.id);
       if (was && was !== n.status && (n.status === 'done' || n.status === 'asked' || n.status === 'skipped')) this.w.hud.hint(`${n.status === 'done' ? '✓' : '•'} Note ${+n.id.slice(3)}: ${esc(n.reply || n.status)}`, 10);
@@ -209,7 +209,8 @@ class Feedback {
     if (!this.list) return;
     const label = { new: 'waiting', working: 'being worked on', done: 'addressed', asked: 'question for you', skipped: 'not changed' };
     const rows = this.notes.slice(-5).reverse().map((n) => `<div class="n ${esc(n.status)}"><b>${+n.id.slice(3)}</b><span>${esc((n.text || '(voice only)').slice(0, 110))}${n.reply ? `<em>${esc(n.reply)}</em>` : ''}</span><i>${label[n.status] || esc(n.status)}</i></div>`).join('');
-    this.list.innerHTML = (this.told ? '<h4>A new build is ready · reload (F5)</h4>' : '') + (rows ? `<h4>Your notes</h4>${rows}` : '');
+    const who = this.listening ? '<p class="on">An agent is listening: a new note is picked up within seconds.</p>' : '<p>No agent is listening. Notes are saved and wait for one.</p>';
+    this.list.innerHTML = (this.told ? '<p class="on">A new build is ready · reload (F5)</p>' : '') + who + (rows ? `<h4>Your notes</h4>${rows}` : '');
   }
 }
 

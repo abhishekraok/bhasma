@@ -162,6 +162,7 @@ i.kb { border-radius: .3em; padding: 0 .5em; background: #24211e; border: 1.5px 
 .notes { margin: 0 auto; max-width: 720px; text-align: left; font-size: 15px; color: #cfc3ad; }
 .mbody .notes h4 { display: none; } /* the screen's own heading says it */
 .notes h4 { font-family: 'Rozha One', serif; font-weight: 400; font-size: 17px; letter-spacing: .12em; text-transform: uppercase; color: var(--gold); margin: 0 0 6px; }
+.notes p { margin: 0 0 8px; font-size: 14px; color: #ffd04a; } .notes p.on { color: #9fd47f; } /* a new build, and whether an agent is listening */
 .notes .n { display: flex; gap: 12px; align-items: baseline; padding: 3px 0; border-bottom: 1px solid rgba(227, 183, 101, .14); }
 .notes .n b { font-family: 'Rozha One', serif; font-weight: 400; color: var(--gold); min-width: 1.6em; }
 .notes .n span { flex: 1; min-width: 0; }

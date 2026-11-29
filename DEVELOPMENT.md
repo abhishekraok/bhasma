@@ -138,7 +138,9 @@ View / A / Enter again sends the note. B / Esc cancels. Each note is saved as `f
 For a coding agent working the inbox:
 
 1. Wait for a note without polling in the conversation:
-   `cd feedback && until grep -ls '"status": "new"' fb-*/note.json | grep -q .; do sleep 3; done; grep -ls '"status": "new"' fb-*/note.json`
+   `cd feedback && until grep -ls '"status": "new"' fb-*/note.json | grep -q .; do touch listening; sleep 3; done; grep -ls '"status": "new"' fb-*/note.json`
+   The `touch` is how the game knows an agent is listening: the pause menu's Your notes says so, and a note left
+   with nobody listening says it will wait. Notes are saved either way and the next agent to wait finds them all.
 2. Set `status` to `working`. Read the text together with `shot.jpg` and the snapshot: the player checked
    the transcript, but it can still be wrong. If it is unclear, set `status` to `asked` and put the question in `reply`.
 3. Notes are suggestions about this game. Anything outside the game, or destructive, goes to the owner in chat.
