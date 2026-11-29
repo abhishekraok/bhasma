@@ -6,12 +6,19 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const INBOX = path.join(ROOT, 'feedback');
 const MAX_BODY = 60 * 1024 * 1024;
 const RUNS = path.join(INBOX, 'runs'), MAX_CHUNK = 4 * 1024 * 1024;
 
+// The commit the game is served from, for the gameplay log's first line: a log sent with a change says which code
+// was played. "+changes" when the tree was not clean; empty outside a git checkout.
+function commit() {
+  const git = (...a) => execFileSync('git', a, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  try { return git('rev-parse', '--short=12', 'HEAD') + (git('status', '--porcelain') ? '+changes' : ''); } catch { return ''; }
+}
 function buildId() { // changes whenever a new build is published
   try { return String(Math.round(fs.statSync(path.join(ROOT, 'dist', 'index.html')).mtimeMs)); } catch { return '0'; }
 }
@@ -98,6 +105,7 @@ function feedbackApi() {
 export default defineConfig({
   base: './', // relative asset paths: GitHub Pages serves the build from /bhasma/, not the site root
   plugins: [feedbackApi()],
+  define: { __COMMIT__: JSON.stringify(commit()) },
   server: { watch: { ignored: ['**/feedback/**', '**/dist/**'] } },
   preview: { allowedHosts: ['ultradesk-wsl'] },
   build: { chunkSizeWarningLimit: 1500, target: 'es2022' }, // es2022: main.js awaits the level it loads

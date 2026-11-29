@@ -4,7 +4,8 @@
 // local server in chunks and is saved as feedback/runs/<id>.jsonl, one JSON object per line. It never leaves this machine.
 //
 // Lines (t is seconds since the page loaded, the game's own clock):
-//   {k:'start', ...}  once: level, enemy list (index = `i` everywhere else), shrines, player stats
+//   {k:'start', ...}  once: level, the commit the game was built from ("+changes" if the tree was not clean; set by
+//        vite.config.js), enemy list (index = `i` everywhere else), shrines, player stats
 //   {k:'s', t, p:[x,y,z,yaw], st, hp, sm, c:[camYaw,camPitch], f, lk, e:[[i,x,y,z,yaw,state,hp],...]}   a sample
 //        st: player state ('attack:light2'), sm: stamina, f: 1 sprinting | 2 guarding | 4 dead, lk: locked enemy or -1,
 //        e: enemies within 26 m that changed since their last sample (an idle one is written once)
@@ -83,7 +84,7 @@ export class Recorder {
     this.nextS = w.real;
     this.lines.push(JSON.stringify({
       k: 'start', v: 1, id: this.id, at: new Date().toISOString(), t: r2(w.real), level: w.LV ? w.LV.id : 1, name: w.LV ? w.LV.name : '', zones: w.LV ? w.LV.zones : null, zone: w.level.zone(p.pos.z),
-      url: location.search, device: w.input.device, view: [innerWidth, innerHeight], hz: HZ, bot: !!w.input.virtual,
+      commit: typeof __COMMIT__ === 'string' ? __COMMIT__ : '', url: location.search, device: w.input.device, view: [innerWidth, innerHeight], hz: HZ, bot: !!w.input.virtual,
       player: { hp: p.maxHp, stamina: p.maxStam, level: p.level, tirtha: p.somaMax },
       enemies: w.enemies.map((e) => [e.kind, r1(e.spawn.x), r1(e.spawn.z), e.def.hp]),
       shrines: w.level.shrines.map((s) => [s.id, r1(s.pos.x), r1(s.pos.z)]),
