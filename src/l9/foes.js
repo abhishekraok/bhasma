@@ -8,7 +8,8 @@ import { Enemy, Boss, EDEF, BOSSES, KLASS } from '../enemies.js';
 import { Rig, KINDS, mergeJointMeshes, ball, box, at, std } from '../rig.js';
 import { EC, EB, clip, R, P, stag, death } from '../anims.js';
 import { pleatGeometry } from '../body.js';
-import { clamp, sat, smooth, angDiff, turnToward, yawOf } from '../util.js';
+import { visualRandom, clamp, sat, smooth, angDiff, turnToward, yawOf } from '../util.js';
+import { asceticFace, asceticMantle, wraithHead, wraithWrap } from './sculpt.js';
 import { DUST } from './world.js';
 const STORM = { r: 0.075, g: 0.05, b: 0.032 }; // his whirlwinds: dark columns against the pale pan
 
@@ -19,32 +20,25 @@ const _a = new V3(), _b = new V3(), _d = new V3();
 KINDS.durgama = {
   scale: 2.0, limb: 1.0, torso: 1.06, shoulder: 1.2, arm: 1.1, leg: 1.02, hunch: 4,
   skin: 0x6e6458, cloth: 0x9a6428, cloth2: 0x4e1a0e, gold: 0xc9a04a, steel: 0x8a7a60, hair: 0x15100c, eye: 0xffb860,
-  weapon: 'none', shield: null, head: 'none', boss: true,
+  weapon: 'none', shield: null, head: 'none', boss: true, dhoti: 0.98, look: { head: asceticFace, costume: dressDurgama },
 };
 KINDS.dhuli = {
   scale: 1.02, limb: 0.74, torso: 0.84, shoulder: 0.96, arm: 1.22, leg: 0.95, hunch: 24,
   skin: 0x8c7456, cloth: 0x5c4430, cloth2: 0x42301e, gold: 0x6a5a3a, steel: 0x6d5a4d, hair: 0x2e2218, eye: 0xffd27a,
-  weapon: 'claws', shield: null, head: 'wild', claws: true,
+  weapon: 'claws', shield: null, head: 'wild', claws: true, ragged: true, look: { head: wraithHead, costume: wraithWrap },
 };
 
 // An ascetic who became a king: ash on the brow and the body, a tall crown, a long beard, a cape of dust-ochre,
 // and a staff topped with a gold water-pot that has nothing in it.
 function dressDurgama(rig) {
-  const M = rig.M, wood = std(0x4a3424, { roughness: 0.75 }), ash = std(0xd8d2c6, { roughness: 1 }), bead = std(0x4a2a1a, { roughness: 0.6 });
-  rig.mats.push(wood, ash, bead);
+  asceticMantle(rig);
+  const M = rig.M, bead = std(0x4a2a1a, { roughness: 0.6 });
+  rig.mats.push(bead);
   const add = (parent, m, x, y, z, rx = 0, ry = 0, rz = 0) => { at(m, x, y, z, rx, ry, rz); m.castShadow = true; parent.add(m); return m; };
   const head = rig.head;
-  // the crown: tiers narrowing to a spike, and a rayed disc behind it in the manner of the old kings
-  let y = 0.19;
-  for (const [rr, hh] of [[0.128, 0.075], [0.112, 0.08], [0.095, 0.08], [0.078, 0.08], [0.06, 0.075]]) { add(head, new THREE.Mesh(new THREE.CylinderGeometry(rr * 0.86, rr, hh, 10), M.gold), 0, y + hh / 2, -0.01); y += hh; }
-  add(head, new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.24, 6), M.gold), 0, y + 0.12, -0.01);
-  add(head, new THREE.Mesh(new THREE.TorusGeometry(0.126, 0.014, 5, 16), M.cloth2), 0, 0.2, -0.01, Math.PI / 2);
+  // Open rays leave the dark bindings of the crown visible.
   for (let i = 0; i < 12; i++) { const a = -1.2 + i * (2.4 / 11); add(head, box(0.02, 0.26, 0.01, M.gold), Math.sin(a) * 0.26, 0.3 + Math.cos(a) * 0.26, -0.12, 0, 0, -a); }
   add(head, new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.012, 4, 20, Math.PI * 0.8), M.gold), 0, 0.3, -0.12, 0, 0, Math.PI * 0.1);
-  // three lines of ash across the brow, as the penitent wear them
-  for (const fy of [0.155, 0.172, 0.189]) add(head, box(0.1, 0.007, 0.012, ash), 0, fy, 0.106);
-  // beard and hair
-  add(head, new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.26, 7), M.hair), 0, -0.04, 0.07, Math.PI - 0.25);
   add(head, new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.5, 7), M.hair), 0, -0.02, -0.1, Math.PI + 0.3);
   for (const sx of [-1, 1]) add(head, new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.012, 10), M.gold), sx * 0.118, 0.07, 0, 0, 0, Math.PI / 2);
   // beads of a penitent over the chest
@@ -55,17 +49,23 @@ function dressDurgama(rig) {
   add(rig.hips, new THREE.Mesh(pleatGeometry(0.24 * T, 0.8, 5, 1.5), M.cloth), 0, 0.06, -0.15 * T, 0.07, Math.PI);
   for (const sx of [-1, 1]) add(rig.hips, new THREE.Mesh(pleatGeometry(0.12 * T, 0.7, 3, 1.4), M.cloth), sx * 0.16 * T, 0.06, 0, 0, sx * Math.PI / 2);
   add(rig.chest, new THREE.Mesh(pleatGeometry(0.44, 1.15, 6, 1.7), M.cloth), 0, 0.44, -0.13, 0.12, Math.PI);
+}
+
+function armDurgama(rig) {
+  const M = rig.M, wood = std(0x4a3424, { roughness: 0.75 });
+  rig.mats.push(wood);
+  const add = (parent, m, x, y, z, rx = 0, ry = 0, rz = 0) => { at(m, x, y, z, rx, ry, rz); m.castShadow = true; parent.add(m); return m; };
   // the staff: a long dark shaft bound in gold, its head a water-pot
   const S = rig.weapon;
   add(S, new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.027, 1.92, 7), wood), 0, 0, 0.2, Math.PI / 2);
   for (const z of [-0.62, 0.0, 0.55, 1.02]) add(S, new THREE.Mesh(new THREE.CylinderGeometry(0.031, 0.031, 0.04, 8), M.gold), 0, 0, z, Math.PI / 2);
   add(S, new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.1, 6), M.gold), 0, 0, -0.81, -Math.PI / 2);
-  const pot = new THREE.LatheGeometry([[0.001, 0], [0.04, 0.0], [0.085, 0.06], [0.1, 0.12], [0.08, 0.19], [0.045, 0.22], [0.06, 0.25], [0.001, 0.25]].map((p) => new THREE.Vector2(p[0], p[1])), 12);
+  const pot = new THREE.LatheGeometry([[0.001, 0], [0.04, 0.0], [0.085, 0.06], [0.1, 0.12], [0.08, 0.19], [0.045, 0.22], [0.067, 0.25], [0.05, 0.25], [0.042, 0.20], [0.001, 0.135]].map((p) => new THREE.Vector2(p[0], p[1])), 12);
   add(S, new THREE.Mesh(pot, M.gold), 0, 0, 1.13, Math.PI / 2);
   for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; add(S, new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.16, 4), M.gold), Math.cos(a) * 0.04, Math.sin(a) * 0.04, 1.43, Math.PI / 2 - Math.sin(a) * 0.5, 0, Math.cos(a) * 0.5); } // dead leaves of gold in its mouth
   rig.wLen = 1.36; rig.wBaseOff = 0.3;
   rig.wShaftBaseOff = -0.86;
-  mergeJointMeshes(rig.body);
+  mergeJointMeshes(S);
   return rig;
 }
 
@@ -243,7 +243,7 @@ class Durgama extends Boss {
     this._makeWards();
     this.wardLight = world.fx.addLight({ pos: new V3(), color: 0xffc070, intensity: 16, dist: 11, on: false, prio: 2.2 });
   }
-  makeRig() { return dressDurgama(new Rig('durgama')); }
+  makeRig() { const r = new Rig('durgama'); return visualRandom(() => armDurgama(r)); }
   reset() {
     super.reset();
     this.freed = 0; this.sinceSummon = 99; this.stuns = 0;

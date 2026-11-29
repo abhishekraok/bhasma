@@ -67,6 +67,7 @@ export function buildBody(kind, K, D) {
   const L = K.limb, T = K.torso, SH = K.shoulder, B = new SkinBuilder();
   const hy = D.hipH, belly = K.belly ? 1 : 0, gaunt = L < 0.8 ? 1 : 0;
   const { hips, spine, chest, head } = BONE;
+  const role = K.look?.role;
 
   // ------------------------------- torso and neck -------------------------------
   // rows: [height above the hip joint, half-width, half-depth front, half-depth back, chest shaping]
@@ -103,7 +104,17 @@ export function buildBody(kind, K, D) {
     if (rel < 0.5) { const w = sm(0.2, 0.36, rel); return [[spine, 1 - w], [chest, w]]; }
     const w = sm(0.585, 0.68, rel); return [[chest, 1 - w], [head, w]];
   };
-  const ringAt = (yRel) => (th) => torsoPoint(yRel, th);
+  const ribbed = ['preta', 'archer', 'pishacha'].includes(role);
+  const ringAt = (yRel) => (th) => {
+    const p = torsoPoint(yRel, th);
+    if (ribbed) {
+      const front = Math.max(0, Math.sin(th)), side = Math.abs(Math.cos(th));
+      const ribs = Math.sin((yRel - side * 0.042) * 89) * sm(0.18, 0.23, yRel) * (1 - sm(0.39, 0.43, yRel));
+      p[0] *= 1 + 0.075 * ribs * side;
+      p[2] += 0.011 * ribs * front * side + 0.009 * front ** 12 * sm(0.18, 0.33, yRel);
+    }
+    return p;
+  };
   if (K.armor) { // a cuirass: the upper torso takes the armour material
     const k = rows.findIndex((r) => r[0] < 0.2);
     B.strip(rows.slice(0, k + 1).map((r) => ringAt(r[0])), 22, wTorso, MAT.armor, true, false);
@@ -154,11 +165,46 @@ export function buildBody(kind, K, D) {
         return [cx + Math.cos(th) * rr, hjY + yr + hem, Math.sin(th) * rr * 1.04];
       });
     }
-    B.strip(rings, 18, w, MAT.cloth);
+    if (role === 'player' || role === 'king' || role === 'sage') {
+      // A contrasting woven edge follows the same knee bend as the fabric it borders.
+      const hem = rings.at(-1), above = rings.at(-2);
+      const edge = (f) => (th) => {
+        const p = above(th), q = hem(th);
+        return p.map((v, i) => lerp(v, q[i], f));
+      };
+      B.strip([...rings.slice(0,-1), edge(0.52)], 18, w, MAT.cloth);
+      B.strip([edge(0.52), edge(0.78)], 18, w, MAT.cloth2);
+      B.strip([edge(0.78), hem], 18, w, MAT.cloth);
+    } else B.strip(rings, 18, w, MAT.cloth);
   }
-  if (kind === 'player') { // sash from the left shoulder to the right hip
-    const yc = (th) => 0.325 + 0.2 * Math.cos(th);
-    B.strip([0.036, -0.036].map((off) => (th) => torsoPoint(yc(th) + off, th, 1.03, 0.007)), 30, wTorso, MAT.cloth2);
+  if (role === 'merchant') {
+    // A short cotton jacket, cut down at the throat and under the arms, over the merchant's belly.
+    const ring = t => th => {
+      const front = Math.max(0, Math.sin(th)), side = Math.abs(Math.cos(th));
+      const top = 0.541 - 0.084*side**6 - 0.145*front**9;
+      const y = lerp(0.075, top, t);
+      return torsoPoint(y, th, 1.024, 0.006 + 0.004*Math.sin(th*9 + 0.8*t));
+    };
+    B.strip([1, 0.98, 0.93, 0.79, 0.61, 0.43, 0.26, 0.12, 0.04, 0].map(ring), 38, wTorso, MAT.cloth);
+  }
+  // The shoulder cloth follows the same skin weights as the chest, including the back seen from the camera.
+  // Alternate the depth of successive folds. Contrasting selvedges run all the way round the woven cloth.
+  const drape = {
+    player: [0.063, 0.238], king: [0.12, -0.190], merchant: [0.038, 0.225],
+    sage: [0.167, 0.166], archer: [0.019, 0.194], shula: [0.038, -0.217],
+    brute: [0.072, -0.206], sentinel: [0.024, -0.215],
+  }[role];
+  if (drape) {
+    const [width, slope] = drape;
+    const ring = (t) => (th) => {
+      const center = 0.33 + slope * Math.cos(th) - 0.035 * Math.sin(th) ** 2;
+      const fold = 0.005 * Math.cos(3 * Math.PI * t + 0.65 * Math.sin(th));
+      const hang = (role === 'sage' || role === 'king') ? (1-t)*0.040*Math.max(0,-Math.sin(th)) : 0;
+      return torsoPoint(center + width * t - hang, th, 1.035, (role === 'merchant' ? 0.025 : 0.014) + fold);
+    };
+    B.strip([1, 0.86, 0.68, 0.42, 0.18, 0, -0.26, -0.52, -0.72, -0.84].map(ring), 36, wTorso, MAT.cloth2);
+    B.strip([-0.84, -0.94].map(ring), 36, wTorso, MAT.cloth);
+    B.strip([-0.94, -1].map(ring), 36, wTorso, MAT.cloth2);
   }
   return B.geometry();
 }

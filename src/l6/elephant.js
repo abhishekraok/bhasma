@@ -4,19 +4,42 @@
 // and like the boar a trample that has started cannot turn: it runs on until it is past you or the ring stops it.
 import * as THREE from 'three';
 import { Enemy, Boss, EDEF, BOSSES } from '../enemies.js';
-import { Rig, KINDS, BASE, mergeJointMeshes, makeWeapon } from '../rig.js';
+import { Rig, KINDS, BASE, mergeJointMeshes } from '../rig.js';
+import { finishHide, elephantEar } from '../beast-hide.js';
+import { riderHead, riderCostume } from '../asura-regalia.js';
 import { sweep, legSkin } from '../organic.js';
-import { DEG, clamp, lerp, sat, smooth, damp, angDiff, turnToward, yawOf, segSegDist } from '../util.js';
+import { DEG, clamp, lerp, sat, smooth, damp, angDiff, turnToward, yawOf, segSegDist, visualRandom } from '../util.js';
 
 const V3 = THREE.Vector3;
 const _a = new V3(), _b = new V3(), _d = new V3(), _p0 = new V3(), _p1 = new V3(), _h = new V3();
 const rand = (a, b) => a + Math.random() * (b - a);
 
+// Small repeating brocade for Cāmara's saddle blanket: lozenges enclosing a
+// four-petal flower, with alternating warp and weft visible at close range.
+let brocade;
+function caparisonWeave() {
+  if (brocade) return brocade;
+  const size = 64, pixels = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const u = Math.abs((x + 0.5) / size - 0.5), v = Math.abs((y + 0.5) / size - 0.5);
+    const border = Math.abs(u + v - 0.47) < 0.027, petal = Math.hypot(u * 1.8, v - 0.135) < 0.105 || Math.hypot(u - 0.135, v * 1.8) < 0.105;
+    const rgb = border ? [174, 119, 59] : petal ? [201, 102, 50] : [155, 45, 39];
+    const weave = ((x + (y >> 1)) % 3) * 4;
+    for (let c = 0; c < 3; c++) pixels[4 * (y * size + x) + c] = rgb[c] - weave;
+    pixels[4 * (y * size + x) + 3] = 255;
+  }
+  brocade = new THREE.DataTexture(pixels, size, size);
+  brocade.colorSpace = THREE.SRGBColorSpace; brocade.wrapS = brocade.wrapT = THREE.RepeatWrapping;
+  brocade.magFilter = THREE.LinearFilter; brocade.minFilter = THREE.LinearMipmapLinearFilter;
+  brocade.generateMipmaps = true; brocade.needsUpdate = true;
+  return brocade;
+}
+
 // the rider: Cāmara himself, in black and gold, a horned helmet like his fellow general's
 KINDS.camara = {
   scale: 1.12, limb: 1.06, torso: 1.1, shoulder: 1.14, arm: 1.02, leg: 1.0, hunch: 2,
-  skin: 0x34282a, cloth: 0x161214, cloth2: 0x8c1812, gold: 0xd9a441, steel: 0xb8bcc4, hair: 0x0a0a0c, eye: 0xff9a40,
-  weapon: 'spear', shield: null, head: 'helmet', armor: true, boss: true,
+  skin: 0x80523f, cloth: 0x161214, cloth2: 0x8c1812, gold: 0xd9a441, steel: 0xb8bcc4, hair: 0x0a0a0c, eye: 0xff9a40,
+  weapon: 'spear', shield: null, head: 'helmet', armor: true, boss: true, look: { head: riderHead, costume: riderCostume },
 };
 const RIDE = Object.assign({}, BASE, { hipY: 0, hipYaw: 0, spYaw: 0, spPitch: 8, hdYaw: 0, hdPitch: 6, rAz: 42, rEl: -18, rR: 0.62, bAz: 0, bEl: 84, lAz: 22, lEl: -34, lR: 0.72, sAz: 60, sEl: 0, fLx: 0.42, fLy: 0.34, fLz: 0.2, fRx: -0.42, fRy: 0.34, fRz: 0.2 });
 
@@ -32,8 +55,8 @@ export class ElephantRig {
     this.kind = 'gaja'; this.scale = 1;
     const soft = (color, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.9, metalness: 0 }, o));
     const M = this.M = {
-      hide: soft(0x4d4648), hide2: soft(0x3b3537), skin: soft(0x5c5052, { roughness: 0.8 }), tusk: soft(0xe6dcc4, { roughness: 0.4 }),
-      red: soft(0x8c1812, { roughness: 1, side: THREE.DoubleSide, flatShading: true }), black: soft(0x161214, { roughness: 1, side: THREE.DoubleSide, flatShading: true }),
+      hide: soft(0x736866), hide2: soft(0x5d514f, { side: THREE.DoubleSide }), skin: soft(0x826b65, { roughness: 0.8 }), tusk: soft(0xe6dcc4, { roughness: 0.4 }),
+      red: soft(0xc0a69a, { map: caparisonWeave(), roughness: 1, side: THREE.DoubleSide }), black: soft(0x161214, { roughness: 1, side: THREE.DoubleSide, flatShading: true }),
       gold: soft(0xc89a3c, { metalness: 0.8, roughness: 0.4, flatShading: true }), iron: soft(0x3a3a3e, { metalness: 0.8, roughness: 0.45, flatShading: true }),
       wood: soft(0x4a321f, { roughness: 1, flatShading: true }), nail: soft(0xb8ae98, { roughness: 0.6 }), paint: soft(0xa83a1c, { roughness: 0.9 }),
     };
@@ -43,9 +66,9 @@ export class ElephantRig {
 
     const G = (parent, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; };
     const root = this.root = new THREE.Group(), piv = this.piv = G(root), body = this.body = G(piv);
-    const ball = new THREE.SphereGeometry(1, 28, 18);
+    const ball = new THREE.SphereGeometry(1, 24, 14), detail = new THREE.SphereGeometry(1, 10, 6);
     const add = (parent, geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.scale.set(sx, sy, sz); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m; };
-    const sph = (parent, mat, sx, sy, sz, x, y, z) => add(parent, ball, mat, x, y, z, 0, 0, 0, sx, sy, sz);
+    const sph = (parent, mat, sx, sy, sz, x, y, z) => add(parent, Math.max(sx, sy, sz) < 0.14 ? detail : ball, mat, x, y, z, 0, 0, 0, sx, sy, sz);
     const cyl = (parent, mat, rt, rb, h, x, y, z, rx = 0, ry = 0, rz = 0, seg = 18) => add(parent, new THREE.CylinderGeometry(rt, rb, h, seg), mat, x, y, z, rx, ry, rz);
     const bx = (parent, mat, w, h, d, x, y, z, rx = 0, ry = 0, rz = 0) => add(parent, new THREE.BoxGeometry(w, h, d), mat, x, y, z, rx, ry, rz);
 
@@ -55,18 +78,40 @@ export class ElephantRig {
     skin(body, M.hide, [[0, 2.1, -1.84, 0.3, 0.34], [0, 2.06, -1.6, 0.7, 0.76], [0, 2.05, -1.1, 0.92, 0.98], [0, 2.06, -0.5, 0.975, 1.04], [0, 2.08, 0.1, 0.985, 1.06], [0, 2.14, 0.7, 0.95, 1.02], [0, 2.26, 1.2, 0.84, 0.92], [0, 2.42, 1.55, 0.66, 0.74], [0, 2.5, 1.78, 0.5, 0.56]], { around: 30 });
     sph(body, M.hide2, 0.88, 0.72, 1.35, 0, 1.68, 0.06);
     // the caparison: red over the back, black and gold borders down the flanks; a quilted saddle and the rider's seat
-    const capW = 1.0;
-    for (const sx of [-1, 1]) {
-      bx(body, M.red, 0.04, 1.0, 2.2, sx * capW, 2.0, 0.15, 0, 0, sx * 0.1);
-      bx(body, M.black, 0.045, 0.22, 2.24, sx * (capW - 0.05), 1.48, 0.15, 0, 0, sx * 0.1);
-      bx(body, M.gold, 0.05, 0.05, 2.26, sx * (capW - 0.06), 1.37, 0.15, 0, 0, sx * 0.1);
-      for (let i = 0; i < 5; i++) add(body, new THREE.SphereGeometry(0.05, 6, 4), M.gold, sx * (capW + 0.02), 1.95, -0.7 + i * 0.42); // bosses down the flank
-      for (let i = 0; i < 7; i++) { const z = -0.85 + i * 0.33; add(body, new THREE.ConeGeometry(0.05, 0.16, 4), M.gold, sx * (capW - 0.07), 1.27, z + 0.15, Math.PI, 0, 0); } // a fringe of tassels
-    }
-    { // the cloth over the back: a shell that follows the barrel down to where the flank panels hang
-      const sh = new THREE.CylinderGeometry(1, 1, 2.3, 18, 1, true, Math.PI - 1.2, 2.4); sh.rotateX(Math.PI / 2); sh.scale(1.02, 1.1, 1);
-      add(body, sh, M.red, 0, 2.08, 0.15);
-      for (const sx of [-1, 1]) bx(body, M.gold, 0.05, 0.06, 2.3, sx * Math.sin(1.2) * 1.02, 2.08 + Math.cos(1.2) * 1.1, 0.15); // a gold edge where it meets the flank panels
+    // One continuous blanket over the barrel. The hem sags between the saddle
+    // ties, with narrow gold piping and a woven red field that follows its folds.
+    const clothPoint = (side, u, v) => {
+      const a = Math.min(1, v / 0.67) * Math.PI / 2;
+      const drop = Math.max(0, (v - 0.67) / 0.33);
+      const fold = Math.cos(u * Math.PI * 12 + v * 0.65) * 0.035 * v;
+      const swag = 0.14 * Math.sin(u * Math.PI * 4) ** 2;
+      const x = side * (Math.sin(a) * (1.04 - 0.055 * (2 * u - 1) ** 2) + fold - drop * 0.017);
+      const y = 2.07 + 1.19 * Math.cos(a) - drop * (0.61 + swag) + 0.025 * Math.sin(u * Math.PI);
+      return [x, y, -1.1 + 2.41 * u + 0.035 * v * Math.sin(u * 4.3)];
+    };
+    for (const side of [-1, 1]) {
+      const strip = (mat, from, to, rows) => {
+        const pos = [], uv = [], idx = [], cols = 28;
+        for (let r = 0; r <= rows; r++) for (let c = 0; c <= cols; c++) {
+          const u = c / cols, v = lerp(from, to, r / rows);
+          pos.push(...clothPoint(side, u, v)); uv.push(u * 5, v * 4.5);
+          if (r && c) {
+            const i = r * (cols + 1) + c, j = i - cols - 1;
+            if (side < 0) idx.push(i - 1, j, j - 1, i - 1, i, j);
+            else idx.push(i - 1, j - 1, j, i - 1, j, i);
+          }
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+        geo.setIndex(idx); geo.computeVertexNormals(); add(body, geo, mat, 0, 0, 0);
+      };
+      for (const [mat, from, to, rows] of [[M.red, 0, 0.79, 11], [M.gold, 0.79, 0.807, 1], [M.black, 0.807, 0.902, 3],
+        [M.gold, 0.902, 0.925, 1], [M.red, 0.925, 0.982, 2], [M.gold, 0.982, 1, 1]]) strip(mat, from, to, rows);
+      for (let i = 0; i <= 12; i++) {
+        const [x, y, z] = clothPoint(side, i / 12, 1);
+        cyl(body, M.black, 0.016, 0.032, 0.092, x, y - 0.045, z, 0, 0, 0, 7);
+        add(body, new THREE.SphereGeometry(0.029, 7, 5), M.gold, x, y - 0.018, z);
+      }
     }
     bx(body, M.wood, 0.96, 0.24, 1.0, 0, 3.1, 0.35);             // the seat
     for (const sx of [-1, 1]) bx(body, M.wood, 0.06, 0.26, 1.0, sx * 0.5, 3.24, 0.35); // its rails
@@ -82,14 +127,23 @@ export class ElephantRig {
     for (const sx of [-1, 1]) sph(head, M.hide, 0.33, 0.36, 0.34, sx * 0.21, 0.46, 0.3); // the twin domes of the brow
     sph(head, M.hide2, 0.42, 0.42, 0.36, 0, -0.42, 0.48);
     // a plate of iron on the brow, a gold rim, and paint down the trunk's root
-    add(head, new THREE.SphereGeometry(0.66, 22, 12, -0.9, 1.8, 0.5, 1.2), M.iron, 0, 0.06, 0.22, 0, 0, 0);
-    add(head, new THREE.TorusGeometry(0.5, 0.03, 8, 28, Math.PI), M.gold, 0, 0.22, 0.7, -0.35, 0, 0);
-    add(head, new THREE.ConeGeometry(0.09, 0.36, 6), M.gold, 0, 0.72, 0.46, -0.5, 0, 0);
+    skin(head, M.iron, [[0, 0.53, 0.5, 0.28, 0.035], [0, 0.37, 0.72, 0.36, 0.047],
+      [0, 0.14, 0.856, 0.26, 0.042], [0, -0.12, 0.875, 0.09, 0.025]], { around: 20 });
     for (const sx of [-1, 1]) {
-      add(head, new THREE.SphereGeometry(0.045, 8, 6), this.eyeMat, sx * 0.47, 0.06, 0.6);
+      skin(head, M.gold, [[sx * 0.24, 0.58, 0.53, 0.022], [sx * 0.33, 0.37, 0.729, 0.022],
+        [sx * 0.26, 0.14, 0.863, 0.019], [sx * 0.06, -0.105, 0.895, 0.016]], { around: 8 });
+      for (let i = 0; i < 3; i++) {
+        const t = i / 2;
+        sph(head, M.gold, 0.042, 0.044, 0.026, sx * (0.126 - 0.079 * t), 0.36 - 0.32 * t, 0.772 + 0.119 * t);
+      }
+      sph(head, M.hide2, 0.081, 0.068, 0.116, sx * 0.465, 0.093, 0.59);
+      sph(head, this.eyeMat, 0.039, 0.032, 0.044, sx * 0.501, 0.042, 0.621);
+      sph(head, M.black, 0.016, 0.023, 0.028, sx * 0.529, 0.043, 0.628);
       const ear = this['ear' + (sx > 0 ? 'L' : 'R')] = G(head, sx * 0.52, 0.12, 0.12);
-      add(ear, ball, M.hide2, sx * 0.08, -0.12, -0.34, 0, 0, 0, 0.06, 0.58, 0.42);
-      add(ear, ball, M.paint, sx * 0.1, -0.08, -0.3, 0, 0, 0, 0.02, 0.36, 0.26);
+      add(ear, elephantEar(sx, 1.65), M.hide2, 0, 0, 0);
+      // The rolled upper lip of the ear and mottled temples are characteristic at this scale.
+      skin(ear, M.skin, [[sx * 0.082, 0.312, 0.04, 0.025], [sx * 0.239, 0.44, -0.26, 0.026],
+        [sx * 0.397, 0.37, -0.56, 0.016], [sx * 0.47, 0.18, -0.73, 0.009]], { around: 8, along: 3 });
     }
     // tusks: out from under the lip, forward and up, capped in iron points
     this.tusks = [];
@@ -105,7 +159,13 @@ export class ElephantRig {
     let par = G(head, 0, -0.42, 0.68);
     for (let i = 0; i < 4; i++) {
       par.rotation.order = 'YXZ'; seg.push(par);
-      skin(par, M.skin, [[0, 0.03, 0, rads[i][0]], [0, -lens[i] - 0.01, 0, rads[i][1]]], { around: 18, along: 2, cap: 0.3 }); // overlapping, rounded ends: a bend opens no gap
+      const folds = [[0, 0.03, 0, rads[i][0]]];
+      for (let j = 1; j <= 8; j++) {
+        const t = j / 9, radius = lerp(rads[i][0], rads[i][1], t) * (j % 2 ? 0.96 : 1.029);
+        folds.push([0, -lens[i] * t, 0, radius]);
+      }
+      folds.push([0, -lens[i] - 0.01, 0, rads[i][1]]);
+      skin(par, M.skin, folds, { around: 16, along: 2, cap: 0.3 }); // overlapping, rounded ends: a bend opens no gap
       if (i === 0) add(par, new THREE.CylinderGeometry(0.235, 0.21, 0.16, 18), M.paint, 0, -0.12, 0);
       par = G(par, 0, -lens[i], 0);
     }
@@ -114,11 +174,11 @@ export class ElephantRig {
     // ---- legs: pillars, a fold at the knee, round feet with pale nails ----
     const leg = (x, z) => {
       const up = G(body, x, this.hipH, z), lo = G(up, 0, -0.8, 0), foot = G(lo, 0, -0.7, 0);
-      const sk = legSkin({ a: 0.8, b: 0.7, r: [0.36, 0.3, 0.29, 0.3], front: z > 0, kind: 'column', around: 20 });
+      const sk = legSkin({ a: 0.8, b: 0.7, r: [0.36, 0.3, 0.29, 0.3], front: z > 0, kind: 'column', around: 16 });
       add(up, sk.up, M.hide, 0, 0, 0); add(lo, sk.lo, M.hide2, 0, 0, 0);
       add(lo, new THREE.CylinderGeometry(0.32, 0.34, 0.1, 20), M.hide2, 0, -0.72, 0);
-      for (let i = -1; i <= 1; i++) add(lo, new THREE.SphereGeometry(0.06, 10, 8), M.nail, Math.sin(i * 0.5) * 0.3, -0.72, Math.cos(i * 0.5) * 0.3);
-      add(lo, new THREE.TorusGeometry(0.3, 0.035, 8, 26), M.gold, 0, -0.5, 0, Math.PI / 2, 0, 0); // an anklet
+      for (let i = -1; i <= 1; i++) add(lo, new THREE.SphereGeometry(0.06, 8, 5), M.nail, Math.sin(i * 0.5) * 0.3, -0.72, Math.cos(i * 0.5) * 0.3);
+      add(lo, new THREE.TorusGeometry(0.3, 0.035, 6, 22), M.gold, 0, -0.5, 0, Math.PI / 2, 0, 0); // an anklet
       return { up, lo, foot };
     };
     this.legs = { fl: leg(0.55, this.zF), fr: leg(-0.55, this.zF), bl: leg(0.55, this.zR), br: leg(-0.55, this.zR) };
@@ -130,6 +190,7 @@ export class ElephantRig {
     this.headPos = new V3(); this.chestPos = new V3(); this.hump = new V3(); this.rump = new V3(); this.trunkMid = new V3();
     this.P = Object.assign({}, REST); this.flash = 0; this._flashOn = false;
     mergeJointMeshes(root);
+    visualRandom(() => finishHide(root, [M.hide, M.hide2, M.skin], 'elephant', 1.1));
 
     // the rider, seated on the elephant's back (added after the merge: his skin must stay its own mesh)
     const rider = this.rider = new Rig('camara');
@@ -147,7 +208,7 @@ export class ElephantRig {
     this.head.rotation.set(P.hp * D, P.hy * D, P.hr * D);
     const tv = [P.t0, P.t1, P.t2, P.t3];
     for (let i = 0; i < 4; i++) this.trunk[i].rotation.set(-tv[i] * D, i === 0 ? P.ty * D : 0, 0);
-    this.earL.rotation.y = (0.1 + P.ear * 0.9) ; this.earR.rotation.y = -(0.1 + P.ear * 0.9);
+    this.earL.rotation.y = -(0.1 + P.ear * 0.9); this.earR.rotation.y = 0.1 + P.ear * 0.9;
     this.tail.rotation.x = -P.tail * D;
     const L = this.legs, cF = tip > 0 ? -b : 0, cR = tip > 0 ? 0 : -b;
     L.fl.up.rotation.x = cF - P.fl * D; L.fl.lo.rotation.x = P.flb * D;
@@ -356,7 +417,7 @@ EDEF.camara = {
 };
 
 export class Camara extends Boss {
-  makeRig() { return new ElephantRig(); }
+  makeRig() { return visualRandom(() => new ElephantRig()); }
   reset() {
     this.T ||= Object.assign({}, REST); this.F ||= Object.assign({}, REST);
     this.side = 1; this.ph0 = Math.random() * 6; this.stunDur = 0; this.aimS = 0;

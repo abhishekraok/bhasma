@@ -4,17 +4,18 @@
 // started to run cannot stop or turn much, and one that runs into something is dazed.
 import * as THREE from 'three';
 import { sweep, legSkin } from './organic.js';
+import { finishHide } from './beast-hide.js';
 import { Enemy, Boss, EDEF, BOSSES, KLASS } from './enemies.js';
 import { mergeJointMeshes } from './rig.js';
-import { DEG, clamp, lerp, sat, smooth, damp, angDiff, turnToward, yawOf } from './util.js';
+import { DEG, clamp, lerp, sat, smooth, damp, angDiff, turnToward, yawOf, visualRandom } from './util.js';
 
 const V3 = THREE.Vector3;
 const _a = new V3(), _b = new V3(), _d = new V3();
 const rand = (a, b) => a + Math.random() * (b - a);
 
 export const BOARS = {
-  handi: { scale: 1.05, hide: 0x3d332b, hide2: 0x2a2320, bristle: 0x15110f, snout: 0x54423c, tusk: 1, eye: 0xff8a2a },
-  bhudara: { scale: 2.6, hide: 0x3b3531, hide2: 0x272321, bristle: 0x0d0b0b, snout: 0x4a3935, tusk: 1.5, eye: 0xffb060, boss: true },
+  handi: { scale: 1.05, hide: 0x645344, hide2: 0x493b33, bristle: 0x44362c, snout: 0x7d5c50, tusk: 1, eye: 0xff8a2a },
+  bhudara: { scale: 2.6, hide: 0x615a53, hide2: 0x483e36, bristle: 0x39322d, snout: 0x795b53, tusk: 1.5, eye: 0xffb060, boss: true },
 };
 
 // A boar's pose. Angles in degrees, lengths in metres at scale 1.
@@ -29,7 +30,7 @@ export class BoarRig {
     const K = this.K = BOARS[name], S = this.scale = K.scale; this.kind = name;
     const soft = (color, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.86, metalness: 0 }, o));
     const M = this.M = {
-      hide: soft(K.hide), hide2: soft(K.hide2), bristle: soft(K.bristle, { roughness: 1, flatShading: true }), snout: soft(K.snout, { roughness: 0.55 }),
+      hide: soft(K.hide), hide2: soft(K.hide2), bristle: soft(K.bristle, { roughness: 1 }), snout: soft(K.snout, { roughness: 0.55 }),
       bone: soft(0xd8cfbb, { roughness: 0.5 }), hoof: soft(0x100d0c, { roughness: 0.7 }), ash: soft(0xc4bdb0, { roughness: 1 }), wood: soft(0x2c1e15, { roughness: 1, flatShading: true }),
     };
     this.mats = Object.values(M);
@@ -38,9 +39,9 @@ export class BoarRig {
 
     const G = (parent, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; };
     const root = this.root = new THREE.Group(), piv = this.piv = G(root), body = this.body = G(piv);
-    const ball = new THREE.SphereGeometry(1, 24, 16);
+    const ball = new THREE.SphereGeometry(1, K.boss ? 24 : 18, K.boss ? 16 : 12), detail = new THREE.SphereGeometry(1, 12, 8);
     const add = (parent, geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.scale.set(sx, sy, sz); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m; };
-    const sph = (parent, mat, sx, sy, sz, x, y, z) => add(parent, ball, mat, x, y, z, 0, 0, 0, sx, sy, sz);
+    const sph = (parent, mat, sx, sy, sz, x, y, z) => add(parent, Math.max(sx, sy, sz) < 0.105 ? detail : ball, mat, x, y, z, 0, 0, 0, sx, sy, sz);
     const cyl = (parent, mat, rt, rb, h, x, y, z, rx = 0, ry = 0, rz = 0, seg = 16) => add(parent, new THREE.CylinderGeometry(rt, rb, h, seg), mat, x, y, z, rx, ry, rz);
     const cone = (parent, mat, r, h, x, y, z, rx = 0, ry = 0, rz = 0, seg = 10) => add(parent, new THREE.ConeGeometry(r, h, seg), mat, x, y, z, rx, ry, rz);
     const dome = (c, ry, cz, rz, z) => { const u = (z - cz) / rz; return u * u < 1 ? c + ry * Math.sqrt(1 - u * u) : 0; };
@@ -51,37 +52,75 @@ export class BoarRig {
     const skin = (parent, mat, stations, o) => add(parent, sweep(stations, o), mat, 0, 0, 0);
     skin(body, M.hide, [[-0.63, 0.56, 0.1], [-0.5, 0.45, 0.19], [-0.36, 0.4, 0.225], [-0.16, 0.39, 0.245], [0.04, 0.39, 0.25], [0.24, 0.42, 0.255], [0.42, 0.48, 0.215], [0.56, 0.53, 0.18]].map(([z, under, w]) => [0, (top(z) + under) / 2, z, w, (top(z) - under) / 2]), { around: 24 });
     sph(body, M.hide2, 0.2, 0.14, 0.4, 0, 0.5, 0);
-    for (let i = 0; i < 10; i++) { // the crest of bristles, tallest over the shoulders
-      const u = i / 9, z = lerp(0.58, -0.3, u), k = Math.sin(Math.min(1, u * 1.5 + 0.22) * Math.PI), h = 0.08 + 0.13 * k;
-      cone(body, M.bristle, 0.045 + 0.03 * k, h, 0, top(z) + h * 0.3, z, -0.5, 0, 0, 4);
-    }
+    // Flattened locks lie back along the shoulders in overlapping rows. Pale ends
+    // and the broken crest distinguish the old boar, even against the dark forest.
+    visualRandom(() => {
+      const guard = soft(K.boss ? 0x91877a : 0x89715a);
+      this.mats.push(guard);
+      const rows = K.boss ? 2 : 1;
+      for (let row = -rows; row <= rows; row++) for (let i = 0; i < 15; i++) {
+        const z = 0.53 - i * 0.063 + 0.016 * Math.sin(i * 13 + row);
+        const x = row * (0.026 + 0.011 * Math.sin(i * 0.22));
+        const y = top(z) - 0.035 - row * row * 0.011;
+        const h = (0.056 + 0.061 * Math.exp(-8 * (z - 0.28) ** 2)) * (1 - Math.abs(row) * 0.17);
+        const pale = (i * 7 + row * 3 + 17) % (K.boss ? 4 : 7) === 0;
+        skin(body, pale ? guard : M.bristle, [[x, y, z, 0.024, 0.034], [x * 1.1, y + h * 0.64, z - 0.035, 0.018, 0.026],
+          [x * 1.22, y + h, z - 0.12 - 0.011 * Math.sin(i * 19.3 + row), 0.002, 0.002]], { around: 5, along: 2, cap: 0 });
+      }
+    });
     const tail = this.tail = G(body, 0, 0.8, -0.62);
     cyl(tail, M.hide2, 0.012, 0.02, 0.24, 0, -0.11, -0.03, 0.3, 0, 0, 5); cone(tail, M.bristle, 0.03, 0.1, 0, -0.26, -0.075, Math.PI + 0.3, 0, 0, 4);
 
     // ---- head: a long wedge, small ears, tusks curving up from the lower jaw ----
     const head = this.head = G(body, 0, 0.72, 0.5); head.rotation.order = 'YXZ';
-    sph(head, M.hide, 0.165, 0.185, 0.21, 0, 0, 0.13);
-    skin(head, M.hide, [[0, -0.024, 0.2, 0.128, 0.135], [0, -0.045, 0.42, 0.095, 0.1], [0, -0.066, 0.63, 0.064, 0.064]], { around: 16, cap: [0.5, 0.3] }); // the long wedge of the snout
-    sph(head, M.snout, 0.064, 0.064, 0.03, 0, -0.068, 0.635);
+    sph(head, M.hide, 0.179, 0.178, 0.221, 0, 0, 0.13);
+    skin(head, M.hide, [[0, -0.024, 0.2, 0.14, 0.14], [0, -0.045, 0.42, 0.104, 0.107], [0, -0.066, 0.63, 0.064, 0.064]], { around: 16, cap: [0.5, 0.3] }); // the long wedge of the snout
+    sph(head, M.snout, 0.081, 0.062, 0.038, 0, -0.065, 0.636);
     for (const sx of [-1, 1]) {
-      const ear = cone(head, M.hide2, 0.06, 0.16, sx * 0.13, 0.17, 0.03, -0.25, 0, -sx * 0.55, 5); ear.scale.z = 0.45;
-      sph(head, M.hide2, 0.05, 0.028, 0.07, sx * 0.09, 0.078, 0.25); // a heavy brow
-      add(head, new THREE.SphereGeometry(K.boss ? 0.022 : 0.019, 8, 6), this.eyeMat, sx * 0.108, 0.04, 0.275);
+      sph(head, M.hoof, 0.014, 0.022, 0.007, sx * 0.037, -0.062, 0.668);
+      skin(head, M.hide2, [[sx * 0.10, 0.11, 0.06, 0.052, 0.055], [sx * 0.154, 0.177, 0.044, 0.046, 0.035],
+        [sx * 0.208, 0.247, 0.012, 0.006, 0.009]], { around: 12, along: 3 });
+      skin(head, M.snout, [[sx * 0.137, 0.141, 0.086, 0.027, 0.012], [sx * 0.165, 0.18, 0.071, 0.024, 0.013],
+        [sx * 0.197, 0.222, 0.037, 0.004]], { around: 8, along: 2 });
+      sph(head, M.hide, 0.049, 0.019, 0.068, sx * 0.114, 0.06, 0.251);
+      sph(head, M.hoof, 0.024, 0.029, 0.04, sx * 0.12, 0.04, 0.26);
+      sph(head, this.eyeMat, 0.014, 0.013, 0.021, sx * 0.138, 0.04, 0.266);
+      sph(head, M.hoof, 0.006, 0.01, 0.008, sx * 0.149, 0.04, 0.27);
+      // Boars grow a shield of matted coarse hair over the cheek and shoulder.
+      for (let i = 0; i < 5; i++) {
+        const z = 0.20 - i * 0.034, x = 0.127 + 0.023 * Math.sin(i * 0.7);
+        skin(head, i % 2 ? M.hide : M.hide2, [[sx * x, 0.002, z, 0.036], [sx * (x + 0.017), -0.059, z - 0.045, 0.026],
+          [sx * (x + 0.022), -0.11 - 0.016 * (i % 3), z - 0.105, 0.003]], { around: 7, along: 2 });
+      }
     }
     const jaw = this.jaw = G(head, 0, -0.1, 0.16), tk = K.tusk;
     skin(jaw, M.hide2, [[0, -0.022, 0.02, 0.09, 0.07], [0, -0.03, 0.22, 0.065, 0.05], [0, -0.038, 0.42, 0.04, 0.035]], { around: 14, cap: [0.5, 0.4] });
-    // a cone standing on `base` and leaning rx (forward) and rz (sideways); returns where its point is
-    const spike = (parent, r, h, base, rx, rz) => { const ax = new V3(0, 1, 0).applyEuler(new THREE.Euler(rx, 0, rz)); cone(parent, M.bone, r, h, base.x + ax.x * h / 2, base.y + ax.y * h / 2, base.z + ax.z * h / 2, rx, 0, rz); return base.clone().addScaledVector(ax, h); };
     const tips = [];
     for (const sx of [-1, 1]) {
-      const b = new V3(sx * 0.07, -0.015, 0.33);
-      if (!K.boss) { tips.push(spike(jaw, 0.024, 0.16, b, -0.2, -sx * 0.6)); continue; }
-      const mid = spike(jaw, 0.026 * tk, 0.17 * tk, b, 0.15, -sx * 0.95);                                   // out and a little forward,
-      tips.push(spike(jaw, 0.019 * tk, 0.15 * tk, mid.addScaledVector(b.sub(mid).normalize(), 0.03), -0.35, -sx * 0.15)); // then up and back toward the eye
-      cone(head, M.bone, 0.016 * tk, 0.09 * tk, sx * 0.105, -0.07, 0.4, 0.3, 0, -sx * 1.3, 5);
+      // Keep the original animated endpoints: the hit test reads both tips.
+      const root = new V3(sx * 0.07, -0.015, 0.33);
+      const axis = (rx, rz) => new V3(0, 1, 0).applyEuler(new THREE.Euler(rx, 0, rz));
+      let tip = root.clone().addScaledVector(axis(-0.2, -sx * 0.6), 0.16);
+      if (K.boss) {
+        const a = axis(0.15, -sx * 0.95), b = axis(-0.35, -sx * 0.15);
+        tip = root.clone().addScaledVector(a, 0.17 * tk - 0.03).addScaledVector(b, 0.15 * tk);
+        skin(head, M.bone, [[sx * 0.083, -0.075, 0.4, 0.03], [sx * 0.142, -0.07, 0.413, 0.02],
+          [sx * 0.185, -0.023, 0.407, 0.003]], { around: 12, along: 3 });
+      }
+      tips.push(tip);
+      const bend = root.clone().lerp(tip, 0.46);
+      bend.x += sx * (K.boss ? 0.065 : 0.025); bend.y -= K.boss ? 0.052 : 0.032;
+      skin(jaw, M.bone, [[...root.toArray(), 0.031 * tk], [...bend.toArray(), 0.021 * tk], [...tip.toArray(), 0.001]],
+        { around: 14, along: 6, cap: [0.3, 0] });
     }
     if (K.boss) { // three lines of ash across the brow; old spears left in the shoulders; embers under the bristles
-      for (const [fy, fz] of [[0.121, 0.3], [0.146, 0.274], [0.165, 0.243]]) sph(head, M.ash, 0.085, 0.007, 0.012, 0, fy, fz);
+      for (const z of [0.287, 0.25, 0.213]) {
+        const ash = [-0.093, -0.062, 0, 0.062, 0.093].map((x, i) => {
+          const y = 0.178 * Math.sqrt(Math.max(0, 1 - (x / 0.179) ** 2 - ((z - 0.13) / 0.221) ** 2));
+          return [x, y + 0.002, z, i === 0 || i === 4 ? 0.003 : 0.007];
+        });
+        skin(head, M.ash, ash, { around: 8, along: 3 });
+      }
       for (const [x, z, rx, rz, len] of [[0.09, 0.32, 0.45, -0.5, 0.52], [-0.11, 0.14, -0.3, 0.55, 0.44], [0.05, -0.1, -0.7, -0.25, 0.36]]) {
         const y = top(z) - 0.05;
         cyl(body, M.wood, 0.011, 0.011, len, x - Math.sin(rz) * len * 0.4, y + len * 0.36, z + Math.sin(rx) * len * 0.4, rx, 0, rz, 5);
@@ -93,9 +132,10 @@ export class BoarRig {
     // ---- legs: short, thin below the joint ----
     const leg = (x, z, front) => {
       const up = G(body, x, 0.5, z), lo = G(up, 0, -0.27, 0), hoof = G(lo, 0, -0.23, 0);
-      const sk = legSkin({ a: 0.27, b: 0.2, r: [0.085, 0.05, 0.045, 0.034], front }); // a swelling ham or forearm, thin below the joint
+      const sk = legSkin({ a: 0.27, b: 0.2, r: [0.085, 0.05, 0.045, 0.034], front, around: K.boss ? 16 : 12 }); // a swelling ham or forearm, thin below the joint
       add(up, sk.up, M.hide, 0, 0, 0); add(lo, sk.lo, M.hide2, 0, 0, 0);
-      skin(lo, M.hoof, [[0, -0.186, 0.008, 0.04, 0.045], [0, -0.23, 0.012, 0.047, 0.055]], { around: 14, along: 2, cap: [0.3, 0] });
+      for (const side of [-1, 1]) skin(lo, M.hoof, [[side * 0.014, -0.186, 0.008, 0.026, 0.038],
+        [side * 0.022, -0.226, 0.025, 0.021, 0.051]], { around: 10, along: 2, cap: [0.3, 0.08] });
       return { up, lo, hoof };
     };
     this.legs = { fl: leg(0.15, this.zF, true), fr: leg(-0.15, this.zF, true), bl: leg(0.14, this.zR, false), br: leg(-0.14, this.zR, false) };
@@ -108,6 +148,7 @@ export class BoarRig {
     this.P = Object.assign({}, REST); this.flash = 0; this._flashOn = false;
     root.scale.setScalar(S);
     mergeJointMeshes(root);
+    visualRandom(() => finishHide(root, [M.hide, M.hide2, M.bristle, M.snout], 'bristle', 0.48));
   }
   setEyeGlow(k) { this.eyeMat.color.copy(this.eyeColor).multiplyScalar(k); }
   setEmber(k) { if (this.emberMat) this.emberMat.color.copy(this.emberColor).multiplyScalar(k); }
@@ -299,7 +340,7 @@ function boarHits(e, dist, dy) {
 
 // The overrides both boars share, on top of whichever class carries the AI.
 const Quad = (Base) => class extends Base {
-  makeRig() { return new BoarRig(this.def.rig); }
+  makeRig() { return visualRandom(() => new BoarRig(this.def.rig)); }
   reset() {
     this.T ||= Object.assign({}, REST); this.F ||= Object.assign({}, REST);
     this.side = Math.random() < 0.5 ? 1 : -1; this.lean = 0; this.ph0 = Math.random() * 6; this.stunDur = 0;

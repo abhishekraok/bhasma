@@ -5,6 +5,7 @@
 // on him his bar falls on its own and your blows bite. Each hive rises once; when the last has risen, the bees stay.
 import * as THREE from 'three';
 import { Enemy, Boss, EDEF, BOSSES } from '../enemies.js';
+import { arunaHead, arunaDress } from './sculpt.js';
 import { Rig, KINDS } from '../rig.js';
 import { EB, EC, clip, R, P as POSE } from '../anims.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -18,7 +19,7 @@ const rand = (a, b) => a + Math.random() * (b - a);
 KINDS.aruna = {
   scale: 2.1, limb: 1.22, torso: 1.22, shoulder: 1.3, arm: 1.07, leg: 0.97, hunch: 6,
   skin: 0x5c2a20, cloth: 0x8e1c12, cloth2: 0xb8801e, gold: 0xe2b04a, steel: 0x7d7468, hair: 0x0a0806, eye: 0xffd27a,
-  weapon: 'gada', shield: null, head: 'crown', boss: true,
+  weapon: 'gada', shield: null, head: 'crown', boss: true, dhoti: 1.08, look: { head: arunaHead, costume: arunaDress },
 };
 const b = EB.aruna = POSE(Object.assign({}, EB.boss, { rAz: 50, rEl: -50, rR: 0.9, bAz: 120, bEl: -40 }));
 {

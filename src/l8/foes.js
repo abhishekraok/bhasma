@@ -12,6 +12,7 @@ import { EB, EC, clip, R, P, stag } from '../anims.js';
 import { Trail } from '../fx.js';
 import { clamp, lerp, sat, smooth, angDiff, turnToward, yawOf, segSegDist } from '../util.js';
 import { ARENA8 } from './world.js';
+import { dressCanda, dressCandaHead, dressMunda, dressMundaHead } from './generals-costume.js';
 
 const V3 = THREE.Vector3;
 const _a = new V3(), _b = new V3(), _d = new V3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _p0 = new V3(), _p1 = new V3(), _h = new V3(), _f = new V3();
@@ -21,12 +22,14 @@ const rand = (a, b) => a + Math.random() * (b - a);
 KINDS.canda = { // tall and spare, blue-black, a short crown with a crest of flame
   scale: 1.55, limb: 0.9, torso: 0.9, shoulder: 1.12, arm: 1.12, leg: 1.1, hunch: 4,
   skin: 0x27304a, cloth: 0x8a1a12, cloth2: 0xb8862a, gold: 0xe0b04a, steel: 0xd0d6e0, hair: 0x08080c, eye: 0xffd27a,
-  weapon: 'khanda', shield: null, head: 'kirita2', boss: true,
+  weapon: 'khanda', shield: null, boss: true, dhoti: 0.65,
+  look: { head: dressCandaHead, costume: dressCanda },
 };
 KINDS.munda = { // huge, red-brown, the shaven head of his name, an iron band and tusks
   scale: 2.3, limb: 1.45, torso: 1.42, shoulder: 1.34, arm: 1.05, leg: 0.92, hunch: 12,
   skin: 0x4e2a22, cloth: 0x2c3a26, cloth2: 0x6a1a12, gold: 0xc89238, steel: 0x5a5650, hair: 0x0a0806, eye: 0xff7a2a,
-  weapon: 'gada', shield: null, head: 'tusked', boss: true, belly: true,
+  weapon: 'gada', shield: null, boss: true, belly: true, dhoti: 0.67,
+  look: { head: dressMundaHead, costume: dressMunda },
 };
 
 function discMesh(M, s) { // the war disc: a gold rim, a ring of blades
@@ -46,9 +49,7 @@ class CandaRig extends Rig {
     super('canda');
     const M = this.M;
     const lb = makeWeapon('khanda', M); mergeJointMeshes(lb); this.armL.hand.add(lb); this.lBlade = lb; // the second blade
-    for (const [dx, hh] of [[-0.075, 0.16], [0, 0.26], [0.075, 0.16]]) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.026, hh, 4), M.gold); c.position.set(dx, 0.37 + hh / 2, -0.02); c.rotation.z = -dx * 3; c.castShadow = true; this.head.add(c); }
     const d = discMesh(M, 1); d.position.set(0, 0.24, -0.19); this.chest.add(d); this.backDisc = d;
-    for (const sx of [-1, 1]) { const s = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.34, 4), M.cloth); s.position.set(sx * 0.1, 0.0, -0.13); s.rotation.x = Math.PI + 0.25; this.hips.add(s); } // sash ends
     this.lBase = new V3(); this.lDir = new V3(0, 0, 1);
   }
   // the left blade is aimed like the right one: sAz/sEl give its direction in body space
@@ -79,8 +80,6 @@ class MundaRig extends Rig {
     add(at(new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.16, 8), M.gold), 0, 0, 1.6, PI / 2));
     mergeJointMeshes(g);
     this.armR.hand.add(g); this.weapon = g; this.wLen = 1.68; this.wBaseOff = 0.8; this.wShaftBaseOff = -0.2;
-    for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.016, 12), M.gold); e.rotation.z = PI / 2; e.position.set(sx * 0.122, 0.06, 0); e.castShadow = true; this.head.add(e); } // ear discs
-    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.012, 0.012), M.cloth2); tl.position.set(0, 0.17, 0.115); this.head.add(tl); // a line of red across the brow
   }
 }
 

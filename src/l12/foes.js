@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Enemy, Boss, EDEF, BOSSES, KLASS } from '../enemies.js';
 import { Rig, KINDS, newPose } from '../rig.js';
+import { garrisonHead, guardDress, archerDress, youngerHead, youngerDress } from './sculpt.js';
 import { pleatGeometry } from '../body.js';
 import { EB, EC, clip, sample, R, P, stag, death } from '../anims.js';
 import { clamp, lerp, sat, smooth, angDiff, turnToward, yawOf, segSegDist } from '../util.js';
@@ -17,7 +18,7 @@ const _a = new V3(), _b = new V3(), _d = new V3(), _p0 = new V3(), _p1 = new V3(
 KINDS.bhata = {
   scale: 1.12, limb: 1.06, torso: 1.12, shoulder: 1.14, arm: 1.0, leg: 1.0, hunch: 4,
   skin: 0x3c3a42, cloth: 0x7a1416, cloth2: 0x2a1d10, gold: 0xc8962e, steel: 0xa8aeb8, hair: 0x0d0b0b, eye: 0xffc860,
-  weapon: 'khanda', shield: 'dhal', head: 'helmet', armor: true,
+  weapon: 'khanda', shield: 'dhal', head: 'helmet', armor: true, look: { head: (head, M, eye) => garrisonHead(head, M, eye, false), costume: guardDress },
 };
 {
   const b = EB.bhata = P({ hipYaw: -20, spYaw: -10, hdYaw: 28, hipY: -0.1, rAz: 62, rEl: -34, rR: 0.62, bAz: 18, bEl: 46, lAz: -24, lEl: -12, lR: 0.52, sAz: -6, sEl: 4, fLz: 0.22, fRz: -0.2 });
@@ -78,17 +79,9 @@ EDEF.bhata = {
     { id: 'thrust', dur: 1.4, act: [[0.66, 0.8]], dmg: 18, stam: 26, range: 4.0, min: 2.6, track: 0.6, lunge: [[0.6, 0.78, 2.2]], cd: [1.0, 1.7], w: 1.6, kb: 4.5 },
   ],
 };
-class Bhata extends Enemy {
-  makeRig() { // a red plume on the helmet
-    const r = new Rig('bhata');
-    const pl = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.34, 6), r.M.cloth); pl.position.set(0, 0.42, -0.06); pl.rotation.x = -0.5; pl.castShadow = true; r.head.add(pl);
-    return r;
-  }
-}
-KLASS.bhata = Bhata;
 
 // ============================ the guard's archers, on the walls ============================
-KINDS.dhanvi = Object.assign({}, KINDS.archer, { skin: 0x3c3a42, cloth: 0x6a1212, cloth2: 0x2a1d10, gold: 0xb08a3e, eye: 0xffd070, head: 'helmet', limb: 0.9, torso: 0.95 });
+KINDS.dhanvi = Object.assign({}, KINDS.archer, { skin: 0x3c3a42, cloth: 0x6a1212, cloth2: 0x2a1d10, gold: 0xb08a3e, eye: 0xffd070, head: 'helmet', limb: 0.9, torso: 0.95, look: { head: (head, M, eye) => garrisonHead(head, M, eye, true), costume: archerDress } });
 EB.dhanvi = EB.archer; EC.dhanvi = EC.archer;
 EDEF.dhanvi = Object.assign({}, EDEF.archer, { rig: 'dhanvi', name: 'Dhanvin', hp: 40, tejas: 55, aggro: 0, voice: [118, false],
   attacks: [Object.assign({}, EDEF.archer.attacks[0], { cd: [2.4, 3.6] })] }); // slower than the dead archers below the Ghats: these shoot from where you cannot answer
@@ -114,7 +107,7 @@ KLASS.dhanvi = Dhanvin;
 KINDS.nishumbha = {
   scale: 2.05, limb: 1.15, torso: 1.16, shoulder: 1.3, arm: 1.06, leg: 1.0, hunch: 0,
   skin: 0x34405a, cloth: 0x8e1418, cloth2: 0xc8952c, gold: 0xe2b252, steel: 0xc4ccd8, hair: 0x0a0a0d, eye: 0xffd27a,
-  weapon: 'khanda', shield: 'dhal', head: 'kirita', armor: true, boss: true,
+  weapon: 'khanda', shield: 'dhal', head: 'kirita', armor: true, boss: true, dhoti: 0.86, look: { head: youngerHead, costume: youngerDress },
 };
 const H1 = 2300, H2 = 1750;
 const LIFE1 = { dmg: 0.85, rest: 1.15 }; // the first body hits a little softer and rests a little longer between blows than the second // the two lives: one pool, the first fall comes when it is down to H2
@@ -275,6 +268,7 @@ class Nishumbha extends Boss {
     const r = new Rig('nishumbha'), M = r.M;
     r.capeMat = new THREE.MeshStandardMaterial({ color: 0x4e0c10, roughness: 0.95, side: THREE.DoubleSide });
     const cape = new THREE.Mesh(pleatGeometry(0.27, 0.62, 5, 1.35), r.capeMat); cape.position.set(0, 0.4, -0.13); cape.rotation.set(0.14, Math.PI, 0); cape.castShadow = true; r.chest.add(cape);
+    r.royalWeave.color.set(0xd75d4c);
     r.emis = new Map(); // a base glow per material, under the flash of a hit
     r.updateFlash = (dt) => { r.flash = Math.max(0, r.flash - dt * 7); const f = r.flash; for (const m of r.mats) { const e = r.emis.get(m); m.emissive.setRGB(f * 1.6 + (e ? e[0] : 0), f * 1.1 + (e ? e[1] : 0), f * 0.7 + (e ? e[2] : 0)); } };
     return r;
@@ -299,6 +293,13 @@ class Nishumbha extends Boss {
     const L = n === 1 ? LOOK1 : LOOK2, r = this.rig, M = r.M;
     M.skin.color.set(L.skin); M.cloth.color.set(L.cloth); M.cloth2.color.set(L.cloth2); M.gold.color.set(L.gold); r.eyeColor.set(L.eye); r.capeMat.color.set(n === 1 ? 0x4e0c10 : 0x14131c);
     r.emis.clear(); if (n === 2) { r.emis.set(M.skin, [0.02, 0.05, 0.14]); r.emis.set(M.gold, [0.04, 0.08, 0.16]); }
+    r.royalWeave.color.set(n === 1 ? 0xd75d4c : 0x95a7ce);
+    r.breastSeam.visible = n === 2;
+    for (let i = 0; i < 2; i++) {
+      const side = i ? 1 : -1;
+      r.breastHalves[i].position.x = n === 2 ? side * 0.036 : 0;
+      r.breastHalves[i].rotation.z = n === 2 ? -side * 0.10 : 0;
+    }
     if (r.shield) r.shield.visible = n === 1;
     r.root.scale.setScalar(r.scale * (n === 1 ? 1 : 1.06));
     if (this.trail) this.trail.mesh.material.uniforms.uColor.value.set(L.trail);

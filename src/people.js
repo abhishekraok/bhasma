@@ -5,16 +5,18 @@
 // A plug-in: index.html loads it beside main.js; it hangs itself on world.onTick and offers main.js's interact prompt
 // a `world.talk` to ask. Nothing else depends on it.
 import * as THREE from 'three';
-import { Rig, KINDS, newPose, ball, box, at } from './rig.js';
+import { roadLook } from './road-cast.js';
+import { Rig, KINDS, newPose } from './rig.js';
+import { visualRandom } from './util.js';
 
 const WHO = {
   king: { name: 'Suratha, the king', look: 'suratha' },
   merchant: { name: 'Samadhi, the merchant', look: 'samadhi' },
   sage: { name: 'Medhas, the sage', look: 'medhas' },
 };
-KINDS.suratha = { scale: 1.03, limb: 1.0, torso: 1.06, shoulder: 1.05, arm: 1, leg: 0.98, hunch: 6, skin: 0x8c5b3b, cloth: 0x6a1622, cloth2: 0x2c1c16, gold: 0xcaa142, steel: 0x8a8d90, hair: 0x241d19, eye: null, weapon: 'khanda', shield: null, head: 'topknot' };
-KINDS.samadhi = { scale: 0.98, limb: 0.94, torso: 1.14, shoulder: 0.98, arm: 1, leg: 0.95, hunch: 14, skin: 0x9a6b49, cloth: 0xb49a68, cloth2: 0x5c4a30, gold: 0x8a7a4a, steel: 0x6d5a4d, hair: 0x33291f, eye: null, weapon: 'rusty', shield: null, head: 'bald', belly: true };
-KINDS.medhas = { scale: 1.0, limb: 0.8, torso: 0.86, shoulder: 0.94, arm: 1.02, leg: 1, hunch: 10, skin: 0x7b5339, cloth: 0xd6cdbb, cloth2: 0x8c8474, gold: 0x6b5a3a, steel: 0x77706a, hair: 0x8f897f, eye: null, weapon: 'rusty', shield: null, head: 'band' };
+KINDS.suratha = { look: roadLook('king'), dhoti: 0.79, scale: 1.03, limb: 1.0, torso: 1.06, shoulder: 1.05, arm: 1, leg: 0.98, hunch: 6, skin: 0x8c5b3b, cloth: 0x6a1622, cloth2: 0x2c1c16, gold: 0xcaa142, steel: 0x8a8d90, hair: 0x241d19, eye: null, weapon: 'khanda', shield: null, head: 'topknot' };
+KINDS.samadhi = { look: roadLook('merchant'), dhoti: 0.78, scale: 0.98, limb: 0.94, torso: 1.14, shoulder: 0.98, arm: 1, leg: 0.95, hunch: 14, skin: 0x9a6b49, cloth: 0xb49a68, cloth2: 0x5c4a30, gold: 0x8a7a4a, steel: 0x6d5a4d, hair: 0x33291f, eye: null, weapon: 'rusty', shield: null, head: 'bald', belly: true };
+KINDS.medhas = { look: roadLook('sage'), dhoti: 0.81, scale: 1.0, limb: 0.8, torso: 0.86, shoulder: 0.94, arm: 1.02, leg: 1, hunch: 10, skin: 0x7b5339, cloth: 0xd6cdbb, cloth2: 0x8c8474, gold: 0x6b5a3a, steel: 0x77706a, hair: 0x8f897f, eye: null, weapon: 'rusty', shield: null, head: 'band' };
 
 // Seated poses (the rig's pose keys: hip height, spine and head pitch, feet, hands).
 const SEAT = { hipY: -0.55, hipYaw: 0, spYaw: 0, hdYaw: 0, fLz: 0.3, fRz: 0.3, fLx: 0.33, fRx: -0.33, bAz: 0, bEl: -85 };
@@ -100,19 +102,48 @@ const SCENES = {
 };
 
 const V3 = THREE.Vector3;
-function dress(rig, who) { // what the stock heads lack
-  const M = rig.M, h = rig.head, add = (m) => { m.castShadow = true; h.add(m); return m; };
-  rig.weapon.visible = false;
-  if (who === 'king') { // a plain diadem: he kept that much
-    const band = add(new THREE.Mesh(new THREE.CylinderGeometry(0.126, 0.12, 0.04, 12, 1, true), M.gold)); band.position.set(0, 0.19, 0); band.material.side = THREE.DoubleSide;
-    for (let i = 0; i < 3; i++) { const a = (i - 1) * 0.5; add(at(new THREE.Mesh(new THREE.ConeGeometry(0.018, i === 1 ? 0.085 : 0.05, 4), M.gold), Math.sin(a) * 0.122, 0.21 + (i === 1 ? 0.042 : 0.025), Math.cos(a) * 0.122)); }
-  } else if (who === 'merchant') { // a wound cloth on his head
-    const t = add(new THREE.Mesh(new THREE.SphereGeometry(0.148, 12, 8), M.cloth)); t.scale.set(1, 0.5, 1.04); t.position.set(0, 0.185, -0.01);
-    const t2 = add(new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 8), M.cloth)); t2.scale.set(1, 0.55, 1); t2.position.set(0.01, 0.245, -0.015);
-    add(at(box(0.05, 0.16, 0.02, M.cloth), -0.09, 0.07, -0.1, 0.2, 0, 0.15)); // the loose end, down the back of the neck
-  } else { // the sage's beard
-    const b = add(new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.26, 6), M.hair)); b.position.set(0, -0.07, 0.085); b.rotation.x = Math.PI - 0.25;
+// At rest their hands, knees and seat stay fixed while the chest breathes and the head turns.
+// Lay the loose end across the actual seated thighs. The free hem hangs in the gap between the knees.
+function seatedCloth(rig) {
+  const { hips, M, K } = rig;
+  const joint = bone => hips.worldToLocal(bone.getWorldPosition(new V3()));
+  const thighs = [rig.legR, rig.legL].map(leg => [joint(leg.th), joint(leg.sh)]);
+  const [left, right] = thighs.map(([, knee]) => knee);
+  // Support the drape on the moving rig's thigh profiles. Only the unsupported middle sags.
+  function thighTop(x, z, [hip, knee]) {
+    const dx = knee.x - hip.x, dz = knee.z - hip.z;
+    const t = THREE.MathUtils.clamp(((x - hip.x) * dx + (z - hip.z) * dz) / (dx * dx + dz * dz), 0, 1);
+    const radius = (0.148 - t * 0.040) * K.limb;
+    const lateralSq = (x - hip.x - t * dx) ** 2 + (z - hip.z - t * dz) ** 2;
+    if (lateralSq >= radius * radius) return -Infinity;
+    return hip.y + t * (knee.y - hip.y) + Math.sqrt(radius * radius - lateralSq);
   }
+  const width = 24, rows = 12, pos = [], idx = [[], []];
+  for (let j = 0; j <= rows; j++) {
+    const t = j / rows;
+    for (let i = 0; i <= width; i++) {
+      const u = 2 * i / width - 1, across = (u + 1) / 2, side = Math.abs(u);
+      const end = left.clone().lerp(right, across);
+      const fold = Math.cos(u * Math.PI * 4.5 - t) * (0.005 + 0.008 * t);
+      const x = (1 - t) * u * 0.17 * K.torso + t * (end.x + u * 0.084);
+      const z = (1 - t) * (0.116 - 0.12 * side ** 2) * K.torso + t * (end.z + 0.06 + 0.055 * (1 - side));
+      const unsupported = (1 - t) * (0.073 - 0.026 * side) + t * (end.y - 0.085 * (1 - side) ** 2 - 0.025 * side);
+      const y = Math.max(unsupported, thighTop(x, z, thighs[0]), thighTop(x, z, thighs[1])) + 0.010 + fold * 0.65;
+      pos.push(x, y, z);
+      if (i < width && j < rows) {
+        const a = j * (width + 1) + i, b = a + width + 1;
+        idx[j === rows - 2 ? 1 : 0].push(a, b, a + 1, a + 1, b, b + 1);
+      }
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setIndex(idx[0].concat(idx[1]));
+  geo.addGroup(0, idx[0].length, 0); geo.addGroup(idx[0].length, idx[1].length, 1);
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, [M.cloth, M.cloth2]);
+  mesh.castShadow = mesh.receiveShadow = true;
+  hips.add(mesh);
 }
 
 class People {
@@ -124,10 +155,10 @@ class People {
     const spots = this.spots(sh, this.scene.who.length);
     this.scene.who.forEach((who, i) => {
       const sp = spots[i]; if (!sp) return;
-      const rig = new Rig(WHO[who].look); dress(rig, who);
+      const rig = new Rig(WHO[who].look); rig.weapon.visible = false;
       const pose = Object.assign(newPose(), SEAT, POSE[who]);
       rig.root.position.set(sp.x, world.level.height(sp.x, sp.z), sp.z); rig.root.rotation.y = Math.atan2(sh.pos.x - sp.x, sh.pos.z - sp.z);
-      rig.root.scale.setScalar(rig.scale); rig.apply(pose); rig.root.visible = false; world.scene.add(rig.root);
+      rig.root.scale.setScalar(rig.scale); rig.apply(pose); visualRandom(() => seatedCloth(rig)); rig.root.visible = false; world.scene.add(rig.root);
       this.list.push({ who, rig, pose, base: Object.assign({}, pose), x: sp.x, z: sp.z, ph: i * 2.1 });
       this.props(who, sp, rig.root.rotation.y);
     });

@@ -4,7 +4,8 @@
 // grows nothing: the lower third of his rock is shallows, and that is where he should be fought.
 import * as THREE from 'three';
 import { Enemy, Boss, EDEF, BOSSES, KLASS } from '../enemies.js';
-import { KINDS, Rig, ball, std } from '../rig.js';
+import { KINDS, Rig, ball, std, mergeJointMeshes } from '../rig.js';
+import { seedKingHead, bloodBornHead, seedKingDress, bloodBornDress } from './sculpt.js';
 import { EB, EC, clip, sample, R, P, stag, death } from '../anims.js';
 import { sat, smooth, clamp, lerp, angDiff, yawOf, turnToward } from '../util.js';
 
@@ -16,12 +17,12 @@ const rand = (a, b) => a + Math.random() * (b - a);
 KINDS.raktabija = {
   scale: 2.15, limb: 1.3, torso: 1.3, shoulder: 1.36, arm: 1.08, leg: 0.98, hunch: 8,
   skin: 0x5c2a24, cloth: 0x8e1c1c, cloth2: 0x241014, gold: 0xd9a441, steel: 0x5e5652, hair: 0x0a0808, eye: 0xff5a40,
-  weapon: 'gada', shield: null, head: 'crown', boss: true,
+  weapon: 'gada', shield: null, head: 'crown', boss: true, dhoti: 0.9, look: { head: seedKingHead, costume: seedKingDress },
 };
 KINDS.raktaja = { // the same man, smaller, and made of what ran out of him
   scale: 1.28, limb: 1.15, torso: 1.15, shoulder: 1.2, arm: 1.06, leg: 0.98, hunch: 16,
   skin: 0x7a1612, cloth: 0x4a0c0e, cloth2: 0x2a0a0c, gold: 0x8a5a2a, steel: 0x4a2a26, hair: 0x140404, eye: 0xff8a60,
-  weapon: 'gada', shield: null, head: 'tusked',
+  weapon: 'gada', shield: null, head: 'tusked', ragged: true, look: { head: bloodBornHead, costume: bloodBornDress },
 };
 EB.raktabija = P(Object.assign({}, EB.boss, { rAz: 50, rEl: -46, rR: 0.86, bAz: 160, bEl: 40 })); // the mace over his shoulder
 EB.raktaja = P(Object.assign({}, EB.boss, { hipY: -0.14, spPitch: 10, rAz: 46, rEl: -50, bAz: 150, bEl: 20 }));
@@ -179,11 +180,13 @@ class Raktabija extends Boss {
     // wounds that never close: glowing seeds on his chest, arms and thighs
     const wm = this.woundMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.08, 0.05) });
     const put = (bone, x, y, z, s) => { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(s, 1), wm); m.position.set(x, y, z); bone.add(m); return m; };
-    this.wounds = [put(rig.chest, 0.08, 0.22, 0.14, 0.022), put(rig.chest, -0.1, 0.12, 0.13, 0.018), put(rig.chest, 0.02, 0.32, 0.12, 0.016),
+    this.wounds = [put(rig.chest, 0.08, 0.22, 0.16, 0.022), put(rig.chest, -0.1, 0.12, 0.165, 0.018), put(rig.chest, 0.02, 0.32, 0.12, 0.016),
       put(rig.armL.up, 0.04, -0.12, 0.05, 0.016), put(rig.armR.fo, -0.03, -0.1, 0.04, 0.016), put(rig.legL.th, 0.06, -0.2, 0.07, 0.018), put(rig.spine, -0.12, 0.05, 0.1, 0.016)];
     // a garland of blood-red seeds
     const gm = std(0x7a0a0a, { roughness: 0.4, metalness: 0.2 });
-    for (let i = 0; i < 11; i++) { const a = -1.1 + i * 0.22; const m = ball(0.026, gm, 1); m.position.set(Math.sin(a) * 0.2, 0.2 - Math.cos(a) * 0.12, 0.13 + Math.cos(a) * 0.05); rig.chest.add(m); }
+    const garland = new THREE.Group(); rig.chest.add(garland); rig.mats.push(gm);
+    for (let i = 0; i < 11; i++) { const a = -1.1 + i * 0.22; const m = ball(0.026, gm, 1); m.position.set(Math.sin(a) * 0.2, 0.2 - Math.cos(a) * 0.12, 0.16 + Math.cos(a) * 0.04); garland.add(m); }
+    mergeJointMeshes(garland);
     return rig;
   }
   reset() {

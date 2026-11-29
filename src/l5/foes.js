@@ -9,9 +9,10 @@
 // ends with his own hand on his own head.
 import * as THREE from 'three';
 import { Enemy, Boss, EDEF, BOSSES } from '../enemies.js';
-import { Rig, KINDS, ball, box, at, limb } from '../rig.js';
+import { Rig, KINDS, ball } from '../rig.js';
 import { EC, EB, sample, clip, R, P, stag } from '../anims.js';
 import { sat, smooth, angDiff, turnToward, yawOf } from '../util.js';
+import { dressBhasmasura, dressBhasmasuraHead } from './bhasmasura-costume.js';
 
 const V3 = THREE.Vector3;
 const _a = new V3(), _d = new V3();
@@ -24,7 +25,8 @@ const SKIN = new THREE.Color(0x8e8a83), ASHEN = new THREE.Color(0xd2cdc4);
 KINDS.bhasmasura = {
   scale: 2.05, limb: 1.12, torso: 1.12, shoulder: 1.26, arm: 1.1, leg: 1.02, hunch: 4,
   skin: SKIN.getHex(), cloth: 0x161211, cloth2: 0x5e1410, gold: 0xa8823a, steel: 0x6a6a70, hair: 0x0b0a09, eye: 0xffa040,
-  weapon: 'none', shield: null, head: 'bare', boss: true,
+  weapon: 'none', shield: null, boss: true, dhoti: 0.62, ragged: true,
+  look: { head: dressBhasmasuraHead, costume: dressBhasmasura },
 };
 
 // ---------------- poses ----------------
@@ -178,24 +180,18 @@ const SND = {
 
 class Bhasmasura extends Boss {
   makeRig() {
-    const rig = new Rig(this.def.rig), M = rig.M, h = rig.head;
-    M.bone.color.set(0x3a2216); // rudraksha, not bone
-    const put = (parent, mesh, x, y, z, rx = 0, ry = 0, rz = 0) => { at(mesh, x, y, z, rx, ry, rz); mesh.castShadow = true; parent.add(mesh); return mesh; };
-    // matted hair piled into a crown on the top of the head, locks hanging behind
-    put(h, ball(0.116, M.hair, 1), 0, 0.19, -0.04).scale.set(0.95, 0.75, 0.95);
-    put(h, new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.03, 6, 12), M.hair), 0, 0.28, -0.035, Math.PI / 2);
-    put(h, ball(0.07, M.hair, 1), 0, 0.34, -0.035);
-    put(h, new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.022, 6, 10), M.hair), 0, 0.38, -0.03, Math.PI / 2 - 0.3);
-    put(h, ball(0.045, M.hair, 1), 0.01, 0.43, -0.025);
-    for (let i = 0; i < 7; i++) { const a = -1.2 + i * 0.4; put(h, limb(0.02, 0.01, 0.34 + (i % 3) * 0.07, M.hair, 5), Math.sin(a) * 0.09, 0.18, -0.05 - Math.cos(a) * 0.06, -0.35, 0, Math.sin(a) * 0.3); }
-    // three lines of ash across the brow, and a red mark at their middle
-    const ash = new THREE.MeshBasicMaterial({ color: 0xd8d2c4 }), kum = new THREE.MeshBasicMaterial({ color: 0x9a1810 });
-    for (let i = 0; i < 3; i++) put(h, box(0.11 - i * 0.008, 0.009, 0.012, ash), 0, 0.166 + i * 0.017, 0.104 - i * 0.004, -0.2);
-    put(h, ball(0.009, kum, 0), 0, 0.184, 0.111);
+    const rig = new Rig(this.def.rig);
+    rig.M.bone.color.set(0x3a2216); // rudraksha
+    const put = (parent, mesh) => {
+      mesh.position.set(0, -0.035, 0.025);
+      mesh.castShadow = true;
+      parent.add(mesh);
+      return mesh;
+    };
     // the burning palm: a white-hot core in the right hand; the left one wakes in the second half
     this.palmR = new THREE.MeshBasicMaterial({ color: 0xffa050 }); this.palmL = new THREE.MeshBasicMaterial({ color: 0xffa050 });
-    put(rig.armR.hand, ball(0.042, this.palmR, 1), 0, -0.035, 0.025);
-    this.coreL = put(rig.armL.hand, ball(0.042, this.palmL, 1), 0, -0.035, 0.025);
+    put(rig.armR.hand, ball(0.042, this.palmR, 1));
+    this.coreL = put(rig.armL.hand, ball(0.042, this.palmL, 1));
     rig.wLen = 0.3; rig.wBaseOff = -0.12; // what strikes is the hand itself
     return rig;
   }

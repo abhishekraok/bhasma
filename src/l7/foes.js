@@ -3,14 +3,15 @@
 // with its own numbers and its own two or three blows. Bar: one bar in five parts.
 import * as THREE from 'three';
 import { Enemy, Boss, EDEF, BOSSES, KLASS } from '../enemies.js';
+import { kingHead, kingCostume } from '../asura-regalia.js';
 import { Rig, KINDS, newPose, copyPose, lerpPose } from '../rig.js';
 import { EB, EC, R, P, stag, clip, sample } from '../anims.js';
 import { QuadRig, Quad, quadAnimate, quadHits, QREST } from './quad.js';
 import { fillGlyphs } from '../data.js';
-import { clamp, lerp, sat, smooth, angDiff, turnToward, yawOf } from '../util.js';
+import { clamp, lerp, sat, smooth, angDiff, turnToward, yawOf, visualRandom } from '../util.js';
 
 const V3 = THREE.Vector3;
-const _a = new V3(), _b = new V3(), _q = new THREE.Quaternion(), _up = new V3(0, 1, 0);
+const _a = new V3(), _b = new V3();
 const rand = (a, b) => a + Math.random() * (b - a);
 
 // ---------------- the kona: a buffalo of the herds ----------------
@@ -26,20 +27,9 @@ KLASS.kona = class Kona extends Quad(Enemy) {};
 // ---------------- Mahiṣa in his own shape ----------------
 KINDS.mahisha = {
   scale: 2.0, limb: 1.15, torso: 1.2, shoulder: 1.3, arm: 1.06, leg: 1.0, hunch: 2,
-  skin: 0x4a3226, cloth: 0x6a1616, cloth2: 0x17110f, gold: 0xe2b44c, steel: 0xc8d0dc, hair: 0x0b0908, eye: null,
-  weapon: 'khanda', shield: 'dhal', head: 'crown', boss: true,
+  skin: 0x965b3e, cloth: 0x9f2926, cloth2: 0x17110f, gold: 0xe2b44c, steel: 0xc8d0dc, hair: 0x0b0908, eye: null,
+  weapon: 'khanda', shield: 'dhal', head: 'crown', boss: true, look: { head: kingHead, costume: kingCostume },
 };
-function kingRig() {
-  const rig = new Rig('mahisha'), M = rig.M;
-  const horn = new THREE.MeshStandardMaterial({ color: 0x241c16, roughness: 0.45 }), tip = new THREE.MeshStandardMaterial({ color: 0xe2b44c, roughness: 0.35, metalness: 0.85 });
-  const rod = (parent, mat, a, b, r0, r1) => { _a.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); const len = _a.length(); _a.normalize(); const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, len, 8), mat); m.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); m.quaternion.copy(_q.setFromUnitVectors(_up, _a)); m.castShadow = true; parent.add(m); };
-  for (const sx of [-1, 1]) { // a buffalo's horns on the king's crown: the sign of his house, worn, not grown
-    const p = [[sx * 0.11, 0.2, 0.0], [sx * 0.24, 0.24, -0.02], [sx * 0.36, 0.32, -0.04], [sx * 0.43, 0.45, -0.04], [sx * 0.41, 0.58, -0.01], [sx * 0.35, 0.67, 0.02]];
-    for (let i = 0; i < p.length - 2; i++) rod(rig.head, horn, p[i], p[i + 1], lerp(0.04, 0.02, i / 4), lerp(0.04, 0.02, (i + 1) / 4));
-    rod(rig.head, tip, p[p.length - 2], p[p.length - 1], 0.02, 0.004);
-  }
-  return rig;
-}
 const KB = EB.mahisha = P({ hipYaw: -18, spYaw: -8, hdYaw: 22, hipY: -0.08, fLx: 0.23, fRx: -0.23, fLz: 0.2, fRz: -0.15, rAz: 56, rEl: -40, rR: 0.74, bAz: 26, bEl: 24, lAz: -8, lEl: 8, lR: 0.6, sAz: -6, sEl: 6 });
 {
   const b = KB, base = { base: b };
@@ -188,7 +178,7 @@ EDEF.mahisha = FORMS.king0;
 class Mahisha extends Boss {
   makeRig() {
     const w = this.w;
-    this.forms = { king: kingRig(), buffalo: new QuadRig('buffalo'), lion: new QuadRig('lion'), elephant: new QuadRig('elephant') };
+    this.forms = visualRandom(() => ({ king: new Rig('mahisha'), buffalo: new QuadRig('buffalo'), lion: new QuadRig('lion'), elephant: new QuadRig('elephant') }));
     for (const k of ['buffalo', 'lion', 'elephant']) { const f = this.forms[k]; f.root.visible = false; w.scene.add(f.root); }
     this.T = Object.assign({}, QREST); this.F = Object.assign({}, QREST); this.lean = 0; this.side = 1; this.ph0 = 0; this.liftY = 0;
     return this.forms.king;
@@ -197,6 +187,13 @@ class Mahisha extends Boss {
     const D = FORMS[name], rig = this.forms[D.key];
     if (this.rig !== rig) { this.rig.root.visible = false; this.rig = rig; }
     rig.root.visible = true; rig.root.scale.setScalar(rig.scale);
+    if (D.key === 'buffalo') {
+      const burned = name === 'buffalo2';
+      rig.M.hide.color.setHex(burned ? 0x423433 : rig.K.hide);
+      rig.M.hide2.color.setHex(burned ? 0x302729 : rig.K.hide2);
+      rig.M.tip.color.setHex(burned ? 0xc67847 : rig.K.hornTip);
+      rig.browSeal.color.setHex(burned ? 0xed7947 : 0x994326);
+    }
     this.form = name; this.def = D; this.quad = !!D.quad; this.radius = D.radius; this.height = rig.height * 0.95;
     this.clips = EC[D.rig] || {}; this.base = EB[D.rig];
     if (this.quad) { Object.assign(this.T, QREST); Object.assign(this.F, QREST); Object.assign(rig.P, QREST); this.fade = 1; }

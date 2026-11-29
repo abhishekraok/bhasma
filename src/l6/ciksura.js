@@ -8,6 +8,7 @@ import { Enemy, EDEF, KLASS } from '../enemies.js';
 import { Rig, KINDS, makeWeapon } from '../rig.js';
 import { EB, EC, clip, R, P, stag, death } from '../anims.js';
 import { sat, yawOf, angDiff, turnToward } from '../util.js';
+import { dressCiksura, dressCiksuraHead } from './ciksura-costume.js';
 
 const V3 = THREE.Vector3;
 const _a = new V3(), _b = new V3();
@@ -16,7 +17,8 @@ const rand = (a, b) => a + Math.random() * (b - a);
 KINDS.ciksura = {
   scale: 1.5, limb: 1.14, torso: 1.12, shoulder: 1.22, arm: 1.04, leg: 1.0, hunch: 4,
   skin: 0x3d2d2c, cloth: 0x8c1812, cloth2: 0x141012, gold: 0xd4a040, steel: 0xc0c4cc, hair: 0x0a0a0c, eye: 0xffb050,
-  weapon: 'khanda', shield: 'dhal', head: 'helmet', armor: true, boss: true,
+  weapon: 'khanda', shield: 'dhal', armor: true, boss: true, dhoti: 0.79,
+  look: { head: dressCiksuraHead, costume: dressCiksura },
 };
 
 // two stances: the bow held low, and sword up behind the shield
@@ -143,10 +145,6 @@ export class Ciksura extends Enemy {
   }
   makeRig() {
     const rig = new Rig('ciksura'), M = rig.M;
-    // a helmet with a buffalo's horns, Mahiṣa's mark, and a red crest
-    const horn = new THREE.TorusGeometry(0.15, 0.024, 5, 10, Math.PI * 0.72);
-    for (const sx of [-1, 1]) { const h = new THREE.Mesh(horn, M.bone); h.position.set(sx * 0.1, 0.24, 0.01); h.rotation.set(0, sx > 0 ? 0 : Math.PI, -0.55); h.castShadow = true; rig.head.add(h); }
-    const crest = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.32, 5), M.cloth); crest.position.set(0, 0.47, -0.04); crest.rotation.x = -0.35; rig.head.add(crest);
     // the bow, held in the left hand; the pike, carried in the right while he throws it
     const bow = new THREE.Group(), arcR = 0.62, arc = new THREE.Mesh(new THREE.TorusGeometry(arcR, 0.022, 5, 18, Math.PI * 0.8), M.dark);
     arc.rotation.z = -Math.PI / 2 - Math.PI * 0.4; arc.position.y = arcR; bow.add(arc);

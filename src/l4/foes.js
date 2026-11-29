@@ -6,9 +6,10 @@
 // Also here: the piśāca that lies flat in the long grass of the ridge until you are on it.
 import * as THREE from 'three';
 import { Enemy, Boss, EDEF, BOSSES, KLASS } from '../enemies.js';
-import { Rig, KINDS, mergeJointMeshes, ball, at, std } from '../rig.js';
+import { Rig, KINDS, mergeJointMeshes, std } from '../rig.js';
 import { EB, EC, R, P, stag, clip } from '../anims.js';
 import { lerp, sat, smooth, damp, angDiff, turnToward, yawOf } from '../util.js';
+import { dressKamha, dressKamhaHead } from './kamha-costume.js';
 
 const V3 = THREE.Vector3;
 const _a = new V3();
@@ -18,7 +19,8 @@ const rand = (a, b) => a + Math.random() * (b - a);
 KINDS.kamha = {
   scale: 2.25, limb: 0.95, torso: 0.96, shoulder: 1.12, arm: 1.1, leg: 1.06, hunch: 3,
   skin: 0x30333c, cloth: 0x6a2c16, cloth2: 0x8a7e6a, gold: 0x5a4c34, steel: 0x4a4644, hair: 0x15110e, eye: 0xe6eeff,
-  weapon: 'none', shield: null, head: 'jata',
+  weapon: 'none', shield: null, dhoti: 0.48, ragged: true,
+  look: { head: dressKamhaHead, costume: dressKamha },
 };
 
 // an arc of ash round a limb or the torso: an ellipse (rx across, rz front-back) at height y, centred on the direction `at` (0 = front)
@@ -45,11 +47,10 @@ class KamhaRig extends Rig {
 
     // the ash: three materials, so each set of lines can burn on its own
     const mk = () => new THREE.MeshBasicMaterial({ color: 0xbcbab2, fog: false });
-    const A = this.ash = { arms: mk(), core: mk(), legs: mk() };
+    const A = this.ash = { arms: mk(), core: M.kamhaBrowAsh, legs: mk() };
     this.ashK = { arms: 0.5, core: 0.5, legs: 0.5 };
     if (this.eyeMat) this.eyeMat.fog = false; // in the cloud, his eyes and his ash are what you see
     const L = KINDS.kamha.limb, Tk = KINDS.kamha.torso, SH = KINDS.kamha.shoulder;
-    for (let i = 0; i < 3; i++) ashArc(this.head, A.core, 0.152 + i * 0.016, 0.094, 0.108, 1.7, 0, 0, 0.012, 0.0055);          // the brow
     for (let i = 0; i < 3; i++) ashArc(this.chest, A.core, 0.07 + i * 0.045, 0.172 * Tk * SH * 1.06, 0.13 * Tk * 1.08, 2.3, 0, 0, 0.0, 0.012); // the chest
     for (const side of [-1, 1]) {
       const arm = side < 0 ? this.armR : this.armL, leg = side < 0 ? this.legR : this.legL, out = side < 0 ? Math.PI / 2 : -Math.PI / 2;
@@ -62,19 +63,9 @@ class KamhaRig extends Rig {
     for (let i = 0; i <= 18; i++) { const a = (i / 18 - 0.5) * Math.PI * 0.94, m = new THREE.Mesh(bg, bead); m.position.set(Math.sin(a) * 0.15, 0.3 - Math.cos(a) * 0.2, 0.06 + Math.cos(a) * 0.085); this.chest.add(m); }
     for (const arm of [this.armR, this.armL]) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.072 * L, 0.013, 5, 14), bead); t.rotation.x = Math.PI / 2; t.position.y = -0.045; arm.up.add(t); }
     mergeJointMeshes(this.body);
+    this.body.traverse((o) => { if (o.isMesh && this.isAsh(o)) o.castShadow = false; });
     // everything that fades when he steps into the cloud (the ash and the eyes do not)
     this.fadeMats = [...this.mats, wood, bead]; this._vis = 1; this._cast = true;
-  }
-  _buildHead(K, M, head) {
-    if (K.head !== 'jata') return super._buildHead(K, M, head);
-    const add = (m) => { m.castShadow = true; head.add(m); return m; };
-    const cap = add(new THREE.Mesh(new THREE.SphereGeometry(0.124, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.52), M.hair)); cap.position.set(0, 0.13, -0.018); cap.rotation.x = -0.34;
-    for (let i = 0; i < 4; i++) add(at(new THREE.Mesh(new THREE.TorusGeometry(0.075 - i * 0.011, 0.03 - i * 0.004, 6, 12), M.hair), 0, 0.255 + i * 0.048, -0.045 - i * 0.006, Math.PI / 2)); // the matted coil of his hair
-    add(at(ball(0.036, M.hair, 1), 0, 0.43, -0.07));
-    for (let i = 0; i < 7; i++) { const a = (i / 6 - 0.5) * 2.4, l = add(new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.36, 4), M.hair)); l.position.set(Math.sin(a) * 0.1, 0.02, -0.065 - Math.cos(a) * 0.045); l.rotation.set(Math.PI + 0.22, 0, -Math.sin(a) * 0.3); } // locks down his back
-    const band = add(new THREE.Mesh(new THREE.CylinderGeometry(0.104, 0.096, 0.05, 16, 1, true, -Math.PI * 0.6, Math.PI * 1.2), M.cloth2)); // the cloth bound over his mouth
-    band.position.set(0, 0.07, 0.006); band.scale.set(1.0, 1, 1.24);
-    const knot = add(new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.09, 4), M.cloth2)); knot.position.set(0, 0.06, -0.12); knot.rotation.x = Math.PI + 0.4;
   }
   setVis(v) { // fade the body (not the ash, not the eyes) into the cloud
     if (Math.abs(v - this._vis) < 0.004) return;

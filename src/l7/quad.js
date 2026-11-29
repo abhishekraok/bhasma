@@ -3,18 +3,19 @@
 import * as THREE from 'three';
 import { Enemy, Boss } from '../enemies.js';
 import { mergeJointMeshes } from '../rig.js';
+import { finishHide, elephantEar } from '../beast-hide.js';
 import { sweep, legSkin } from '../organic.js';
-import { DEG, clamp, lerp, sat, smooth, damp, angDiff, turnToward, yawOf, segSegDist } from '../util.js';
+import { DEG, clamp, lerp, sat, smooth, damp, angDiff, turnToward, yawOf, segSegDist, visualRandom } from '../util.js';
 
 const V3 = THREE.Vector3;
 const _a = new V3(), _b = new V3(), _d = new V3(), _up = new V3(0, 1, 0), _q = new THREE.Quaternion();
 const rand = (a, b) => a + Math.random() * (b - a);
 
 export const QLOOKS = {
-  kona: { look: 'buffalo', scale: 1.12, hide: 0x2c2b30, hide2: 0x1f1e23, horn: 0x2e2822, hornTip: 0x8a7a64, eye: 0xff8a2a },
-  buffalo: { look: 'buffalo', scale: 2.35, hide: 0x26252b, hide2: 0x18171c, horn: 0x2a241e, hornTip: 0xa8987a, eye: 0xffb050, boss: true },
-  lion: { look: 'lion', scale: 2.45, hide: 0x6a4a2c, hide2: 0x4a331f, mane: 0x22160f, eye: 0xffc84a, boss: true },
-  elephant: { look: 'elephant', scale: 2.0, hide: 0x403c3c, hide2: 0x2e2b2c, tusk: 0xd8cfbb, eye: 0xffa040, boss: true },
+  kona: { look: 'buffalo', scale: 1.12, hide: 0x595655, hide2: 0x373638, horn: 0x574e40, hornTip: 0xaaa18e, eye: 0xff8a2a },
+  buffalo: { look: 'buffalo', scale: 2.35, hide: 0x494854, hide2: 0x343139, horn: 0x5a5043, hornTip: 0xc2ac83, eye: 0xffb050, boss: true },
+  lion: { look: 'lion', scale: 2.45, hide: 0xab8055, hide2: 0x816142, mane: 0x553c2b, eye: 0xffc84a, boss: true },
+  elephant: { look: 'elephant', scale: 2.0, hide: 0x776d65, hide2: 0x5c514e, tusk: 0xd8cfbb, eye: 0xffa040, boss: true },
 };
 
 // A pose. Angles in degrees, lengths in metres at scale 1.
@@ -36,9 +37,9 @@ export class QuadRig {
     this.eyeMat = new THREE.MeshBasicMaterial({ color: K.eye }); this.eyeColor = new THREE.Color(K.eye);
     const G = (parent, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; };
     const root = this.root = new THREE.Group(), piv = this.piv = G(root), body = this.body = G(piv);
-    const ballG = new THREE.SphereGeometry(1, 24, 16);
+    const ballG = new THREE.SphereGeometry(1, K.boss ? 24 : 18, K.boss ? 16 : 12), detail = new THREE.SphereGeometry(1, 12, 8);
     const add = (parent, geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.scale.set(sx, sy, sz); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m; };
-    const sph = (parent, mat, sx, sy, sz, x, y, z, rx = 0, ry = 0, rz = 0) => add(parent, ballG, mat, x, y, z, rx, ry, rz, sx, sy, sz);
+    const sph = (parent, mat, sx, sy, sz, x, y, z, rx = 0, ry = 0, rz = 0) => add(parent, Math.max(sx, sy, sz) < 0.105 ? detail : ballG, mat, x, y, z, rx, ry, rz, sx, sy, sz);
     // a tapered rod from a to b (points in the parent's space)
     const rod = (parent, mat, a, b, r0, r1, seg = 12) => {
       const d = _a.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]), len = d.length(); d.normalize();
@@ -58,19 +59,66 @@ export class QuadRig {
       skin(body, M.hide, [[0, 0.9, -0.76, 0.1, 0.12], [0, 0.89, -0.6, 0.235, 0.27], [0, 0.87, -0.4, 0.28, 0.315], [0, 0.85, -0.12, 0.295, 0.335], [0, 0.86, 0.14, 0.305, 0.355], [0, 0.93, 0.36, 0.3, 0.385], [0, 0.95, 0.54, 0.235, 0.3], [0, 0.95, 0.7, 0.165, 0.2], [0, 0.94, 0.8, 0.14, 0.165]], { around: 24 });
       sph(body, M.hide, 0.19, 0.15, 0.26, 0, 1.15, 0.28);                   // the hump over the withers
       sph(body, M.hide2, 0.25, 0.18, 0.52, 0, 0.68, 0.0);                   // belly
-      sph(body, M.hide2, 0.075, 0.15, 0.13, 0, 0.72, 0.52);                 // dewlap
+      skin(body, M.hide2, [[0, 0.66, 0.39, 0.08, 0.07], [0, 0.68, 0.52, 0.065, 0.17],
+        [0, 0.72, 0.64, 0.042, 0.14], [0, 0.83, 0.78, 0.033, 0.08]], { around: 14 }); // loose throat skin
       head = G(body, 0, 0.94, 0.7);
-      sph(head, M.hide, 0.16, 0.16, 0.2, 0, 0.02, 0.1);                     // skull
-      skin(head, M.hide, [[0, 0.0, 0.1, 0.13, 0.14], [0, -0.05, 0.24, 0.125, 0.125], [0, -0.12, 0.38, 0.105, 0.1], [0, -0.17, 0.48, 0.095, 0.075]], { around: 16 }); // the long face, carried low
-      sph(head, M.dark, 0.1, 0.075, 0.07, 0, -0.17, 0.48);                  // muzzle
+      const skull = sph(head, M.hide, 0.16, 0.16, 0.2, 0, 0.02, 0.1);                     // skull
+      const face = skin(head, M.hide, [[0, 0.0, 0.1, 0.156, 0.158], [0, -0.05, 0.24, 0.138, 0.131], [0, -0.12, 0.38, 0.107, 0.094], [0, -0.17, 0.48, 0.095, 0.075]], { around: 16 }); // the long face, carried low
+      sph(head, M.horn, 0.122, 0.071, 0.07, 0, -0.17, 0.48);                  // muzzle
       for (const sx of [-1, 1]) {
-        add(head, new THREE.ConeGeometry(0.05, 0.16, 5), M.hide2, sx * 0.17, -0.0, 0.08, 0, 0, sx * 1.35).scale.z = 0.4; // ears, out sideways under the horns
-        add(head, new THREE.SphereGeometry(K.boss ? 0.024 : 0.02, 8, 6), this.eyeMat, sx * 0.12, 0.02, 0.24);
+        skin(head, M.hide2, [[sx * 0.10, 0.035, 0.09, 0.042], [sx * 0.20, 0.011, 0.086, 0.055, 0.031],
+          [sx * 0.32, -0.049, 0.039, 0.016, 0.011]], { around: 12, along: 4 });
+        sph(head, M.dark, 0.022, 0.02, 0.014, sx * 0.062, -0.156, 0.538, 0, sx * 0.4);
+        sph(head, M.hide2, 0.05, 0.017, 0.06, sx * 0.12, 0.041, 0.224, 0, sx * 0.2);
+        sph(head, M.dark, 0.024, 0.024, 0.033, sx * 0.131, 0.022, 0.228);
+        sph(head, this.eyeMat, 0.016, 0.013, 0.021, sx * 0.144, 0.023, 0.234);
+        sph(head, M.dark, 0.005, 0.006, 0.013, sx * 0.157, 0.023, 0.237);
         // the horns: out sideways, then back and up in a long crescent
         const hp = [[sx * 0.1, 0.1, 0.08], [sx * 0.3, 0.13, 0.03], [sx * 0.5, 0.16, -0.08], [sx * 0.62, 0.2, -0.26], [sx * 0.6, 0.27, -0.44], [sx * 0.5, 0.34, -0.56]];
-        chain(head, M.horn, hp.slice(0, 5), 0.07, 0.035, 14, [0.4, 0]); chain(head, M.tip, hp.slice(4), 0.035, 0.006, 14, [0, 1.2]);
+        const hornSkin = hp.map((p, i) => [...p, [0.103, 0.083, 0.059, 0.048, 0.035, 0.002][i]]);
+        skin(head, M.horn, hornSkin.slice(0, 5), { around: 14, along: 6, cap: [0.35, 0] });
+        skin(head, M.tip, hornSkin.slice(4), { around: 14, along: 5, cap: [0, 0.4] });
+        // Thick, ridged horn bases fuse across the forehead.
+        for (let i = 0; i < 5; i++) {
+          const t = i * 0.18 + 0.08, p = hp[0].map((v, j) => lerp(v, hp[1][j], t));
+          const radius = lerp(0.103, 0.083, t);
+          const band = add(head, new THREE.TorusGeometry(radius, 0.006, 5, 16), K.boss && i === 4 ? M.gold : M.horn, ...p);
+          band.quaternion.setFromUnitVectors(new V3(0, 0, 1), new V3(sx * 0.2, 0.03, -0.05).normalize());
+        }
       }
-      sph(head, M.hide2, 0.13, 0.06, 0.1, 0, 0.13, 0.06);                   // the boss of the horns
+      sph(head, M.horn, 0.148, 0.067, 0.12, 0, 0.135, 0.075);
+      if (K.boss) {
+        // Three forehead daubs, a pierced septum and the red neck cord with its
+        // copper bell mark the king's mount even when seen from behind the horns.
+        this.browSeal = soft(0xa43822, { roughness: 0.84 });
+        this.mats.push(this.browSeal);
+        // Place the paint directly on the curved forehead where the nose skin
+        // meets the skull; thin strips placed in a plane disappear inside it.
+        head.updateWorldMatrix(true, true);
+        const ray = new THREE.Raycaster(), down = new V3(0, -1, 0);
+        const browPoint = (x, z, r) => {
+          ray.set(head.localToWorld(new V3(x, 0.35, z)), down);
+          const hit = ray.intersectObjects([skull, face], false)[0];
+          const p = head.worldToLocal(hit.point);
+          return [p.x, p.y + 0.003, p.z, r];
+        };
+        for (let i = 0; i < 3; i++) {
+          const z = 0.229 + i * 0.036;
+          skin(head, M.ash, [-0.085, -0.045, 0, 0.045, 0.085].map(x =>
+            browPoint(x, z + 0.008 * (1 - (x / 0.085) ** 2), Math.abs(x) > 0.08 ? 0.003 : 0.006)), { around: 8, along: 3 });
+        }
+        skin(head, this.browSeal, [browPoint(0, 0.238, 0.007), browPoint(0, 0.263, 0.013), browPoint(0, 0.302, 0.006)],
+          { around: 8, along: 3 });
+        add(head, new THREE.TorusGeometry(0.043, 0.008, 7, 20), M.gold, 0, -0.207, 0.527, -0.15);
+        for (const sx of [-1, 1]) {
+          skin(body, this.browSeal, [[0, 1.237, 0.55, 0.022], [sx * 0.18, 1.165, 0.574, 0.024],
+            [sx * 0.223, 0.97, 0.59, 0.023], [sx * 0.194, 0.797, 0.574, 0.023],
+            [sx * 0.091, 0.665, 0.541, 0.02], [0, 0.605, 0.524, 0.018]], { around: 10, along: 4 });
+        }
+        skin(body, M.gold, [[0, 0.602, 0.524, 0.016], [0, 0.583, 0.524, 0.031],
+          [0, 0.529, 0.526, 0.047], [0, 0.514, 0.528, 0.048]], { around: 12, cap: [0.2, 0] });
+        sph(body, M.horn, 0.013, 0.017, 0.013, 0, 0.508, 0.529);
+      }
       jaw = G(head, 0, -0.18, 0.3); sph(jaw, M.hide2, 0.07, 0.04, 0.13, 0, -0.02, 0.08);
       tail = G(body, 0, 1.02, -0.7); rod(tail, M.hide2, [0, 0, 0], [0, -0.48, -0.06], 0.02, 0.012, 8); sph(tail, M.dark, 0.035, 0.08, 0.035, 0, -0.52, -0.065);
       tipLocal = [0, -0.18, 0.55]; baseLocal = [0, 0.1, 0.1];
@@ -80,20 +128,40 @@ export class QuadRig {
       // haunch, a lean tucked barrel, a deep chest and the neck in one skin
       skin(body, M.hide, [[0, 0.9, -0.68, 0.07, 0.08], [0, 0.89, -0.56, 0.17, 0.2], [0, 0.88, -0.4, 0.2, 0.235], [0, 0.87, -0.14, 0.185, 0.195], [0, 0.87, 0.12, 0.205, 0.245], [0, 0.89, 0.32, 0.22, 0.275], [0, 0.93, 0.5, 0.17, 0.21], [0, 0.98, 0.62, 0.13, 0.15]], { around: 24 });
       sph(body, M.hide2, 0.15, 0.1, 0.36, 0, 0.72, -0.04);                   // the tuck of the belly
-      for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2; sph(body, M.mane, 0.15, 0.17, 0.16, Math.cos(a) * 0.16, 0.98 + Math.sin(a) * 0.15, 0.46 - Math.abs(Math.cos(a)) * 0.04, 0, 0, a); } // the mane over the shoulders
-      sph(body, M.mane, 0.24, 0.26, 0.2, 0, 0.92, 0.5);
-      // locks of it: swept back over the shoulders all round, and hanging from the chest
-      for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a), k = 1 + 0.25 * Math.sin(i * 2.4); skin(body, M.mane, [[c * 0.2, 0.96 + sn * 0.19, 0.44, 0.075], [c * 0.29, 0.95 + sn * 0.27, 0.3, 0.06], [c * 0.3, 0.93 + sn * 0.27 - 0.03, 0.3 - 0.17 * k, 0.012]], { around: 8, along: 4, cap: [0.5, 1] }); }
-      for (const [x, z, len] of [[0, 0.5, 0.2], [0.07, 0.42, 0.15], [-0.07, 0.42, 0.15], [0, 0.34, 0.12]]) skin(body, M.mane, [[x, 0.74, z, 0.07], [x, 0.74 - len * 0.5, z - 0.02, 0.055], [x, 0.74 - len, z - 0.05, 0.01]], { around: 8, along: 4, cap: [0.5, 1] });
-      head = G(body, 0, 1.0, 0.6);
-      sph(head, M.hide, 0.14, 0.14, 0.15, 0, 0.0, 0.06);                     // skull
-      sph(head, M.hide, 0.1, 0.085, 0.13, 0, -0.06, 0.19);                   // muzzle
-      sph(head, M.dark, 0.045, 0.03, 0.03, 0, -0.03, 0.31);                  // nose
-      for (const sx of [-1, 1]) {
-        sph(head, M.hide2, 0.045, 0.05, 0.025, sx * 0.1, 0.12, 0.0);          // ears
-        add(head, new THREE.SphereGeometry(K.boss ? 0.022 : 0.018, 8, 6), this.eyeMat, sx * 0.07, 0.04, 0.17);
+      const ruff = soft(0x85603e, { roughness: 1 }), muzzle = soft(0xc8a478);
+      this.mats.push(ruff, muzzle);
+      skin(body, M.mane, [[0, 0.94, 0.29, 0.215, 0.24], [0, 0.96, 0.42, 0.285, 0.32],
+        [0, 1.0, 0.58, 0.22, 0.23]], { around: 20 });
+      for (let i = 0; i < 30; i++) {
+        const a = Math.PI * 2 * (i + 0.22 * Math.sin(i * 23)) / 30, x = Math.cos(a), y = Math.sin(a);
+        const length = 0.12 + 0.09 * (0.5 + 0.5 * Math.sin(i * 13.2));
+        skin(body, i % 3 ? M.mane : ruff, [[x * 0.18, 0.98 + y * 0.19, 0.55, 0.054],
+          [x * 0.265, 0.97 + y * 0.28, 0.425, 0.046], [x * 0.239, 0.904 + y * 0.27, 0.35 - length, 0.004]],
+          { around: 8, along: 3, cap: 0.2 });
       }
-      for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; sph(head, M.mane, 0.1, 0.12, 0.1, Math.cos(a) * 0.17, Math.sin(a) * 0.17 + 0.0, -0.03 - 0.03 * Math.abs(Math.sin(a)), 0, 0, a); } // the ruff round the face
+      head = G(body, 0, 1.0, 0.6);
+      skin(head, M.hide, [[0, 0.015, -0.015, 0.164, 0.157], [0, 0.035, 0.09, 0.16, 0.147],
+        [0, 0.014, 0.17, 0.113, 0.11], [0, -0.032, 0.259, 0.075, 0.069]], { around: 20 });
+      for (const sx of [-1, 1]) {
+        sph(head, M.hide2, 0.053, 0.062, 0.031, sx * 0.14, 0.153, -0.012);
+        sph(head, M.mane, 0.036, 0.039, 0.013, sx * 0.143, 0.162, 0.012);
+        sph(head, M.dark, 0.033, 0.023, 0.028, sx * 0.089, 0.057, 0.18, 0, sx * 0.32);
+        sph(head, this.eyeMat, 0.022, 0.012, 0.014, sx * 0.091, 0.057, 0.202, 0, sx * 0.32);
+        sph(head, M.dark, 0.006, 0.01, 0.006, sx * 0.092, 0.057, 0.214);
+        sph(head, M.hide, 0.046, 0.019, 0.046, sx * 0.091, 0.077, 0.171, 0, 0, sx * 0.13);
+        sph(head, muzzle, 0.054, 0.047, 0.071, sx * 0.046, -0.058, 0.254);
+        for (let i = 0; i < 4; i++) sph(head, M.mane, 0.006, 0.005, 0.006,
+          sx * (0.04 + 0.013 * i), -0.061 + 0.009 * (i % 2), 0.326 - 0.004 * i);
+      }
+      sph(head, M.dark, 0.05, 0.029, 0.024, 0, -0.026, 0.31);
+      // The forehead and ears break through a mantle of tapered locks, short at the
+      // temples and long under the jaw. The light tips catch the arena's rim light.
+      for (let i = 0; i < 24; i++) {
+        const a = (i + 0.24 * Math.sin(i * 17)) * Math.PI * 2 / 24, x = Math.cos(a), y = Math.sin(a);
+        skin(head, i % 5 && y > -0.7 ? ruff : M.mane, [[x * 0.116, 0.008 + y * 0.12, 0.056, 0.047],
+          [x * 0.184, y * 0.174, 0.001, 0.044], [x * 0.211, -0.052 + y * (0.197 + (i % 5) * 0.008), -0.067 - (i % 3) * 0.023, 0.003]],
+          { around: 8, along: 3, cap: 0.2 });
+      }
       jaw = G(head, 0, -0.09, 0.1); sph(jaw, M.hide2, 0.075, 0.035, 0.12, 0, -0.02, 0.08);
       for (const sx of [-1, 1]) { add(head, new THREE.ConeGeometry(0.012, 0.05, 4), M.bone, sx * 0.035, -0.1, 0.27, Math.PI); add(jaw, new THREE.ConeGeometry(0.011, 0.045, 4), M.bone, sx * 0.035, 0.01, 0.17); }
       tail = G(body, 0, 0.98, -0.62); chain(tail, M.hide, [[0, 0, 0], [0, -0.2, -0.16], [0, -0.42, -0.24], [0, -0.58, -0.22]], 0.025, 0.014, 8); sph(tail, M.mane, 0.04, 0.07, 0.04, 0, -0.62, -0.21);
@@ -109,19 +177,26 @@ export class QuadRig {
       sph(head, M.hide2, 0.2, 0.22, 0.14, 0, -0.14, 0.24);                   // the root of the trunk
       this.ears = [];
       for (const sx of [-1, 1]) {
-        const ear = G(head, sx * 0.24, 0.06, 0.0); ear.rotation.y = sx * 0.35; this.ears.push(ear);
-        sph(ear, M.hide2, 0.045, 0.34, 0.27, sx * 0.04, -0.06, -0.14);
+        const ear = G(head, sx * 0.24, 0.06, 0.0); ear.rotation.y = -sx * 0.35; this.ears.push(ear);
+        M.hide2.side = THREE.DoubleSide;
+        add(ear, elephantEar(sx, 1), M.hide2, 0, 0, 0);
+        sph(head, M.hide2, 0.047, 0.029, 0.067, sx * 0.235, 0.095, 0.209);
         add(head, new THREE.SphereGeometry(K.boss ? 0.026 : 0.02, 8, 6), this.eyeMat, sx * 0.24, 0.06, 0.22);
         // tusks: down and forward, then up, capped in gold
         const tp = [[sx * 0.12, -0.18, 0.28], [sx * 0.16, -0.38, 0.42], [sx * 0.16, -0.48, 0.66], [sx * 0.13, -0.42, 0.88]];
         chain(head, M.bone, tp, 0.05, 0.014, 14, [0.3, 1.4]); add(head, new THREE.CylinderGeometry(0.056, 0.056, 0.05, 16), M.gold, sx * 0.135, -0.24, 0.32, 0.6, 0, 0);
       }
-      for (const [fy, fz] of [[0.34, 0.26], [0.3, 0.3], [0.26, 0.34]]) sph(head, M.ash, 0.16, 0.012, 0.02, 0, fy, fz); // ash across the brow
+      for (const s of [-1, 1]) for (let j = 0; j < 3; j++) {
+        const y = 0.33 - j * 0.034, z = 0.259 + j * 0.015;
+        skin(head, M.ash, [[s * 0.012, y - 0.012, z - 0.012, 0.004], [s * 0.087, y + 0.004, z + 0.028, 0.008],
+          [s * 0.155, y + 0.015, z + 0.017, 0.004]], { around: 8, along: 3 });
+      }
       // the trunk: seven links, each bending a little more
       this.trunk = []; let tp = G(head, 0, -0.2, 0.33); const n = 7;
       for (let i = 0; i < n; i++) {
         const L = 0.15 - i * 0.008, r0 = 0.105 - i * 0.011, r1 = 0.105 - (i + 1) * 0.011;
-        skin(tp, M.hide, [[0, 0.02, 0, r0], [0, -L, 0, r1]], { around: 16, along: 2, cap: 0.3 }); // overlapping, rounded ends: a bend opens no gap
+        skin(tp, M.hide, [[0, 0.02, 0, r0], [0, -L * 0.27, 0.002, r0 * 0.93], [0, -L * 0.41, 0.002, r0 * 0.99],
+          [0, -L * 0.66, 0, r1], [0, -L * 0.79, 0, r1 * 1.04], [0, -L, 0, r1]], { around: 16, along: 2, cap: 0.3 }); // overlapping, rounded ends: a bend opens no gap
         this.trunk.push(tp); if (i < n - 1) tp = G(tp, 0, -L, 0);
         else this.trunkTip = G(tp, 0, -L, 0);
       }
@@ -139,10 +214,18 @@ export class QuadRig {
     }[look];
     const leg = (x, z, front) => {
       const up = G(body, x, this.hipH, z), lo = G(up, 0, -L.a, 0), foot = G(lo, 0, -L.b, 0);
-      const sk = legSkin({ a: L.a, b: L.b, r: L.r, front, kind: look === 'elephant' ? 'column' : 'slim' }); // a swelling thigh or forearm, a pinched cannon
+      if (look !== 'elephant') {
+        const side = Math.sign(x), feline = look === 'lion';
+        skin(up, M.hide, [[side * 0.008, 0.325, front ? -0.044 : -0.017, 0.056, 0.102],
+          [side * 0.031, 0.20, 0, feline ? 0.082 : 0.116, front ? 0.13 : 0.165],
+          [side * 0.019, 0.04, front ? 0.008 : -0.022, feline ? 0.075 : 0.091, 0.115],
+          [0, -0.107, -0.003, 0.04, 0.06]], { around: 14, along: 3 });
+      }
+      const sk = legSkin({ a: L.a, b: L.b, r: L.r, front, kind: look === 'elephant' ? 'column' : 'slim', around: K.boss ? 16 : 12 }); // a swelling thigh or forearm, a pinched cannon
       add(up, sk.up, M.hide, 0, 0, 0); add(lo, sk.lo, look === 'elephant' ? M.hide : M.hide2, 0, 0, 0);
-      if (L.foot === 'hoof') skin(lo, M.dark, [[0, -L.b + 0.014, 0.01, 0.05, 0.056], [0, -L.b - 0.03, 0.014, 0.058, 0.068]], { around: 14, along: 2, cap: [0.3, 0] });
-      else if (L.foot === 'paw') { sph(lo, M.hide2, 0.055, 0.035, 0.075, 0, -L.b + 0.005, 0.03); if (front) for (let i = -1; i <= 1; i++) add(lo, new THREE.ConeGeometry(0.008, 0.035, 4), M.bone, i * 0.022, -L.b - 0.01, 0.1, Math.PI / 2 + 0.4); }
+      if (L.foot === 'hoof') for (const side of [-1, 1]) skin(lo, M.dark, [[side * 0.018, -L.b + 0.023, 0.01, 0.034, 0.048],
+        [side * 0.026, -L.b - 0.027, 0.025, 0.025, 0.068]], { around: 12, along: 2, cap: [0.3, 0] });
+      else if (L.foot === 'paw') { sph(lo, M.hide2, 0.055, 0.035, 0.075, 0, -L.b + 0.005, 0.03); for (let i = -1; i <= 1; i++) sph(lo, M.hide2, 0.022, 0.022, 0.035, i * 0.031, -L.b - 0.003, 0.082 - i * i * 0.008); if (front) for (let i = -1; i <= 1; i++) add(lo, new THREE.ConeGeometry(0.008, 0.035, 4), M.bone, i * 0.022, -L.b - 0.01, 0.1, Math.PI / 2 + 0.4); }
       else { add(lo, new THREE.CylinderGeometry(0.15, 0.16, 0.06, 18), M.hide2, 0, -L.b + 0.01, 0); for (let i = -1; i <= 1; i++) sph(lo, M.ash, 0.03, 0.02, 0.02, i * 0.06, -L.b + 0.02, 0.14); }
       return { up, lo, foot };
     };
@@ -158,6 +241,7 @@ export class QuadRig {
     this.P = Object.assign({}, QREST); this.flash = 0; this._flashOn = false;
     root.scale.setScalar(S);
     mergeJointMeshes(root);
+    visualRandom(() => finishHide(root, [M.hide, M.hide2, M.mane], look, 0.52));
   }
   setEyeGlow(k) { this.eyeMat.color.copy(this.eyeColor).multiplyScalar(k); }
 
@@ -170,7 +254,7 @@ export class QuadRig {
     this.head.rotation.set(P.hp * D, P.hy * D, P.hr * D);
     this.jaw.rotation.x = P.jaw * D; this.tail.rotation.x = -P.tail * D;
     if (this.trunk) { const n = this.trunk.length; for (let i = 0; i < n; i++) { const w = (i + 1) / n; this.trunk[i].rotation.set(-(P.tr / n) * D * (0.6 + w * 0.8), 0, (P.tw / n) * D); } }
-    if (this.ears) for (let i = 0; i < 2; i++) this.ears[i].rotation.y = (i ? 1 : -1) * (0.35 + P.ear * D);
+    if (this.ears) for (let i = 0; i < 2; i++) this.ears[i].rotation.y = (i ? -1 : 1) * (0.35 + P.ear * D);
     const L = this.legs, cF = tip > 0 ? -b : 0, cR = tip > 0 ? 0 : -b;
     L.fl.up.rotation.x = cF - P.fl * D; L.fl.lo.rotation.x = P.flb * D;
     L.fr.up.rotation.x = cF - P.fr * D; L.fr.lo.rotation.x = P.frb * D;
@@ -368,7 +452,7 @@ export function quadHits(e, dist, dy) {
 
 // The overrides every four-legged body shares, on top of whichever class carries the AI.
 export const Quad = (Base) => class extends Base {
-  makeRig() { return new QuadRig(this.def.rig); }
+  makeRig() { return visualRandom(() => new QuadRig(this.def.rig)); }
   reset() {
     this.T ||= Object.assign({}, QREST); this.F ||= Object.assign({}, QREST);
     this.side = Math.random() < 0.5 ? 1 : -1; this.lean = 0; this.ph0 = Math.random() * 6; this.stunDur = 0;

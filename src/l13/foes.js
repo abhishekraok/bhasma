@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { Boss, EDEF, BOSSES } from '../enemies.js';
 import { Rig, KINDS, Ribbon, makeWeapon, makeShield, mergeJointMeshes } from '../rig.js';
+import { summitHead, summitDress } from './sculpt.js';
 import { EC, EB, clip, sample, R, P, stag } from '../anims.js';
 import { sat, smooth, angDiff, turnToward, yawOf, clamp } from '../util.js';
 
@@ -14,7 +15,7 @@ const rand = (a, b) => a + Math.random() * (b - a);
 KINDS.shumbha = {
   scale: 2.06, limb: 1.2, torso: 1.18, shoulder: 1.32, arm: 1.08, leg: 1.0, hunch: 0,
   skin: 0x332e40, cloth: 0x4e1018, cloth2: 0xd8ceb6, gold: 0xe2b24c, steel: 0xc9ced8, hair: 0x0a0a0c, eye: 0xffd890,
-  weapon: 'bow', shield: null, head: 'crown', boss: true, armor: true,
+  weapon: 'bow', shield: null, head: 'crown', boss: true, armor: true, dhoti: 1.04, look: { head: summitHead, costume: summitDress },
 };
 
 // ---------------- poses ----------------
