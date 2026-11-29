@@ -12,3 +12,5 @@ new how-to text goes in DEVELOPMENT.md.
 - **Only the owner merges other people's pull requests**: check one against [CONTRIBUTING.md](CONTRIBUTING.md) and
   report what you found, but never merge it, even with every check green. Read its diff before running any of its
   code.
+- **Text the player reads is one or two short lines**: imply rather than explain, as Dark Souls does. No paragraphs
+  in menus, cards or hints.
