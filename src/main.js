@@ -137,7 +137,7 @@ function startGame() {
   fx.fade = 1; world.fadeT = 0;
   cam.mode = 'play'; cam.snap(player); cam.yaw = N; cam.pitch = 0.3;
   player.startScripted('wake', () => {
-    hud.area(AREAS[0][0], AREAS[0][1]); world.seenArea[0] = true;
+    hud.area(AREAS[0]); world.seenArea[0] = true;
     const { x, z } = player.pos;
     const remindMove = () => {
       if (world.state !== 'play' || player.dead || Math.hypot(player.pos.x - x, player.pos.z - z) >= 0.5) return;
@@ -183,7 +183,7 @@ function levelsScreen(m, pick) {
     { label: `<i class="num">${L.num}</i>${L.name}`, L, act: () => pick(L) },
   ]).concat([backItem(m)]);
   return {
-    kn: 'ಹಂತಗಳು', title: 'Choose a level', cls: 'levels', items, start: items().findIndex((it) => it.L === LV),
+    title: 'Choose a level', cls: 'levels', items, start: items().findIndex((it) => it.L === LV),
     detail: (it) => it && it.L ? `<div class="kn">${it.L.kn}</div><h3>${it.L.name}</h3><p class="lore">${it.L.lore}</p>${it.L === LV && world.state !== 'title' ? '<div class="here">◆ You are here</div>' : ''}` : '',
   };
 }
@@ -197,7 +197,7 @@ function settingsScreen(m) {
   const set = (k, v) => { SET[k] = v; applySettings(); KEEP.set('settings', SET); };
   const meter = (v) => `<span class="meter"><span style="width:${v * 10}%"></span></span>`;
   return {
-    kn: 'ಆಯ್ಕೆಗಳು', title: 'Settings', cls: 'settings', items: () => [
+    title: 'Settings', cls: 'settings', items: () => [
       { label: 'Volume', value: () => meter(SET.vol), step: (d) => set('vol', Math.max(0, Math.min(10, SET.vol + d))) },
       { label: 'Camera speed', value: () => meter(SET.cam), step: (d) => set('cam', Math.max(1, Math.min(10, SET.cam + d))) },
       { label: 'Invert camera', value: () => SET.invert ? 'On' : 'Off', step: () => set('invert', !SET.invert) },
@@ -208,9 +208,9 @@ function settingsScreen(m) {
     ],
   };
 }
-const controlsScreen = (m) => ({ kn: 'ನಿಯಂತ್ರಣ', title: 'Controls', cls: 'controls', body: () => hud.ctlHtml, items: () => [backItem(m)] });
+const controlsScreen = (m) => ({ title: 'Controls', cls: 'controls', body: () => hud.ctlHtml, items: () => [backItem(m)] });
 const notesOn = () => { const f = world.feedback; return !!(f && !f.off && f.notes && f.notes.length); };
-const notesScreen = (m) => ({ kn: 'ಟಿಪ್ಪಣಿ', title: 'Your notes', body: () => `<div class="notes">${$('notes').innerHTML}</div>`, items: () => [backItem(m)] });
+const notesScreen = (m) => ({ title: 'Your notes', body: () => `<div class="notes">${$('notes').innerHTML}</div>`, items: () => [backItem(m)] });
 
 $('tsub').textContent = LV.name; $('psub').textContent = `${LV.num} · ${LV.name}`;
 titleMenu.root({ items: () => [
@@ -288,7 +288,7 @@ function kindle(s) {
     level.kindle(s); audio.kindle(); world.shake(0.25);
     for (let i = 0; i < 40; i++) fx.ember({ x: s.pos.x, y: s.pos.y + 0.5, z: s.pos.z }, 1.6);
     fx.glow({ x: s.pos.x, y: s.pos.y + 1, z: s.pos.z }, 9, 1.4, 0.7, 0.25, 0.7, 0.6);
-    hud.big(...BIG.kindled, 'small', 3.6);
+    hud.big(BIG.kindled, 'small', 3.6);
     world.checkpoint = s; player.hp = player.maxHp; player.soma = player.somaMax;
     world.emit('kindle', s);
   });
@@ -311,7 +311,7 @@ let ashMarker;
 function playerDied() {
   world.stats.deaths++; world.slow = 0.4; world.lock = null;
   audio.deathToll(); world.desatT = 0.9;
-  world.after(1.0, () => hud.big(...BIG.death, 'death', 3.6));
+  world.after(1.0, () => hud.big(BIG.death, 'death', 3.6));
   ashMarker?.removeFromParent();
   world.stain = player.tejas > 0 ? { pos: player.pos.clone(), amount: player.tejas } : null;
   player.tejas = 0;
@@ -334,7 +334,7 @@ function respawn() {
     const ground = level.groundGroup?.(stain.pos) ?? scene;
     ground.add(ashMarker);
     const zone = level.zone(stain.pos.z);
-    const place = AREAS[zone]?.[1] || LV.zones?.[zone] || LV.name;
+    const place = AREAS[zone] || LV.zones?.[zone] || LV.name;
     hud.hint(`<span class="place">${place}</span>Return to the glowing sword for ${stain.amount} tejas.`, 7);
   }
 }
@@ -344,7 +344,7 @@ function bossSlain() {
   hud.boss(false); level.gate.on = false;
   world.emit('bossSlain');
   world.after(1.3, () => { world.slow = 1; });
-  world.after(2.6, () => { audio.conch(); hud.big(...LV.slain, 'win', 6.5); });
+  world.after(2.6, () => { audio.conch(); hud.big(LV.slain, 'win', 6.5); });
   world.after(11, () => {
     const t = Math.round(world.stats.t), mm = Math.floor(t / 60), ss = String(t % 60).padStart(2, '0');
     hud.end([['time', `${mm}:${ss}`], ['deaths', world.stats.deaths], ['foes unmade', world.stats.kills], ['offerings', world.stats.offerings]], LV.end);
@@ -408,11 +408,11 @@ function tick(raw) {
   // ---- triggers ----
   const p = player.pos, zn = level.zone(p.z);
   if (!player.dead) {
-    if (zn < 3 && !world.seenArea[zn] && world.state === 'play' && player.state !== 'wake') { world.seenArea[zn] = hud.area(AREAS[zn][0], AREAS[zn][1]); }
+    if (zn < 3 && !world.seenArea[zn] && world.state === 'play' && player.state !== 'wake') { world.seenArea[zn] = hud.area(AREAS[zn]); }
     for (const h of HINTS) if (!h.done && Math.hypot(p.x - h.x, p.z - h.z) < h.r && player.state !== 'wake') { h.done = true; hud.hint((glyphs) => fillGlyphs(h.t, glyphs), 9); }
     if (!world.bossDead && !boss.awake && LV.trigger(p)) {
       level.gate.on = true; boss.wake(); level.setArenaFires(true); world.bossState = 1;
-      hud.boss(true, LV.bossKn + '  ·  ' + boss.def.name); hud.bossHp(1);
+      hud.boss(true, boss.def.name); hud.bossHp(1);
       world.after(1.6, world.guardAutoLock(() => { if (boss.awake && !boss.dead) world.lock = boss; }));
       world.emit('bossWake');
     }

@@ -1,6 +1,6 @@
 // A menu as games have them: a stack of screens, each a list of items, worked by the D-pad or left stick, the
 // keyboard (arrows / WASD, Enter, Esc) or the mouse. main.js builds the start, pause and end menus from it.
-// A screen: { kn, title, items() → [item], start (index chosen first), body() → html above the list,
+// A screen: { title, items() → [item], start (index chosen first), body() → html above the list,
 //             detail(item) → html beside the list, cls, onBack() }
 // An item:  { label, sub, act(), value() → html with step(dir) for ◀ ▶ settings, head (a heading row), hidden }
 export class Menu {
@@ -47,7 +47,7 @@ export class Menu {
         + `${it.value ? `<b><i data-d="-1">◀</i><span>${it.value()}</span><i data-d="1">▶</i></b>` : ''}</div>`;
     const list = `<div class="mlist">${items.map(row).join('')}</div>`;
     this.host.className = 'menu' + (s.cls ? ' ' + s.cls : '');
-    this.host.innerHTML = (s.title ? `<div class="mtop">${s.kn ? `<div class="kn">${s.kn}</div>` : ''}<h2>${s.title}</h2></div>` : '')
+    this.host.innerHTML = (s.title ? `<div class="mtop"><h2>${s.title}</h2></div>` : '')
       + (s.body ? `<div class="mbody">${s.body()}</div>` : '')
       + (s.detail ? `<div class="mcols">${list}<div class="mdet">${s.detail(items[this.i]) || ''}</div></div>` : list);
     const on = this.host.querySelector('.mi.on'); if (on) on.scrollIntoView({ block: 'nearest' });

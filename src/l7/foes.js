@@ -284,7 +284,7 @@ class Mahisha extends Boss {
     copyPose(this.pose, this.clips.emerge.keys[0].p); copyPose(this.from, this.pose); this.fade = 1;
     w.audio.roar(); w.shake(0.5); this._smoke(30, 0.6);
     w.hud.hint(`Out of the fallen buffalo the king rises to the waist, sword in hand, and will not kneel. Strike him down.`, 7);
-    w.bossBar(0.003, w.LV.bossKn + '  ·  ' + 'Mahiṣāsura, King of the Asuras');
+    w.bossBar(0.003, 'Mahiṣāsura, King of the Asuras');
   }
 
   update(dt) {
@@ -318,7 +318,7 @@ class Mahisha extends Boss {
       if (Math.random() < dt * 30) this._smoke(2, 0.8);
       if (!this.swapped && this.t > 0.55) {
         this.swapped = true; this.part++; this.setForm(this.nextForm);
-        const D = this.def; w.bossBar(this.barFrac(), w.LV.bossKn + '  ·  ' + D.name);
+        const D = this.def; w.bossBar(this.barFrac(), D.name);
         if (this.part === ORDER.length - 1) w.onBossPhase(2);
         else if (D.hint) w.hud.hint(D.hint.includes('{') ? (glyphs) => fillGlyphs(D.hint, glyphs) : D.hint, 7);
         this._smoke(40, 1.1);

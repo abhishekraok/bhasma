@@ -31,7 +31,7 @@ function makeWorld(arena) {
     scene: new Scene(), level, time: 0, enemies: [], tokens: new Set(), cam: { yaw: Math.PI },
     input: { rumble: no, device: 'kb' }, audio: quiet({ ctx: null, _ok: () => false }), hud: quiet(),
     fx: quiet({ addLight: (light) => light, alpha: { spawn: no }, add: { spawn: no }, desat: 0 }),
-    proj: { wave: no, arrow: no, bolt: no, list: [] }, l6: { trumpet: no }, LV: { bossKn: '' },
+    proj: { wave: no, arrow: no, bolt: no, list: [] }, l6: { trumpet: no }, LV: {},
     renderer: { getSize: (out) => out.set(640, 480), getPixelRatio: () => 1 },
     after: no, shake: no, hitstop: no, emit: no, bossBar: no,
     onDodge: no, onPlayerHit: no, onPlayerDeath: no, onBossPhase: no, onBossStun: no,

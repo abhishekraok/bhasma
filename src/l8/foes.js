@@ -252,7 +252,7 @@ EDEF.canda = {
 // ---------------- the pair ----------------
 // What both bodies share: who presses, when the other may strike, and taking up the other's rage.
 const NEAR = { canda: [3.0, 4.6], munda: [4.8, 6.6] }, FAR = { canda: [5.6, 7.6], munda: [7.4, 9.4] };
-const RAGE = { canda: { ts: 1.08, line: `Caṇḍa stands alone, and his blades go faster than the eye.`, name: 'ಚಂಡ  ·  Caṇḍa, alone' }, munda: { ts: 1.15, line: `Muṇḍa stands alone, and the platform shakes under his rage.`, name: 'ಮುಂಡ  ·  Muṇḍa, alone' } };
+const RAGE = { canda: { ts: 1.08, line: `Caṇḍa stands alone, and his blades go faster than the eye.`, name: 'Caṇḍa, alone' }, munda: { ts: 1.15, line: `Muṇḍa stands alone, and the platform shakes under his rage.`, name: 'Muṇḍa, alone' } };
 const Pair = (Base) => class extends Base {
   get pair() { return (this.w._pair8 ||= { turn: null, n: 0, quota: 2, since: 0 }); }
   findMate() { return (this.mate ||= this.w.enemies.find((e) => e !== this && (e.kind === 'canda' || e.kind === 'munda')) || null); }

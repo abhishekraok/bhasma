@@ -314,7 +314,7 @@ class Durgama extends Boss {
     const say = ['', 'One of the four goes up into the dark. Far off, thunder.', 'A second goes free. The cloud is closer.', 'A drop of rain lands on the pan. Then another.', 'The last of them goes up. He holds nothing now but the staff.'][this.freed];
     if (say) w.hud.hint(say, 4.5);
   }
-  bar() { this.w.bossBar(null, `${this.w.LV.bossKn}  ·  ${this.def.name}   ${'◆'.repeat(4 - this.freed)}${'◇'.repeat(this.freed)}`); }
+  bar() { this.w.bossBar(null, `${this.def.name}   ${'◆'.repeat(4 - this.freed)}${'◇'.repeat(this.freed)}`); }
   die(dir) {
     super.die(dir);
     for (const W of this.wards) if (!W.free) { W.free = true; W.ft = -Math.random() * 0.6; W.flashed = false; W.from.copy(W.g.position); }

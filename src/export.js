@@ -61,7 +61,7 @@ function levelData(world) {
     // what the screen says in this level. {name} = input glyph; text is HTML
     text: {
       lore: LV.lore, areas: LV.areas, hints: LV.hints.map((h) => ({ x: h.x, z: h.z, r: h.r, t: h.t })),
-      bossKn: LV.bossKn, slain: LV.slain, phase2, end: LV.end,
+      slain: LV.slain, phase2, end: LV.end,
     },
   };
 }

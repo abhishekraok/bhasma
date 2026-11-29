@@ -426,7 +426,7 @@ export class Camara extends Boss {
     const z = Math.min(z1, z0 + Math.max(0, t - go) * sp), moving = z < z1 && t > go;
     this.pos.set(0, lv.height(0, z), z); this.yaw = 0;
     if (this.cries === 0 && t > 0.3) { this.cries = 1; w.l6.trumpet(w, 1.2); w.shake(0.3); }
-    if (this.cries === 1 && t > 0.9) { this.cries = 2; w.bossBar(this.hp / this.def.hp, 'ಚಾಮರ  ·  ' + this.def.name); w.hud.hint('Cāmara rides in on his war elephant. Nothing turns it once it runs.', 5); }
+    if (this.cries === 1 && t > 0.9) { this.cries = 2; w.bossBar(this.hp / this.def.hp, this.def.name); w.hud.hint('Cāmara rides in on his war elephant. Nothing turns it once it runs.', 5); }
     if (!moving && t > go && !this.arrived) { this.arrived = true; this.arriveT = t; }
     if (this.arrived && this.cries === 2 && t - this.arriveT > 0.45) { this.cries = 3; w.l6.trumpet(w, 1.4); w.shake(0.6); w.fx.ring(this.pos, 6, 60, 0.15); }
     this._animate(dt, moving ? sp : 0);

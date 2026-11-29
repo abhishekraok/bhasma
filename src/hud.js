@@ -36,15 +36,15 @@ export class HUD {
     this.hintEl.classList.add('on'); this._hintT = dur;
   }
   get hintRemaining() { return Math.max(0, this._hintT); }
-  area(dev, en, dur = 4.5) {
+  area(en, dur = 4.5) {
     if (this._bigT > 0) return false;
-    this.areaEl.children[0].textContent = dev; this.areaEl.children[1].textContent = en;
+    this.areaEl.textContent = en;
     this.areaEl.classList.remove('compact'); this.areaEl.classList.add('on');
     this._areaT = dur + AREA_FADE; return true;
   }
   get areaCentered() { return this._areaT > 0 && !this.areaEl.classList.contains('compact'); }
   compactArea() { this.areaEl.classList.add('compact'); }
-  big(dev, en, cls = '', dur = 4) { this.areaEl.classList.remove('on'); this._areaT = 0; this.bigEl.className = 'on ' + cls; this.bigEl.children[0].textContent = dev; this.bigEl.children[1].textContent = en; this._bigT = dur; }
+  big(en, cls = '', dur = 4) { this.areaEl.classList.remove('on'); this._areaT = 0; this.bigEl.className = 'on ' + cls; this.bigEl.textContent = en; this._bigT = dur; }
   lock(x, y, on) { this.lockEl.classList.toggle('on', on); if (on) { this.lockEl.style.left = x + 'px'; this.lockEl.style.top = y + 'px'; } }
   update(dt) {
     if (this._hintT > 0) { this._hintT -= dt; if (this._hintT <= 0) this.hintEl.classList.remove('on'); }

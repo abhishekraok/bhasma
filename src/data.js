@@ -32,10 +32,9 @@ export const HINTS = [
   { x: 0, z: -48.6, r: 3.2, t: `A raised shield turns light blows. Use {heavy} or circle it.<br>Tap {parry} just before the spear hits, then {light} to riposte.` },
   { x: -8.8, z: -66.6, r: 3.4, t: `What the fallen leave is tejas, the light the Goddess is made of.<br>At a kindled fire, {offer} offers it to her and makes you stronger.` }, // the second fire: what the story says tejas is (STORY.md)
 ];
-export const AREAS = [['ರುದ್ರಭೂಮಿ', 'The Burning Ground'], ['ದೇಗುಲದ ಅಂಗಳ', 'Forecourt of the Fallen Temple'], ['ಕಲ್ಯಾಣಿ', 'The Sunken Kalyani']];
+export const AREAS = ['The Burning Ground', 'Forecourt of the Fallen Temple', 'The Sunken Kalyani'];
 export const START = { x: 0, z: 5.6, yaw: N };
 export const BOSS_GATE_Z = -122.4; // walking past it shuts the gate and wakes the boss
 export const fillGlyphs = (t, g) => t.replace(/\{(\w+)\}/g, (_, k) => g[k]);
-// centre-screen messages: [Kannada, English]
-export const BIG = { kindled: ['ಹೋಮಾಗ್ನಿ ಪ್ರಜ್ವಲಿಸಿತು', 'Homa Fire Kindled'], death: ['ಭಸ್ಮೀಭೂತ', 'Returned to Ash'], slain: ['ಧೂಮ್ರಾಕ್ಷ ವಧೆ', 'Rakshasa Slain'] };
-export const BOSS_KN = 'ಧೂಮ್ರಾಕ್ಷ';
+// centre-screen messages
+export const BIG = { kindled: 'Homa Fire Kindled', death: 'Returned to Ash', slain: 'Rakshasa Slain' };

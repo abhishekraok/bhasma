@@ -80,9 +80,9 @@ export default {
     { x: 0, z: -97.5, r: 3, t: `The elephant lines. The great posts stand empty: the beasts are with the generals tonight.` },
     { x: 0, z: -131.5, r: 2.4, t: `Cikṣura shoots before he fights. When the ground under you is marked in red, leave it.` },
   ],
-  areas: [['ಹೊರಗಾವಲು', 'The Outer Pickets'], ['ಡೇರೆಗಳ ಸಾಲು', 'The Tent Lanes'], ['ಗಜಶಾಲೆ', 'The Elephant Lines']],
+  areas: ['The Outer Pickets', 'The Tent Lanes', 'The Elephant Lines'],
   start: { x: 0, z: 9.2, yaw: toN }, orbit: [0, 3.5],
-  bossKind: 'camara', bossKn: 'ಚಿಕ್ಷುರ', slain: ['ಸೇನಾಪತಿಗಳ ವಧೆ', 'The Generals Fall'],
+  bossKind: 'camara', slain: 'The Generals Fall',
   trigger: (p) => p.z < -140.5,
   phase2: 'The caparison has caught from a brazier. The elephant runs mad with it.',
   zones: ['outer pickets', 'tent lanes', 'elephant lines', 'parade ground'],
@@ -154,7 +154,7 @@ export default {
     bossWake(w) {
       const c = w.enemies.find((e) => e.kind === 'ciksura');
       if (!c) return;
-      c.wake(); w.bossBar(1, 'ಚಿಕ್ಷುರ  ·  ' + c.def.name);
+      c.wake(); w.bossBar(1, c.def.name);
       w.after(1.7, w.guardAutoLock(() => { if (!c.dead && c.aggro) w.lock = c; }));
     },
     enemyDeath(w, e) {

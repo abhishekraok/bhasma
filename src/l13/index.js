@@ -39,9 +39,9 @@ export default {
     { x: 0, z: -103.5, r: 3.2, t: `His last guard keeps his terrace. They have nothing left to guard but him.` },
     { x: 0, z: -133.5, r: 2.6, t: `He carries every weapon a king carries. Stagger him, and what he holds will break.` },
   ],
-  areas: [['ಮೋಡದ ಮೆಟ್ಟಿಲು', 'The Stair out of the Cloud'], ['ಕತ್ತಿಯಂಚು', 'The Knife Ridge'], ['ರಾಜನ ಅಂಗಳ', "The King's Terrace"]],
+  areas: ['The Stair out of the Cloud', 'The Knife Ridge', "The King's Terrace"],
   start: { x: 0, z: 9.2, yaw: toN }, orbit: [-2.6, -78.3], // the title looks out from the saddle of the ridge over the cloud
-  bossKind: 'shumbha', bossKn: 'ಶುಂಭ', slain: ['ಶುಂಭ ವಧೆ', 'The Last King Falls'],
+  bossKind: 'shumbha', slain: 'The Last King Falls',
   trigger: (p) => p.z < -139.4,
   phase2: 'The summit tears loose and rises into the sky.',
   zones: ['cloud stair', 'knife ridge', "king's terrace", 'summit'],

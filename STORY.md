@@ -63,8 +63,10 @@ kingdom back, the merchant nothing to hold. After Shumbha falls they speak once 
 4. Kings are great and tragic, never grotesque. Mahisha above all: some groups in Mysuru honour him as a just king.
 5. The story is told on the cards that already exist (level intro and ending), in hints, and by the people at the
    fires. No cutscenes.
-6. Kannada script is ornament. Every Kannada line has its English beside it, so a player who cannot read Kannada
-   misses nothing. Proper nouns are Kannada and Sanskrit names written in English letters.
+6. The game is in English script. Kannada appears only on the title screen and on each level's two cards (its card
+   in the level list and its ending), always beside the English, so a player who cannot read Kannada misses nothing.
+   Banners, area names, boss bars and menus are English only. Proper nouns are Kannada and Sanskrit names written in
+   English letters.
 7. The sources are where ideas come from, not a rule to check against. A fight is built for play first.
 8. In the game's text, asura names carry their marks as on the boss bar (Mahiṣa, Śumbha, Aruṇa); gods and places stay
    in plain English spelling (Vishnu, Hampi).
@@ -101,7 +103,7 @@ Each level from 4 on is a pack in `src/l<N>/`. Where one departs from the table 
 
 ## Decided
 
-The owner's rulings of 2026-11-21 are rules 6 and 7. What follows from them:
+The owner's rulings of 2026-11-21 are rules 6 and 7; rule 6 was narrowed on 2026-11-28 to a few screens. What follows from them:
 
 - You land the last blow on every boss, the kings included. She is still never shown.
 - Bhasmāsura stays, though in his legend Vishnu as Mohini ends him.

@@ -32,9 +32,9 @@ export default {
   Level: Level9,
   spawns: [ { k: 'preta', x, z, yaw, group: 1, aggroR: 7, leash: 12, idle: 'kneel' }, …, { k: 'boss', x, z, yaw } ],
   hints: [ { x, z, r, t: `Text with {dodge} glyphs.` } ],   // {interact} {light} {heavy} {dodge} {block} {sprint} {lock} {heal} {offer}
-  areas: [['ಕನ್ನಡ', 'Zone 0 name'], ['…', 'Zone 1'], ['…', 'Zone 2']],   // shown once on entering each zone
+  areas: ['Zone 0 name', 'Zone 1', 'Zone 2'],   // shown once on entering each zone
   start: { x: 0, z: 9.2, yaw: toN }, orbit: [0, 3.5],       // where you wake; the point the title camera circles
-  bossKind: 'durgama', bossKn: 'ದುರ್ಗಮ', slain: ['… ವಧೆ', 'Asura Slain'],
+  bossKind: 'durgama', slain: 'Asura Slain',
   trigger: (p) => p.z < -137,             // stepping past this shuts the gate and wakes the boss
   phase2: 'One line shown when the boss turns.',
   zones: ['a', 'b', 'c', 'arena'],        // names for the gameplay log
@@ -200,7 +200,7 @@ route: [ { go: [0, 5.4] }, { use: 'shrine' },                       // walk ther
 4. `--bot average` finishes the whole level: `stuck` empty, `nan` 0, `oob` 0, 0 to 3 deaths, 4 to 9 minutes.
 5. The boss alone, several runs each: `average` wins within three tries in 60 to 160 s; `good` wins first or second
    try; `novice` can win within about six. It plays like its row in STORY.md says.
-6. Every edge is lined. Every Kannada line has English beside it. The intro and ending cards carry the story on.
+6. Every edge is lined. Kannada only in the title and ending card, each beside English. The intro and ending cards carry the story on.
 
 ## What went wrong in levels 1 to 3
 

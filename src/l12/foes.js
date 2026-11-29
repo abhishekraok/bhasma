@@ -345,7 +345,7 @@ class Nishumbha extends Boss {
     w.audio.thunder(); w.shake(0.9); w.fx.ring(this.pos, 6, 70);
     for (let i = 0; i < 30; i++) w.fx.sparks(_a.set(this.pos.x, this.pos.y + 1.2, this.pos.z), _b.set(Math.random() - 0.5, 1, Math.random() - 0.5), 1, 6, [0.9, 1.4, 3.0]);
     this.setState('reborn', 0.05);
-    w.onBossPhase(2); w.bossBar(0, 'ನಿಶುಂಭ  ·  Niśumbha, Risen from His Own Breast');
+    w.onBossPhase(2); w.bossBar(0, 'Niśumbha, Risen from His Own Breast');
     w.level.setArenaFires(true);
   }
   updateExtra(dt, dist, toP) {
