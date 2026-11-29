@@ -228,6 +228,7 @@ const hintsScreen = (m) => {
     backItem(m),
   ] };
 };
+const REPO = 'github.com/abhishekraok/bhasma';
 const aboutScreen = (m) => ({ title: 'About', body: () => '<p class="lore">Free and open source.<br>© 2026 Abhishek Rao</p>' + (COLLECTOR ? '<p class="mnote">Play is logged without your name. Settings turns it off.</p>' : ''), items: () => [
   { label: 'Source', sub: REPO, act: () => window.open('https://' + REPO, '_blank', 'noopener') }, // a controller press cannot open a tab: the address is there to read
   backItem(m),
