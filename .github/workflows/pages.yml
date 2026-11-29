@@ -28,6 +28,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+        env:
+          VITE_COLLECTOR: ${{ vars.COLLECTOR_URL }} # where the published game sends notes and logs; unset: nowhere
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist

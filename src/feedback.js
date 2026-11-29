@@ -3,10 +3,13 @@
 // (vite.config.js), and the text comes back into the box to be checked and corrected by keyboard before it is sent.
 // The recording, the screenshot and a snapshot of the game state are saved with the note in ./feedback.
 // Replies written back into a note show up here: a toast while playing, a list in the pause menu (Your notes).
+// The published game has no server: built with a collector's address (collector.js) the box takes a typed note
+// and sends it there with the screenshot. No microphone, no replies.
 //
 // This file is a plug-in: it finds the running game on window.__g and needs nothing from main.js.
 //   open:  View (gamepad) · Enter or N (keyboard)   done talking, then send: View / A / Enter   cancel: B / Esc
 
+import { COLLECTOR } from './collector.js';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const r1 = (n) => Math.round(n * 10) / 10;
@@ -22,6 +25,7 @@ class Feedback {
     this.isOpen = false; this.busy = false; this.mode = null; this.ticket = 0; // mode: rec → wait (transcribing) → edit
     this.stream = null; this.rec = null; this.chunks = []; this.audio = null; this.voiceText = '';
     this.seen = new Map(); this.build = null; this.notes = []; this.trace = []; this.prevBtn = [];
+    this.far = !!COLLECTOR; // far: notes go to the collector, typed, and nothing is polled
     this.text.addEventListener('input', () => { // typing while it records: the player chose to type, so stop listening
       if (this.mode !== 'rec') return;
       this.mode = 'edit'; this._mode('Send', 'Typing instead: the recording stopped.');
@@ -101,6 +105,7 @@ class Feedback {
     if (this.shotData) this.img.src = this.shotData; this.img.style.display = this.shotData ? '' : 'none'; this.text.value = ''; this.el.classList.remove('hidden');
     this._mode('Done talking', 'Starting the microphone…');
     if (!byPad) this.text.focus();
+    if (this.far) { this.mode = 'edit'; this._mode('Send', 'Type what you would change.'); this.text.focus(); return; }
     try {
       this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
       if (!this.isOpen || this.mode !== 'rec') { this._stopStream(); return; }
@@ -163,6 +168,13 @@ class Feedback {
     const text = this.text.value.trim(), audio = this.audio;
     if (!text && (!audio || audio.seconds < 0.8)) { this._close(); return; } // nothing said: same as cancel
     this.busy = true;
+    if (this.far) {
+      let sent = false;
+      if (text) try { sent = (await fetch(COLLECTOR + '/note', { method: 'POST', body: JSON.stringify({ text: text.slice(0, 4000), state: this.state, shot: this.shotData }) })).ok; } catch { /* reported below */ }
+      this.busy = false; this._close();
+      this.w.hud.hint(sent ? 'Note sent.' : 'The note could not be sent.', 5);
+      return;
+    }
     const body = { text, voiceText: this.voiceText, edited: text !== this.voiceText, state: this.state, shot: this.shotData, voiceSeconds: audio ? r1(audio.seconds) : 0 };
     if (audio) { body.audio = await blobToBase64(audio.blob); body.audioType = audio.blob.type; }
     this.busy = false; this._close();
@@ -186,7 +198,7 @@ class Feedback {
   // ---- replies and new builds ----
   async poll() {
     let d;
-    if (this.off) return;
+    if (this.off || this.far) return;
     let r; try { r = await fetch('/api/feedback', { cache: 'no-store' }); } catch { return; }
     // No inbox behind this page (the game hosted as plain files): the note box switches itself off for good.
     if (r.status === 404 || r.status === 405) { this.off = true; document.body.classList.add('nonotes'); return; }

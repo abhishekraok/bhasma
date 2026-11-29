@@ -1,7 +1,9 @@
 // Gameplay recorder. A plug-in like feedback.js: it finds the running game on window.__g and needs nothing from main.js.
 // While you play it keeps a log good enough to rebuild the session later: ten times a second, where the player and the
 // enemies near them are and what each is doing; and every combat event at the moment it happens. The log goes to the
-// local server in chunks and is saved as feedback/runs/<id>.jsonl, one JSON object per line. It never leaves this machine.
+// local server in chunks and is saved as feedback/runs/<id>.jsonl, one JSON object per line. Played from your own
+// server it never leaves this machine. The published game has no server: built with a collector's address it sends
+// the log there instead (collector.js), gzipped and less often, unless the player switches that off in Settings.
 //
 // Lines (t is seconds since the page loaded, the game's own clock):
 //   {k:'start', ...}  once: level, the commit the game was built from ("+changes" if the tree was not clean; set by
@@ -11,7 +13,9 @@
 //        e: enemies within 26 m that changed since their last sample (an idle one is written once)
 //   {k:'e', t, e:'swing'|'roll'|'heal'|'struck'|'hit'|'foe'|'kill'|'death'|... , ...}   an event
 // Bot runs (?bot, ?demo, ?skip, ?export) are not recorded unless ?record is given; ?norecord switches it off.
+import { COLLECTOR, gzip } from './collector.js';
 const HZ = 10, FLUSH_S = 4, NEAR = 26;
+const FAR_FLUSH_S = 25; // to the collector: each send is one of its 1,000 writes a day, and 25 s of log still fits the 64 KB a closing page may send
 const r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100;
 const turn = (a) => r2(Math.atan2(Math.sin(a), Math.cos(a)));
 
@@ -21,6 +25,8 @@ export class Recorder {
     this.sentLines = 0; this.sentBytes = 0; this.failed = 0; this.prev = {};
     const d = new Date(), z = (n) => String(n).padStart(2, '0');
     this.id = `run-${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}-L${world.LV ? world.LV.id : 1}`;
+    if (COLLECTOR) this.id += '-' + Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join(''); // many players, one collector
+    this.seq = 0; this.far = !!COLLECTOR && typeof CompressionStream === 'function'; // far: the log goes to the collector, not to a server of our own
     this._hook();
     if (manual) return;
     const loop = () => { requestAnimationFrame(loop); this.tick(); };
@@ -58,7 +64,7 @@ export class Recorder {
   _watch() {
     const w = this.w, p = w.player, L = w.level, P = this.prev, ev = (e, o) => this.ev(e, o);
     const ch = (key, v) => { if (P[key] === v) return false; const first = !(key in P); P[key] = v; return !first; };
-    if (ch('state', w.state)) ev('game', { state: w.state });
+    if (ch('state', w.state)) { ev('game', { state: w.state }); if (this.far && w.state !== 'play' && performance.now() - this.lastFlush > 5000) this.flush(false); } // a menu is where pages get left: send before it
     if (ch('device', w.input.device)) ev('device', { d: w.input.device }); // the header's device is only what the page started on
     if (ch('zone', L.zone(p.pos.z))) ev('zone', { z: P.zone });
     if (ch('dead', p.dead) && !p.dead) ev('respawn', { x: r1(p.pos.x), z: r1(p.pos.z) });
@@ -77,7 +83,7 @@ export class Recorder {
     }
     this._watch();
     if (w.state === 'play' && w.real >= this.nextS) { this.nextS = Math.max(this.nextS + 1 / HZ, w.real - 0.5 / HZ); this._sample(); }
-    if (!this.manual && performance.now() - this.lastFlush > FLUSH_S * 1000) this.flush(false);
+    if (!this.manual && performance.now() - this.lastFlush > (this.far ? FAR_FLUSH_S : FLUSH_S) * 1000) this.flush(false);
   }
   _start() {
     const w = this.w, p = w.player;
@@ -111,6 +117,7 @@ export class Recorder {
     if (this.manual) return;
     this.lastFlush = performance.now();
     if (this.off) { this.lines.length = 0; return; } // nowhere to send it (the game hosted as plain files)
+    if (this.far) return this._far(last);
     if (!this.lines.length) return;
     const batch = this.lines; this.lines = [];
     const body = batch.join('\n') + '\n', url = '/api/run?id=' + this.id;
@@ -119,6 +126,19 @@ export class Recorder {
     return fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body, keepalive: body.length < 60000 })
       .then((r) => { if (r.status === 404 || r.status === 405) { this.off = true; this.lines.length = 0; return; } if (!r.ok) throw new Error(r.status); ok(); })
       .catch(() => { this.failed++; if (this.lines.length < 40000) this.lines = batch.concat(this.lines); }); // keep it for the next try, within reason
+  }
+  // the same, to the collector: numbered chunks, gzipped, and only while the player shares how they play
+  _far(last) {
+    if (this.w.settings && this.w.settings.share === false) { this.lines.length = 0; return; }
+    if (!this.lines.length) return;
+    const batch = this.lines, n = this.seq++; this.lines = [];
+    const body = batch.join('\n') + '\n', url = `${COLLECTOR}/run?id=${this.id}&n=${n}`;
+    const again = () => { this.lines = batch.concat(this.lines); if (this.seq === n + 1) this.seq = n; }; // the same chunk number, unless a later one has gone
+    const ok = () => { this.sentLines += batch.length; this.sentBytes += body.length; this.failed = 0; };
+    if (last) { if (navigator.sendBeacon && navigator.sendBeacon(url + '&raw=1', body)) ok(); else again(); return; } // a closing page cannot wait for gzip
+    return gzip(body).then((z) => fetch(url, { method: 'POST', body: z }))
+      .then((r) => { if (r.status >= 400 && r.status < 500) { this.off = true; this.lines.length = 0; return; } if (!r.ok) throw new Error(r.status); ok(); }) // refused: stop asking
+      .catch(() => { if (++this.failed > 4) { this.off = true; this.lines.length = 0; } else again(); }); // down, or its day's writes are spent
   }
 }
 

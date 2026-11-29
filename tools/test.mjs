@@ -21,6 +21,7 @@ const parallel = Math.max(1, +opt('--parallel', 4)), buildDir = path.join(root, 
 const jobs = [
   { name: 'build', args: ['node_modules/vite/bin/vite.js', 'build', '--outDir', buildDir, '--emptyOutDir', '--logLevel', 'warn'] },
   { name: 'melee', args: ['tools/melee-check.mjs'] },
+  { name: 'collector', args: ['tools/collector-check.mjs'] },
 ];
 if (!flag('--no-browser')) {
   const packs = fs.readdirSync(path.join(root, 'src')).map((d) => /^l(\d+)$/.exec(d)).filter((m) => m && fs.existsSync(path.join(root, 'src', m[0], 'index.js'))).map((m) => +m[1]);

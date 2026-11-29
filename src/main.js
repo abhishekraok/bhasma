@@ -15,6 +15,7 @@ import { HUD } from './hud.js';
 import { yawOf, angDiff, sat, damp, visualRandom } from './util.js';
 import { N, BIG, fillGlyphs } from './data.js';
 import { Menu } from './menu.js';
+import { COLLECTOR } from './collector.js';
 
 
 const canvas = document.getElementById('c');
@@ -37,7 +38,7 @@ const SIM_ONLY = params.has('skip') && params.has('bot') && params.has('sim'); /
 const KEEP = { get(k) { try { return JSON.parse(localStorage.getItem('bhasma.' + k)); } catch { return null; } }, set(k, v) { if (TESTING) return; try { localStorage.setItem('bhasma.' + k, JSON.stringify(v)); } catch { /* a private window */ } } };
 const OFFER = { hp: 12, stam: 5, dmg: 0.05 }; // what one offering at a fire gives
 // The settings menu's choices, kept like progress (test runs use the defaults). vol and cam run 0 to 10.
-const SET = { vol: 10, cam: 5, invert: false, rumble: true, gfx: 'high', ...(TESTING ? {} : KEEP.get('settings')) };
+const SET = { vol: 10, cam: 5, invert: false, rumble: true, gfx: 'high', share: true, ...(TESTING ? {} : KEEP.get('settings')) }; // share: the published game may send its gameplay log (record.js)
 const GFX = SET.gfx; // what this page was built with: a change waits for the next level load
 let prScale = 1; // lowered by the governor below when frames run long
 const PR = () => Math.min(devicePixelRatio || 1, +(params.get('pr') || 1.5)) * prScale;
@@ -77,6 +78,7 @@ const world = {
   onEnemyHit(e) { if (e.def.boss) hud.bossHp(e.barFrac ? e.barFrac() : e.hp / e.def.hp); },
   // ---- for level packs (BUILDING-LEVELS.md) ----
   onTick: [], // plug-ins (people.js) that want a turn each tick: fn(dt)
+  settings: SET, // for the plug-ins (record.js reads share)
   emit(name, ...a) { const h = LV.hooks && LV.hooks[name]; return h ? h(world, ...a) : undefined; }, // the pack's own say at each turn of the game
   spawn(kind, x, z, opt = {}) { // a foe that joins mid-fight (called help, a copy of itself); it is gone again at the next rest or death
     const e = new (KLASS[kind] || Enemy)(world, kind, { x, z, yaw: 0, ...opt }); e.temp = true; world.enemies.push(e); return e;
@@ -203,6 +205,7 @@ function settingsScreen(m) {
       { label: 'Invert camera', value: () => SET.invert ? 'On' : 'Off', step: () => set('invert', !SET.invert) },
       { label: 'Controller rumble', value: () => SET.rumble ? 'On' : 'Off', step: () => set('rumble', !SET.rumble) },
       { label: 'Graphics', sub: SET.gfx !== GFX && !params.has('q') ? 'when a level next loads' : '', value: () => SET.gfx === 'low' ? 'Low' : 'High', step: () => set('gfx', SET.gfx === 'low' ? 'high' : 'low') },
+      { label: 'Share how you play', hidden: !COLLECTOR, sub: 'no name, no voice', value: () => SET.share ? 'On' : 'Off', step: () => set('share', !SET.share) },
       { label: 'Full screen', hidden: !document.fullscreenEnabled, sub: fsFail ? 'press F11, or choose this with a key or a click' : '', value: () => document.fullscreenElement ? 'On' : 'Off', step: toggleFull },
       backItem(m),
     ],
@@ -210,7 +213,7 @@ function settingsScreen(m) {
 }
 const controlsScreen = (m) => ({ title: 'Controls', cls: 'controls', body: () => hud.ctlHtml, items: () => [backItem(m)] });
 const REPO = 'github.com/abhishekraok/bhasma';
-const aboutScreen = (m) => ({ title: 'About', body: () => '<p class="lore">Free and open source.<br>© 2026 Abhishek Rao</p>', items: () => [
+const aboutScreen = (m) => ({ title: 'About', body: () => '<p class="lore">Free and open source.<br>© 2026 Abhishek Rao</p>' + (COLLECTOR ? '<p class="mnote">Play is logged without your name. Settings turns it off.</p>' : ''), items: () => [
   { label: 'Source', sub: REPO, act: () => window.open('https://' + REPO, '_blank', 'noopener') }, // a controller press cannot open a tab: the address is there to read
   backItem(m),
 ] });

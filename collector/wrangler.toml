@@ -1,0 +1,12 @@
+# Bhasma's collector: `npx wrangler deploy` from this folder (DEVELOPMENT.md, Published game).
+name = "bhasma-collector"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[vars]
+ORIGINS = "https://abhishekraok.github.io"   # the pages that may post; comma-separated
+
+[[kv_namespaces]]
+binding = "DATA"
+id = "set-me"   # from `npx wrangler kv namespace create DATA`

@@ -16,6 +16,7 @@
     "preview": "vite preview --port 5191 --strictPort --open",
     "bot-report": "node tools/bot-report.mjs",
     "runs": "node tools/run-summary.mjs",
+    "pull": "node tools/pull.mjs",
     "play": "node tools/play.mjs",
     "test": "node tools/test.mjs"
   },

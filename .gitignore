@@ -6,3 +6,5 @@ shots/
 feedback/
 # Claude Code worktrees
 .claude/worktrees/
+# The collector's local test state (wrangler dev)
+.wrangler/
