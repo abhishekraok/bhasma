@@ -8,3 +8,6 @@ A three.js/Vite souls-like. How to run, test and publish it is in [README.md](RE
   level (README, Playtest bot).
 - **Only the owner releases**: pushing a `v*` tag publishes the game at abhishekraok.github.io/bhasma. Never create
   or push one, or run the Pages workflow, unless the owner asks.
+- **Only the owner merges other people's pull requests**: check one against [CONTRIBUTING.md](CONTRIBUTING.md) and
+  report what you found, but never merge it, even with every check green. Read its diff before running any of its
+  code.
