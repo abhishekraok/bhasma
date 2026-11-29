@@ -212,9 +212,10 @@ function settingsScreen(m) {
   };
 }
 const controlsScreen = (m) => ({ title: 'Controls', cls: 'controls', body: () => hud.ctlHtml, items: () => [backItem(m)] });
-// The level's hints are not shown in play. This page has them, one at a time, as far as the player has come in the
-// level (kept like progress), opening on the latest. HINTS runs in the order the way passes them.
-let hintsSeen = Math.max(1, Math.min(HINTS.length, ((KEEP.get('hints') || {})[LV.id]) | 0));
+// The level's hints are not shown in play. This page has them, one at a time, up to the furthest one the player has
+// reached in the level (kept like progress; a side trip's hint that was walked past is among them), opening on the
+// latest. HINTS runs in the order the way passes them.
+let hintsSeen = Math.max(1, Math.min(HINTS.length, TESTING ? 0 : ((KEEP.get('hints') || {})[LV.id]) | 0));
 const hintsScreen = (m) => {
   let i = hintsSeen - 1;
   return { title: 'Hints', body: () => `<p class="lore">${fillGlyphs(HINTS[i].t, hud.glyphs)}</p>`, items: () => [
@@ -379,7 +380,7 @@ const COMBAT_STATES = new Set(['attack', 'parry', 'riposte', 'blockhit', 'stagge
 function tick(raw) {
   input.poll(raw);
   world.real += raw;
-  if (hud.controls(input.device)) for (const m of MENUS) if (m.top && m.top.cls === 'controls') m.render(); // the controls page follows the device in hand
+  if (hud.controls(input.device)) for (const m of MENUS) if (m.top && (m.top.cls === 'controls' || m.top.title === 'Hints')) m.render(); // the controls and hints pages follow the device in hand
   if (input.padConnected !== world._pad) { world._pad = input.padConnected; hud.pad(input.padConnected ? input.padName : ''); }
   const lockLost = input.lockLost; input.lockLost = false;
   if (world.state === 'title') {

@@ -34,7 +34,7 @@ export default {
   Level: Level9,
   spawns: [ { k: 'preta', x, z, yaw, group: 1, aggroR: 7, leash: 12, idle: 'kneel' }, …, { k: 'boss', x, z, yaw } ],
   hints: [ { x, z, r, t: `Text with {dodge} glyphs.` } ],   // {interact} {light} {heavy} {dodge} {block} {sprint} {lock} {heal} {offer}
-                                                            // in route order. Never shown in play: the menus' Hints page lists those the player has come within r of
+                                                            // in route order. Never shown in play: the menus' Hints page lists them up to the furthest one the player has come within r of
   areas: ['Zone 0 name', 'Zone 1', 'Zone 2'],   // shown once on entering each zone
   start: { x: 0, z: 9.2, yaw: toN }, orbit: [0, 3.5],       // where you wake; the point the title camera circles
   bossKind: 'durgama', slain: 'Asura Slain',
