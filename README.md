@@ -140,21 +140,21 @@ his family, and the sage who tells them the tale) sit at a fire in each level an
 - `npm run dev` serves the live source at http://localhost:5190; `npm start` serves the last build.
 - There is no `npm test`. Check a change with `node tools/play.mjs --level N --check`, a bot run and `npm run build`
   ([Playtest bot](#playtest-bot)).
-- The headless tools (`tools/play.mjs`, `tools/review.mjs`, `npm run export`, `bot-baseline`, `bot-report`) drive
+- The headless tools (`tools/play.mjs`, `tools/review.mjs`, `bot-report`) drive
   Microsoft Edge through `playwright-core`, so Edge must be installed. Under WSL they start the Windows Edge.
 - A new level is a folder of its own: [BUILDING-LEVELS.md](BUILDING-LEVELS.md).
 - Pushing a `v*` tag publishes the game on GitHub Pages (`git tag v0.2.0 && git push origin v0.2.0`;
   `.github/workflows/pages.yml`); pushes to `main` do not. With no local server behind it, the published game
   switches the note box and the gameplay log off.
-- `unreal/` is an experimental Unreal 5.8 port of the first two levels, Windows only: [unreal/README.md](unreal/README.md).
+- An Unreal 5.8 port of the first two levels was started and then stopped; it is kept at the `unreal-final` tag.
 - [AGENTS.md](AGENTS.md) has the rules for coding agents working in this repo.
 
 ### Code map
 
 `src/main.js` game flow · `levels.js` (the level table: world, spawns, text, arrival stats) · `level.js` (shared
-level machinery and level 1) · `level2.js` · `level3.js` · `data.js` (level 1 tables, also read by the Unreal export) ·
+level machinery and level 1) · `level2.js` · `level3.js` · `data.js` (level 1 tables) ·
 `player.js` · `enemies.js` · `rig.js` + `anims.js` (procedural two-legged rig and clips) · `boar.js` (the four-legged
-rig, its poses, and the two boars; not in the Unreal export yet) · `organic.js` (the animals' skins: one mesh swept
+rig, its poses, and the two boars) · `organic.js` (the animals' skins: one mesh swept
 through a row of ovals, for torsos, legs, horns and trunks) ·
 `fx.js` (particles, post) · `camera.js` · `input.js` · `audio.js` · `hud.js` · `menu.js` (the start, pause and end menus' list widget; main.js builds the screens) · `feedback.js` (the note box, a plug-in;
 its inbox API is in `vite.config.js`) · `people.js` (the three people who sit at the fires and what they say, another plug-in) · `record.js` (the gameplay log, another plug-in; read with `tools/run-summary.mjs`) · `bot.js` (dev-only playtest bot and
@@ -163,8 +163,8 @@ animation contact sheets, loaded with `?bot`).
 Levels 4 and up are **packs**: one folder each, `src/l4/` to `src/l13/`, loaded only when that level is played.
 [BUILDING-LEVELS.md](BUILDING-LEVELS.md) is the contract a pack is built to, and [STORY.md](STORY.md) the story it serves.
 
-Outside `src/`: `tools/` (the headless scripts below) · `checks/` (committed reports: bot baselines and the Unreal
-port's checks) · `docs/` (reports on the bot and the Unreal port) · `unreal/` (the Unreal port).
+Outside `src/`: `tools/` (the headless scripts below) · `checks/` (committed bot reports) · `docs/` (reports on
+the bot).
 
 ### Playtest bot
 
@@ -247,14 +247,6 @@ attack, swings used and landed, rolls, heals, how near death it got, and the fun
 picks one. The format is described at the top of `src/record.js`. Bot runs (`?bot`, `?demo`) are not recorded
 unless `?record` is added; `?norecord` switches recording off. A note's `at` time and a run's `at` plus `t` put the
 two on one clock.
-
-### Unreal export and bot baseline
-
-`src/data.js` holds the spawn, hint and on-screen text tables. `npm run export` writes `unreal/export/` from the
-running game through `src/export.js`: level data, combat tables, weapon paths per clip, the game's collision answers,
-text and grey-box meshes. `npm run export:check` fails if a source changed since. `npm run bot-baseline -- --runs 50`
-plays the level headless with the bot and writes `checks/bot-baseline.json`. Both need Edge. The plan they serve is
-[docs/unreal-plan.md](docs/unreal-plan.md).
 
 ## Licence
 

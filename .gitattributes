@@ -1,3 +1,2 @@
-# Exported data is compared byte for byte; keep it LF on every checkout
-unreal/export/**/*.json text eol=lf
+# Committed reports are compared byte for byte; keep them LF on every checkout
 checks/*.json text eol=lf

@@ -14,9 +14,6 @@
     "dev:agent": "vite --port 5192 --strictPort",
     "build": "vite build",
     "preview": "vite preview --port 5191 --strictPort --open",
-    "export": "node tools/export.mjs",
-    "export:check": "node tools/export.mjs --check",
-    "bot-baseline": "node tools/bot-baseline.mjs",
     "bot-report": "node tools/bot-report.mjs",
     "runs": "node tools/run-summary.mjs",
     "play": "node tools/play.mjs"

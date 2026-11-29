@@ -527,4 +527,3 @@ if (params.has('skip')) { world.manual = true; startGame(); world.step(1 / 60, 2
 else if (params.has('go')) { hud.title.classList.add('hidden'); startGame(); } // arriving from the start menu or the level before
 if (params.has('bot')) import('./bot.js').then((m) => m.install(world));
 if (params.has('demo')) import('./bot.js').then((m) => { m.install(world); world.runDemo({ skill: params.get('demo') }); }); // ?demo or ?demo=novice|average|good: watch the bot play
-if (params.has('export')) import('./export.js').then((m) => m.install(world)); // ?skip&export: data for the Unreal port

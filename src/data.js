@@ -1,4 +1,4 @@
-// Level data shared by the game and the Unreal export (src/export.js): spawns, hints and on-screen names.
+// Level 1 data: spawns, hints and on-screen names.
 // Positions are three.js metres. Yaw: forward = (sin(yaw), 0, cos(yaw)).
 import { ARENA } from './level.js';
 
