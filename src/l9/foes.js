@@ -312,7 +312,7 @@ class Durgama extends Boss {
     wx.stage(this.freed); wx.strike(2.4, 0.55 + this.freed * 0.1);
     this.bar();
     const say = ['', 'One of the four goes up into the dark. Far off, thunder.', 'A second goes free. The cloud is closer.', 'A drop of rain lands on the pan. Then another.', 'The last of them goes up. He holds nothing now but the staff.'][this.freed];
-    if (say) w.hud.hint(say, 4.5);
+    if (say) w.cue(say, 4.5);
   }
   bar() { this.w.bossBar(null, `${this.def.name}   ${'◆'.repeat(4 - this.freed)}${'◇'.repeat(this.freed)}`); }
   die(dir) {

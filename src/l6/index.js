@@ -162,7 +162,7 @@ export default {
       const lockOnEntry = w.guardAutoLock(() => { w.lock = w.boss; });
       w.after(2.4, () => { if (!w.player.dead) w.boss.summon(lockOnEntry); });
     },
-    bossSlain(w) { w.after(3.4, () => { SOUNDS.lion(w); w.hud.hint('Somewhere past the pavilion, a lion roars.', 6); }); },
+    bossSlain(w) { w.after(3.4, () => { SOUNDS.lion(w); w.cue('Somewhere past the pavilion, a lion roars.', 6); }); },
     reset(w) { w.l6rain.clear(); w.level.setGate(0); },
   },
 };

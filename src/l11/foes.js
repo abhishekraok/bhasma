@@ -193,7 +193,7 @@ class Aruna extends Boss {
     this.beeHurt(this.def.hp * 0.13);
     if (!this.dead) this.setState('stung', 0.1);
     this.stings = (this.stings || 0) + 1;
-    if (this.stings === 1) w.hud.hint('The bees are on him. Now your blade bites.', 4);
+    if (this.stings === 1) w.cue('The bees are on him. Now your blade bites.', 4);
     w.emit('hiveStruck', h, how);
   }
   shareTaken() { // this swarm has had its share: it lifts off him
@@ -224,7 +224,7 @@ class Aruna extends Boss {
     this.boonFlash = 1;
     if (!this.awake || this.state === 'rise' || this.state === 'sit') return 'blocked';
     this.aggro = true;
-    if (!this.toldBoon) { this.toldBoon = true; w.hud.hint(`Your blade turns on his skin: by Brahma's boon nothing with two legs or four can kill him.<br>It still shakes him. Break his stance beside a hive.`, 6); }
+    if (!this.toldBoon) { this.toldBoon = true; w.cue(`Your blade turns on his skin: by Brahma's boon nothing with two legs or four can kill him.<br>It still shakes him. Break his stance beside a hive.`, 6); }
     if (this.state !== 'roar' && this.state !== 'stung' && !this.stunned) { this.poise -= h.poise; this.poiseT = 4; }
     this.knock.addScaledVector(h.dir, h.kb * 0.08);
     if (this.poise <= 0) this.onPoiseBreak(h);
@@ -275,7 +275,7 @@ class Aruna extends Boss {
     const hv = this.nearHive(3.6);
     if (hv) { this.strikeHive(hv, 'rush'); return; }
     this.stunned = true; this.stunDur = 1.5; this.poise = this.def.poise; this.setState('stun', 0.08); w.audio.guardBreak(); w.onBossStun();
-    if (!this.toldRock && !this.stings) { this.toldRock = true; w.hud.hint('Bare rock only dazes him. Make his run end under a comb.', 4); }
+    if (!this.toldRock && !this.stings) { this.toldRock = true; w.cue('Bare rock only dazes him. Make his run end under a comb.', 4); }
   }
   _aoe(o) {
     super._aoe(o);
@@ -315,7 +315,7 @@ class Aruna extends Boss {
       for (let i = 0, n = Math.floor(dt * 16 + Math.random()); i < n; i++) { const a = Math.random() * 6.283, d = 0.6 + Math.random() * 1.6; this.w.fx.alpha.spawn({ x: this.pos.x + Math.cos(a) * d, y: this.pos.y + 0.6 + Math.random() * 3.6, z: this.pos.z + Math.sin(a) * d, vx: -Math.sin(a) * 2, vy: (Math.random() - 0.5) * 0.6, vz: Math.cos(a) * 2, life: 0.9, s0: 0.5, s1: 1.4, r: 0.05, g: 0.035, b: 0.01, a: 0.28, drag: 1.5 }); } // the haze of the swarm round him
       if (this.stungT <= 0) {
         this.stungT = 0; this.ts = this.phase > 1 ? 1.14 : 1; this.swarm.recallAll();
-        if (!this.toldOnce) { this.toldOnce = true; this.w.hud.hint('The swarm goes back to its comb. A hive rises only once: find another.', 4); }
+        if (!this.toldOnce) { this.toldOnce = true; this.w.cue('The swarm goes back to its comb. A hive rises only once: find another.', 4); }
       }
     }
     if (this.dead && !this.recalled) { this.recalled = true; this.swarm.recallAll(); }

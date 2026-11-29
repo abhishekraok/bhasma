@@ -105,7 +105,11 @@ const world = {
     if (e.def.boss && !this.bossDead) bossSlain();
   },
   onPlayerDeath() { playerDied(); this.emit('playerDeath'); },
-  onBossPhase() { this.bossState = 2; if (LV.phase2) hud.hint(LV.phase2, 3.5); this.emit('bossPhase'); },
+  onBossPhase() { this.bossState = 2; if (LV.phase2) this.cue(LV.phase2, 3.5); this.emit('bossPhase'); },
+  // A line that says what a foe is doing or what to do about it, at its moment. Only the first level shows it in
+  // play; in every level it joins the Hints page (text may carry {dodge}-style glyphs).
+  cues: [],
+  cue(text, dur = 4) { if (!this.cues.includes(text)) this.cues.push(text); if (LV.id === 1) hud.hint((glyphs) => fillGlyphs(text, glyphs), dur); },
   onBossStun() {},
 };
 const player = world.player = new Player(world);
@@ -148,7 +152,7 @@ function startGame() {
       if (remaining) world.after(remaining + 0.6, remindMove);
       else hud.hint((glyphs) => `${glyphs.move} Move &nbsp;·&nbsp; ${glyphs.look} Look`, 7);
     };
-    world.after(4.5, remindMove);
+    if (LV.id === 1) world.after(4.5, remindMove); // past the first level nothing is explained in play
   }, 0);
   player.t = 0.6;
 }
@@ -213,17 +217,17 @@ function settingsScreen(m) {
 }
 const controlsScreen = (m) => ({ title: 'Controls', cls: 'controls', body: () => hud.ctlHtml, items: () => [backItem(m)] });
 // The level's hints are not shown in play. This page has them, one at a time, up to the furthest one the player has
-// reached in the level (kept like progress; a side trip's hint that was walked past is among them), opening on the
-// latest. HINTS runs in the order the way passes them.
+// reached in the level (kept like progress; a side trip's hint that was walked past is among them), then the cues
+// the level has given so far (world.cue), opening on the latest. HINTS runs in the order the way passes them.
 let hintsSeen = Math.max(1, Math.min(HINTS.length, TESTING ? 0 : ((KEEP.get('hints') || {})[LV.id]) | 0));
+const hintsNow = () => HINTS.slice(0, hintsSeen).map((h) => h.t).concat(world.cues);
 const hintsScreen = (m) => {
-  let i = hintsSeen - 1;
-  return { title: 'Hints', body: () => `<p class="lore">${fillGlyphs(HINTS[i].t, hud.glyphs)}</p>`, items: () => [
-    { label: 'Hint', hidden: hintsSeen < 2, value: () => `${i + 1} / ${hintsSeen}`, step: (d) => { i = (i + d + hintsSeen) % hintsSeen; } },
+  let i = hintsNow().length - 1;
+  return { title: 'Hints', body: () => `<p class="lore">${fillGlyphs(hintsNow()[i], hud.glyphs)}</p>`, items: () => [
+    { label: 'Hint', hidden: hintsNow().length < 2, value: () => `${i + 1} / ${hintsNow().length}`, step: (d) => { const n = hintsNow().length; i = (i + d + n) % n; } },
     backItem(m),
   ] };
 };
-const REPO = 'github.com/abhishekraok/bhasma';
 const aboutScreen = (m) => ({ title: 'About', body: () => '<p class="lore">Free and open source.<br>© 2026 Abhishek Rao</p>' + (COLLECTOR ? '<p class="mnote">Play is logged without your name. Settings turns it off.</p>' : ''), items: () => [
   { label: 'Source', sub: REPO, act: () => window.open('https://' + REPO, '_blank', 'noopener') }, // a controller press cannot open a tab: the address is there to read
   backItem(m),
@@ -237,7 +241,7 @@ titleMenu.root({ items: () => [
   { label: 'Choose a level', act: () => titleMenu.open(levelsScreen(titleMenu, enterLevel)) },
   { label: 'Settings', act: () => titleMenu.open(settingsScreen(titleMenu)) },
   { label: 'Controls', act: () => titleMenu.open(controlsScreen(titleMenu)) },
-  { label: 'Hints', hidden: !HINTS.length, act: () => titleMenu.open(hintsScreen(titleMenu)) },
+  { label: 'Hints', hidden: !hintsNow().length, act: () => titleMenu.open(hintsScreen(titleMenu)) },
   { label: 'About', act: () => titleMenu.open(aboutScreen(titleMenu)) },
   { label: 'Quit to desktop', act: quitGame },
 ] });
@@ -246,7 +250,7 @@ const pauseRoot = { onBack: resume, items: () => [
   { label: 'Resume', act: resume },
   { label: 'Settings', act: () => pauseMenu.open(settingsScreen(pauseMenu)) },
   { label: 'Controls', act: () => pauseMenu.open(controlsScreen(pauseMenu)) },
-  { label: 'Hints', hidden: !HINTS.length, act: () => pauseMenu.open(hintsScreen(pauseMenu)) },
+  { label: 'Hints', hidden: !hintsNow().length, act: () => pauseMenu.open(hintsScreen(pauseMenu)) },
   { label: 'Your notes', hidden: !notesOn(), act: () => pauseMenu.open(notesScreen(pauseMenu)) },
   { label: 'Choose a level', act: () => pauseMenu.open(levelsScreen(pauseMenu, (L) => pauseMenu.open(L === LV
     ? confirmScreen(pauseMenu, 'Start over?', 'The level starts again from the beginning.', 'Start over', () => gotoLevel(L))

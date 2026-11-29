@@ -16,4 +16,10 @@ row('hints').click();
 if (!/kneels with its back to you/.test(text()) || !/2 \/ 2/.test(text())) throw Error(`Expected the second of two hints: ${text()}`);
 row('hint').querySelector('[data-d="-1"]').click();
 if (!/At a homa fire/.test(text()) || !/1 \/ 2/.test(text())) throw Error(`Expected the first hint: ${text()}`);
-return 'No hint shows in play; the Hints page lists them as far as the player has come, the latest first.';
+
+// A cue past the first level is not shown in play either: it joins the page, after the hints.
+g.cue('The first of them falls.', 3); tick(2);
+if (g.hud.hintEl.classList.contains('on')) throw Error('A cue showed in play in level 8');
+row('hint').querySelector('[data-d="-1"]').click();
+if (!/The first of them falls/.test(text()) || !/3 \/ 3/.test(text())) throw Error(`Expected the cue as the third page: ${text()}`);
+return 'No hint or cue shows in play; the Hints page lists them as far as the player has come, the latest first.';

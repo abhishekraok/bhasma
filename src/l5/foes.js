@@ -330,7 +330,7 @@ class Bhasmasura extends Boss {
     this._flare(h, 1.5);
     w.shake(0.9); w.hitstop(0.1); w.audio.roar(); SND.sizzle(w.audio); SND.burst(w.audio);
     w.onEnemyHit(this, dmg);
-    if (!this.toldTurn) { this.toldTurn = true; w.hud.hint('His own hand has come down on his own head.', 3.5); }
+    if (!this.toldTurn) { this.toldTurn = true; w.cue('His own hand has come down on his own head.', 3.5); }
     if (this.hp <= 0) { this.hp = 0; this.die(_d.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw))); }
   }
   _flare(p, s = 1) { // fire bursting out of a hand or a head

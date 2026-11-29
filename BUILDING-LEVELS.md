@@ -39,7 +39,7 @@ export default {
   start: { x: 0, z: 9.2, yaw: toN }, orbit: [0, 3.5],       // where you wake; the point the title camera circles
   bossKind: 'durgama', slain: 'Asura Slain',
   trigger: (p) => p.z < -137,             // stepping past this shuts the gate and wakes the boss
-  phase2: 'One line shown when the boss turns.',
+  phase2: 'One line for the moment the boss turns.',         // a cue: see world.cue below
   zones: ['a', 'b', 'c', 'arena'],        // names for the gameplay log
   end: { kn: '…', title: '… is unmade', lore: `The ending card: what changed, and where the road goes next.` },
   route: [ … ],                           // the playtest bot's path (see The bot)
@@ -112,7 +112,7 @@ EDEF.dustling = { … }; KLASS.dustling = class extends Enemy { … };   // an o
   its own pose keys and a per-frame pose function, mixed into `Enemy`/`Boss` by overriding `makeRig`, `_animate`,
   `_hits`. Copy it into your folder and change the copy.
 - **The boss.** Spawn `k: 'boss'`; exactly one enemy in the level has `def.boss`, and the level ends when it dies.
-  `Boss` gives you: asleep until the trigger, a rise, a second phase at 52% (the `phase2` line shows), a stun when
+  `Boss` gives you: asleep until the trigger, a rise, a second phase at 52% (the `phase2` line is given as a cue), a stun when
   poise breaks. A fight of several bodies keeps the others as non-boss kinds, keeps the `def.boss` body alive until
   the last one falls, and draws the bar itself (`barFrac()` on the boss, or `world.bossBar(frac, name)`).
 - Ordinary foes get `tier` applied (hp and damage); a boss carries its own numbers.
@@ -125,7 +125,8 @@ EDEF.dustling = { … }; KLASS.dustling = class extends Enemy { … };   // an o
 | `world.bossBar(frac, name)` | Set the boss bar's fill and, if given, its name. |
 | `boss.barFrac()` | If your boss defines it, the bar shows what it returns instead of hp / max. |
 | `world.after(seconds, fn)` | A timer on game time. |
-| `world.hud.hint(text, seconds)` | One line of text at the top. |
+| `world.cue(text, seconds)` | A line about a foe or what to do, at its moment (`{dodge}` glyphs work). It joins the menus' Hints page; only level 1 also shows it in play. |
+| `world.hud.hint(text, seconds)` | One line of text at the top, in any level: only for what the player's own act just did (a pickup, a drink). |
 | `world.fx`, `world.audio`, `world.proj` | Particles and lights, sound, projectiles. Read the methods you use. |
 | `world.player`, `world.enemies`, `world.level`, `world.tier`, `world.boss` | The state. |
 

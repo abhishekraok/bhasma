@@ -181,7 +181,7 @@ export class Ciksura extends Enemy {
     const r = super.takeHit(h);
     if (!this.dead && this.mode === 'bow' && this.hp <= this.def.hp * 0.5) { // he throws the bow down and draws
       this.release(); this.airborne = false; this.setState('draw', 0.15); this.invulnerable = true; this.drawn = false; this.thrown = false;
-      this.w.hud.hint('Cikṣura throws down his bow and draws. Break his guard, or go round it.', 5);
+      this.w.cue('Cikṣura throws down his bow and draws. Break his guard, or go round it.', 5);
     }
     return r;
   }

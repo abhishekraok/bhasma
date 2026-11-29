@@ -335,7 +335,7 @@ export class Shumbha extends Boss {
     this.poise = this.def.poise;
     (globalThis.__l13 ||= []).push(`${w.time.toFixed(0)} stage ${this.stage} hp${(this.hp / this.def.hp).toFixed(2)}`);
     const names = ['', 'His bow breaks. He takes up sword and shield.', 'Sword and shield break. He takes up the mace.', 'The mace breaks. He has his hands.'];
-    w.hud.hint(names[this.stage], 3);
+    w.cue(names[this.stage], 3);
   }
   die(dir) { // the fire his weapons came back as goes out with him
     super.die(dir);

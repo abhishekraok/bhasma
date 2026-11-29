@@ -22,8 +22,8 @@ function firstOpening() {
   const x = hive.x * 0.9, z = level.arena.z + (hive.z - level.arena.z) * 0.9;
   boss.pos.set(x, level.height(x, z), z);
   boss.onPoiseBreak();
-  if (!hive.used || boss.state !== 'stung' || !g.hud.hintEl.classList.contains('on')
-    || g.hud.hintEl.textContent !== cue) throw Error('The first hive should show the opening cue');
+  if (!hive.used || boss.state !== 'stung' || g.cues.filter(c => c === cue).length !== 1) throw Error('The first hive should give the opening cue, once');
+  if (g.hud.hintEl.classList.contains('on')) throw Error('Past the first level a cue is not shown in play');
 }
 
 firstOpening();
@@ -32,4 +32,4 @@ if (p.takeHit({ dmg: p.maxHp * 2, dir, unblockable: true }) !== 'dead') throw Er
 until(() => !p.dead, 'the checkpoint respawn');
 if (g.checkpoint !== fire || level.hives.some(h => h.used)) throw Error('Expected the terrace and restored hives on retry');
 firstOpening();
-return 'Kateel shows the first-hive opening cue again after a checkpoint respawn.';
+return 'Kateel gives the first-hive opening cue to the Hints page, once, and a checkpoint respawn restores the hives.';

@@ -298,7 +298,7 @@ const Pair = (Base) => class extends Base {
     this.setState('roar', 0.15); this.dmgTaken = 0.35; this.evRoar = false;
     w.onBossPhase(2);
     w.bossBar(this.barOwner().barFrac(), R8.name);
-    w.after(3.8, () => { if (!this.dead) w.hud.hint(R8.line, 4.5); }); // after the level's own line for the moment
+    w.after(3.8, () => { if (!this.dead) w.cue(R8.line, 4.5); }); // after the level's own line for the moment
   }
   barOwner() { return this.def.boss ? this : this.findMate(); }
   updateExtra(dt, dist, toP) {
