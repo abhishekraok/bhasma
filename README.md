@@ -15,7 +15,7 @@ or an Xbox controller; add `?q=low` on a weak GPU).
 
 ## Run
 
-You need Node 18 or newer.
+You need Node 20.19 or newer (on the 22 line, 22.12 or newer): that is what Vite 8 asks for.
 
 ```bash
 npm install
