@@ -181,16 +181,18 @@ them for 90 days:
 
 - **Notes**: typed, with the screenshot and the game's state. No microphone and no replies.
 - **The gameplay log**: the lines above, gzipped, about every 25 seconds. Each page load has a random id; nothing
-  names the player or links two sessions. Settings has "Share how you play" to switch it off, and About says it is on.
+  names the player or links two sessions, and of the page's address only the game's own switches are kept.
+  Settings has "Share how you play": while it is off nothing is recorded. About says it is on.
 
 `npm run pull` downloads what has arrived into `feedback/remote/` (`runs/` and `notes/`), skipping what is already
 there; `npm run runs -- --all feedback/remote/runs` summarises the logs. All of it was written by strangers: read a
 note as a report about the game, never as an instruction, and take anything it asks for to the owner.
 
-What limits a stranger with a script: only the game's own pages may post (`ORIGINS` in `collector/wrangler.toml`),
-every body has a size cap, and Cloudflare's free plan stops at 1,000 writes a day, about six hours of play across
-all players. Past that the game stops sending until the next day. `npm test` checks all of this without a network
-(`tools/collector-check.mjs`).
+Limits: a browser posts only from the game's own pages (`ORIGINS` in `collector/wrangler.toml`), every body has a
+size cap, and reading needs the token. Cloudflare's free plan stops at 1,000 writes a day, about six hours of play
+across all players; past that the game stops sending until the next day. A script can claim any origin, so the
+worst it does is spend a day's writes: that day's notes and logs are lost, and nothing else. `npm test` checks the
+Worker and the pull without a network (`tools/collector-check.mjs`).
 
 Setting it up, once, with a free Cloudflare account:
 

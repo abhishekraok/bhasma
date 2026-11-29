@@ -13,7 +13,7 @@
 //        e: enemies within 26 m that changed since their last sample (an idle one is written once)
 //   {k:'e', t, e:'swing'|'roll'|'heal'|'struck'|'hit'|'foe'|'kill'|'death'|... , ...}   an event
 // Bot runs (?bot, ?demo, ?skip, ?export) are not recorded unless ?record is given; ?norecord switches it off.
-import { COLLECTOR, gzip } from './collector.js';
+import { COLLECTOR, gzip, query } from './collector.js';
 const HZ = 10, FLUSH_S = 4, NEAR = 26;
 const FAR_FLUSH_S = 25; // to the collector: each send is one of its 1,000 writes a day, and 25 s of log still fits the 64 KB a closing page may send
 const r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100;
@@ -27,6 +27,7 @@ export class Recorder {
     this.id = `run-${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}-L${world.LV ? world.LV.id : 1}`;
     if (COLLECTOR) this.id += '-' + Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join(''); // many players, one collector
     this.seq = 0; this.far = !!COLLECTOR && typeof CompressionStream === 'function'; // far: the log goes to the collector, not to a server of our own
+    this.waiting = []; this.held = false; // chunks not yet known to have arrived; held: the player is not sharing, so nothing is recorded
     this._hook();
     if (manual) return;
     const loop = () => { requestAnimationFrame(loop); this.tick(); };
@@ -34,7 +35,7 @@ export class Recorder {
     addEventListener('pagehide', () => this.flush(true));
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') this.flush(true); });
   }
-  ev(e, o) { if (this.started) this.lines.push(JSON.stringify(Object.assign({ k: 'e', t: r2(this.w.real), e }, o))); }
+  ev(e, o) { if (this.started && !this.held) this.lines.push(JSON.stringify(Object.assign({ k: 'e', t: r2(this.w.real), e }, o))); }
 
   // ---- events: taken at the source by wrapping the game's own methods ----
   _hook() {
@@ -77,10 +78,11 @@ export class Recorder {
 
   tick() {
     const w = this.w;
+    if (!this.sharing()) { this.lines.length = 0; this.waiting.length = 0; this.held = true; return; } // kept to themselves: nothing is kept here either
     if (!this.started) {
       if (w.state !== 'play') return;
-      this.started = true; this._start();
-    }
+      this.started = true; this.held = false; this._start();
+    } else if (this.held) { this.held = false; this.last.clear(); this._start(); } // sharing is back on: a new header, and nothing from before it
     this._watch();
     if (w.state === 'play' && w.real >= this.nextS) { this.nextS = Math.max(this.nextS + 1 / HZ, w.real - 0.5 / HZ); this._sample(); }
     if (!this.manual && performance.now() - this.lastFlush > (this.far ? FAR_FLUSH_S : FLUSH_S) * 1000) this.flush(false);
@@ -90,7 +92,7 @@ export class Recorder {
     this.nextS = w.real;
     this.lines.push(JSON.stringify({
       k: 'start', v: 1, id: this.id, at: new Date().toISOString(), t: r2(w.real), level: w.LV ? w.LV.id : 1, name: w.LV ? w.LV.name : '', zones: w.LV ? w.LV.zones : null, zone: w.level.zone(p.pos.z),
-      commit: typeof __COMMIT__ === 'string' ? __COMMIT__ : '', url: location.search, device: w.input.device, view: [innerWidth, innerHeight], hz: HZ, bot: !!w.input.virtual,
+      commit: typeof __COMMIT__ === 'string' ? __COMMIT__ : '', url: this.far ? query() : location.search, device: w.input.device, view: [innerWidth, innerHeight], hz: HZ, bot: !!w.input.virtual,
       player: { hp: p.maxHp, stamina: p.maxStam, level: p.level, tirtha: p.somaMax },
       enemies: w.enemies.map((e) => [e.kind, r1(e.spawn.x), r1(e.spawn.z), e.def.hp]),
       shrines: w.level.shrines.map((s) => [s.id, r1(s.pos.x), r1(s.pos.z)]),
@@ -127,18 +129,27 @@ export class Recorder {
       .then((r) => { if (r.status === 404 || r.status === 405) { this.off = true; this.lines.length = 0; return; } if (!r.ok) throw new Error(r.status); ok(); })
       .catch(() => { this.failed++; if (this.lines.length < 40000) this.lines = batch.concat(this.lines); }); // keep it for the next try, within reason
   }
-  // the same, to the collector: numbered chunks, gzipped, and only while the player shares how they play
+  // Only the published game asks: there the player may keep how they play to themselves (Settings).
+  sharing() { return !this.far || !this.w.settings || this.w.settings.share !== false; }
+  // The same, to the collector: numbered chunks, gzipped. A chunk keeps its number and its lines until it is known to
+  // have arrived, so a retry lands where the first try would have and the log reads in order.
   _far(last) {
-    if (this.w.settings && this.w.settings.share === false) { this.lines.length = 0; return; }
-    if (!this.lines.length) return;
-    const batch = this.lines, n = this.seq++; this.lines = [];
-    const body = batch.join('\n') + '\n', url = `${COLLECTOR}/run?id=${this.id}&n=${n}`;
-    const again = () => { this.lines = batch.concat(this.lines); if (this.seq === n + 1) this.seq = n; }; // the same chunk number, unless a later one has gone
-    const ok = () => { this.sentLines += batch.length; this.sentBytes += body.length; this.failed = 0; };
-    if (last) { if (navigator.sendBeacon && navigator.sendBeacon(url + '&raw=1', body)) ok(); else again(); return; } // a closing page cannot wait for gzip
-    return gzip(body).then((z) => fetch(url, { method: 'POST', body: z }))
-      .then((r) => { if (r.status >= 400 && r.status < 500) { this.off = true; this.lines.length = 0; return; } if (!r.ok) throw new Error(r.status); ok(); }) // refused: stop asking
-      .catch(() => { if (++this.failed > 4) { this.off = true; this.lines.length = 0; } else again(); }); // down, or its day's writes are spent
+    if (!this.sharing()) { this.lines.length = 0; this.waiting.length = 0; return; }
+    if (this.lines.length) { const batch = this.lines; this.lines = []; this.waiting.push({ n: this.seq++, count: batch.length, body: batch.join('\n') + '\n', gone: false, busy: false }); }
+    const url = (c) => `${COLLECTOR}/run?id=${this.id}&n=${c.n}`;
+    const stop = () => { this.off = true; this.lines.length = 0; this.waiting.length = 0; };
+    const done = (c) => { const i = this.waiting.indexOf(c); if (i < 0) return; this.waiting.splice(i, 1); this.sentLines += c.count; this.sentBytes += c.body.length; this.failed = 0; };
+    if (last) { // the page is going away and cannot wait for gzip: what has not left yet goes as it is
+      for (const c of this.waiting.filter((c) => !c.gone)) if (navigator.sendBeacon && navigator.sendBeacon(url(c) + '&raw=1', c.body)) done(c);
+      return;
+    }
+    return Promise.all(this.waiting.filter((c) => !c.busy).map((c) => {
+      c.busy = true;
+      return gzip(c.body)
+        .then((z) => { if (!this.waiting.includes(c)) return null; c.gone = true; return fetch(url(c), { method: 'POST', body: z, keepalive: z.length < 60000 }); }) // keepalive: it outlives a page that is left meanwhile
+        .then((r) => { c.busy = false; if (!r) return; if (r.status >= 400 && r.status < 500) return stop(); if (!r.ok) throw new Error(r.status); done(c); }) // refused: stop asking
+        .catch(() => { c.busy = false; c.gone = false; if (++this.failed > 4) stop(); }); // down, or its day's writes are spent: the chunk waits for the next flush
+    }));
   }
 }
 

@@ -65,6 +65,27 @@ try {
   const b = await pull({ url: U, token: TOKEN, dir, fetch: viaWorker });
   assert.equal(b.runs.size + b.notes.length, 0, 'a second pull has nothing new');
   await assert.rejects(pull({ url: U, token: 'wrong', dir, fetch: viaWorker }), /401/);
+
+  // a pull cut short by a failing fetch loses nothing: the next one finishes it
+  const ID2 = 'run-20261129-090000-L3-zzzz9999', late = { k: 'e', t: 3, e: 'kill' };
+  await post(`/run?id=${ID2}&n=0`, zlib.gzipSync(JSON.stringify({ k: 'start', id: ID2, level: 3 }) + '\n'));
+  await post(`/run?id=${ID2}&n=1`, zlib.gzipSync(JSON.stringify(late) + '\n'));
+  await post(`/run?id=${ID2}&n=1&raw=1`, JSON.stringify(late) + '\n'); // the same chunk again, as a closing page's beacon
+  await post('/note', JSON.stringify({ text: 'after the break' }));
+  let fail = 2; const flaky = (u, init) => (String(u).includes('/get?') && --fail === 0 ? Promise.resolve(new Response('busy', { status: 503 })) : viaWorker(u, init));
+  await assert.rejects(pull({ url: U, token: TOKEN, dir, fetch: flaky }), /503/);
+  const c = await pull({ url: U, token: TOKEN, dir, fetch: viaWorker });
+  const log2 = fs.readFileSync(path.join(dir, 'runs', ID2 + '.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  assert.deepEqual(log2.map((l) => l.k), ['start', 'e'], 'the interrupted log is whole, and the chunk sent twice counts once');
+  const all = fs.readdirSync(path.join(dir, 'notes')).map((d) => JSON.parse(fs.readFileSync(path.join(dir, 'notes', d, 'note.json'), 'utf8')).text);
+  assert.ok(all.includes('after the break') && all.filter((t) => t === '(unreadable)').length === 1, 'a fetch that failed did not turn a note into an unreadable one');
+  assert.ok(c.runs.has(ID2) || fs.existsSync(path.join(dir, 'runs', ID2 + '.jsonl')));
+
+  // a note built to break the reader does not stop the pull, nor the notes after it
+  await post('/note', '{"text":{"toString":1},"state":' + '['.repeat(20000) + ']'.repeat(20000) + '}');
+  await post('/note', JSON.stringify({ text: 'still here', state: { level: '\u001b[2J' } }));
+  const d = await pull({ url: U, token: TOKEN, dir, fetch: viaWorker });
+  assert.equal(d.notes.length, 2); assert.ok(d.notes.some((n) => n.text === 'still here'));
 } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 
 // the store refusing (the free plan's daily writes are spent) is an answer, not a crash

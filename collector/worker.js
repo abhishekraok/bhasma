@@ -7,9 +7,10 @@
 //   GET  /list?cursor=         the stored keys   } the owner only:
 //   GET  /get?key=             one stored value  } Authorization: Bearer <PULL_TOKEN>
 //
-// Nothing about the sender is kept: no address, no headers. What stands between this and a stranger with a script:
-// only the game's own pages may post (ORIGINS), every body has a size cap, a run has a chunk cap, and the free plan
-// itself stops at 1,000 writes a day. Everything expires after KEEP_DAYS.
+// Nothing about the sender is kept: no address, no headers. Limits: a browser posts only from the game's own pages
+// (ORIGINS), every body has a size cap, a run has a chunk cap, and everything expires after KEEP_DAYS. A script can
+// claim any origin, so the last line is the free plan itself, which stops at 1,000 writes a day: the worst a script
+// does is spend a day's writes, and that day's notes and logs are lost. It can read nothing and costs nothing.
 const MAX_NOTE = 1_200_000, MAX_CHUNK = 300_000, MAX_CHUNKS = 600, KEEP_DAYS = 90;
 const RUN_ID = /^run-\d{8}-\d{6}-L\d{1,2}-[a-z0-9]{8}$/;
 

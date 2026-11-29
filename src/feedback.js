@@ -9,7 +9,7 @@
 // This file is a plug-in: it finds the running game on window.__g and needs nothing from main.js.
 //   open:  View (gamepad) · Enter or N (keyboard)   done talking, then send: View / A / Enter   cancel: B / Esc
 
-import { COLLECTOR } from './collector.js';
+import { COLLECTOR, query } from './collector.js';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const r1 = (n) => Math.round(n * 10) / 10;
@@ -70,7 +70,7 @@ class Feedback {
       camera: { yaw: r1(w.cam.yaw), pitch: r1(w.cam.pitch), dist: r1(w.cam.curDist) },
       enemiesNear: near, recent: this.trace.slice(-16),
       device: w.input.device, pad: w.input.padName || null,
-      view: { w: innerWidth, h: innerHeight, buffer: `${this.gl.width}x${this.gl.height}`, frameMs: w.lastRaw ? r1(w.lastRaw * 1000) : null, url: location.pathname + location.search },
+      view: { w: innerWidth, h: innerHeight, buffer: `${this.gl.width}x${this.gl.height}`, frameMs: w.lastRaw ? r1(w.lastRaw * 1000) : null, url: location.pathname + (this.far ? query() : location.search) },
     };
   }
   _hudLines(s) {
@@ -169,10 +169,11 @@ class Feedback {
     if (!text && (!audio || audio.seconds < 0.8)) { this._close(); return; } // nothing said: same as cancel
     this.busy = true;
     if (this.far) {
-      let sent = false;
-      if (text) try { sent = (await fetch(COLLECTOR + '/note', { method: 'POST', body: JSON.stringify({ text: text.slice(0, 4000), state: this.state, shot: this.shotData }) })).ok; } catch { /* reported below */ }
-      this.busy = false; this._close();
-      this.w.hud.hint(sent ? 'Note sent.' : 'The note could not be sent.', 5);
+      let sent = false; this._mic('Sending…', 'wait');
+      if (text) try { sent = (await fetch(COLLECTOR + '/note', { method: 'POST', signal: AbortSignal.timeout(12000), body: JSON.stringify({ text: text.slice(0, 4000), state: this.state, shot: this.shotData }) })).ok; } catch { /* said below */ }
+      this.busy = false;
+      if (!sent) { this._mic('The note could not be sent. Send again, or cancel.'); return; } // the words stay in the box, and the game stays theirs to resume
+      this._close(); this.w.hud.hint('Note sent.', 5);
       return;
     }
     const body = { text, voiceText: this.voiceText, edited: text !== this.voiceText, state: this.state, shot: this.shotData, voiceSeconds: audio ? r1(audio.seconds) : 0 };
