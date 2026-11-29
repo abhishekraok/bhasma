@@ -67,10 +67,9 @@ function report(id, S) {
   return out.join('\n');
 }
 
-if (!fs.existsSync(RUNS)) { console.log('No runs recorded yet: play a level first (feedback/runs is empty).'); process.exit(0); }
-const files = fs.readdirSync(RUNS).filter((n) => n.endsWith('.jsonl')).sort();
+const files = fs.existsSync(RUNS) ? fs.readdirSync(RUNS).filter((n) => n.endsWith('.jsonl')).sort() : []; // none of your own yet: a file sent to you still reads
 const arg = process.argv[2];
 if (arg === '--all') { for (const f of files) console.log(oneLine(f.replace('.jsonl', ''), summarise(load(path.join(RUNS, f))))); process.exit(0); }
 const pick = arg ? (fs.existsSync(arg) ? arg : path.join(RUNS, arg.replace(/\.jsonl$/, '') + '.jsonl')) : files.length ? path.join(RUNS, files[files.length - 1]) : null;
-if (!pick || !fs.existsSync(pick)) { console.log(arg ? `No such run: ${arg}` : 'No runs recorded yet.'); process.exit(arg ? 1 : 0); }
+if (!pick || !fs.existsSync(pick)) { console.log(arg ? `No such run: ${arg}` : 'No runs recorded yet: play a level first (feedback/runs is empty).'); process.exit(arg ? 1 : 0); }
 console.log(report(path.basename(pick, '.jsonl'), summarise(load(pick))));
