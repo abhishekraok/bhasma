@@ -212,6 +212,16 @@ function settingsScreen(m) {
   };
 }
 const controlsScreen = (m) => ({ title: 'Controls', cls: 'controls', body: () => hud.ctlHtml, items: () => [backItem(m)] });
+// The level's hints are not shown in play. This page has them, one at a time, as far as the player has come in the
+// level (kept like progress), opening on the latest. HINTS runs in the order the way passes them.
+let hintsSeen = Math.max(1, Math.min(HINTS.length, ((KEEP.get('hints') || {})[LV.id]) | 0));
+const hintsScreen = (m) => {
+  let i = hintsSeen - 1;
+  return { title: 'Hints', body: () => `<p class="lore">${fillGlyphs(HINTS[i].t, hud.glyphs)}</p>`, items: () => [
+    { label: 'Hint', hidden: hintsSeen < 2, value: () => `${i + 1} / ${hintsSeen}`, step: (d) => { i = (i + d + hintsSeen) % hintsSeen; } },
+    backItem(m),
+  ] };
+};
 const REPO = 'github.com/abhishekraok/bhasma';
 const aboutScreen = (m) => ({ title: 'About', body: () => '<p class="lore">Free and open source.<br>© 2026 Abhishek Rao</p>' + (COLLECTOR ? '<p class="mnote">Play is logged without your name. Settings turns it off.</p>' : ''), items: () => [
   { label: 'Source', sub: REPO, act: () => window.open('https://' + REPO, '_blank', 'noopener') }, // a controller press cannot open a tab: the address is there to read
@@ -226,6 +236,7 @@ titleMenu.root({ items: () => [
   { label: 'Choose a level', act: () => titleMenu.open(levelsScreen(titleMenu, enterLevel)) },
   { label: 'Settings', act: () => titleMenu.open(settingsScreen(titleMenu)) },
   { label: 'Controls', act: () => titleMenu.open(controlsScreen(titleMenu)) },
+  { label: 'Hints', hidden: !HINTS.length, act: () => titleMenu.open(hintsScreen(titleMenu)) },
   { label: 'About', act: () => titleMenu.open(aboutScreen(titleMenu)) },
   { label: 'Quit to desktop', act: quitGame },
 ] });
@@ -234,6 +245,7 @@ const pauseRoot = { onBack: resume, items: () => [
   { label: 'Resume', act: resume },
   { label: 'Settings', act: () => pauseMenu.open(settingsScreen(pauseMenu)) },
   { label: 'Controls', act: () => pauseMenu.open(controlsScreen(pauseMenu)) },
+  { label: 'Hints', hidden: !HINTS.length, act: () => pauseMenu.open(hintsScreen(pauseMenu)) },
   { label: 'Your notes', hidden: !notesOn(), act: () => pauseMenu.open(notesScreen(pauseMenu)) },
   { label: 'Choose a level', act: () => pauseMenu.open(levelsScreen(pauseMenu, (L) => pauseMenu.open(L === LV
     ? confirmScreen(pauseMenu, 'Start over?', 'The level starts again from the beginning.', 'Start over', () => gotoLevel(L))
@@ -418,7 +430,7 @@ function tick(raw) {
   const p = player.pos, zn = level.zone(p.z);
   if (!player.dead) {
     if (zn < 3 && !world.seenArea[zn] && world.state === 'play' && player.state !== 'wake') { world.seenArea[zn] = hud.area(AREAS[zn]); }
-    for (const h of HINTS) if (!h.done && Math.hypot(p.x - h.x, p.z - h.z) < h.r && player.state !== 'wake') { h.done = true; hud.hint((glyphs) => fillGlyphs(h.t, glyphs), 9); }
+    for (let i = hintsSeen; i < HINTS.length; i++) { const h = HINTS[i]; if (Math.hypot(p.x - h.x, p.z - h.z) < h.r) { hintsSeen = i + 1; KEEP.set('hints', { ...KEEP.get('hints'), [LV.id]: hintsSeen }); } } // nothing is shown: the Hints page has them
     if (!world.bossDead && !boss.awake && LV.trigger(p)) {
       level.gate.on = true; boss.wake(); level.setArenaFires(true); world.bossState = 1;
       hud.boss(true, boss.def.name); hud.bossHp(1);

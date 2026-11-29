@@ -37,6 +37,7 @@ export class HUD {
     this.hintEl.classList.add('on'); this._hintT = dur;
   }
   get hintRemaining() { return Math.max(0, this._hintT); }
+  get glyphs() { return GLYPH[this._dev] || GLYPH.kbm; } // the button names of the device in use
   area(en, dur = 4.5) {
     if (this._bigT > 0) return false;
     this.areaEl.textContent = en;
