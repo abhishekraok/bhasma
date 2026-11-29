@@ -99,5 +99,6 @@ export default defineConfig({
   base: './', // relative asset paths: GitHub Pages serves the build from /bhasma/, not the site root
   plugins: [feedbackApi()],
   server: { watch: { ignored: ['**/feedback/**', '**/dist/**'] } },
+  preview: { allowedHosts: ['ultradesk-wsl'] },
   build: { chunkSizeWarningLimit: 1500, target: 'es2022' }, // es2022: main.js awaits the level it loads
 });
