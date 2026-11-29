@@ -4,6 +4,10 @@ A souls-like set in ancient Karnataka. Thirteen levels in three acts: from the T
 the Deccan, and to a summit above the clouds. About 10 minutes each on a first run; the start menu lets you begin at
 any of them, and the browser remembers how far you have come. The story is in [STORY.md](STORY.md).
 
+**Play it in the browser: https://abhishekraok.github.io/bhasma/** (desktop Chrome or Edge; add `?q=low` on a weak
+GPU). Every push to `main` publishes there (`.github/workflows/pages.yml`). With no local server behind it, the note
+box and the gameplay log switch themselves off.
+
 **Act one: the coast**
 
 1. **The Sunken Kalyani.** You wake on a cremation ground by the sea, kindle homa fires as checkpoints, fight up
