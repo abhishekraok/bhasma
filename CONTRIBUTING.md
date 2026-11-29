@@ -22,7 +22,7 @@ Nothing is merged on trust.
 
 ## What to send with a pull request
 
-1. **`npm test` passes.** It takes about a minute and needs Microsoft Edge ([README, Development](README.md#development)).
+1. **`npm test` passes.** It takes about a minute and needs Microsoft Edge ([DEVELOPMENT.md](DEVELOPMENT.md#working-on-the-code)).
    The pull request itself runs only the build and the melee check, because GitHub's machines have no graphics card
    for the rest; we run all of it again before merging.
 2. **A bot run anyone can repeat**, when the change affects play. Give the command, its seed and the summary it

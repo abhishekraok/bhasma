@@ -43,4 +43,4 @@ node tools/owner-sim.mjs --levels 5 --profiles owner,novice,average,good --seeds
 
 For a game change, `npm run bot-report -- --skill owner --parallel 5` compares all 13 levels with the [20-trial-per-level owner baseline](../checks/bot-report-full-owner.json). That command uses unseeded trials and elapsed clear time including respawns.
 
-Codex session owner-bot, November 26, 2026. Based on the [gameplay recorder and playtest bot](../README.md#gameplay-log).
+Codex session owner-bot, November 26, 2026. Based on the [gameplay recorder and playtest bot](../DEVELOPMENT.md#gameplay-log).
