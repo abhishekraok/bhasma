@@ -23,3 +23,5 @@ unreal/Bhasma/Build/
 unreal/art-src/
 # Smoke screenshots are rewritten by every run; the JSON reports beside them are tracked
 checks/m1-smoke/*.png
+# Claude Code worktrees
+.claude/worktrees/
