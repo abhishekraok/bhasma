@@ -2,9 +2,11 @@
 // Hands are placed on a sphere around the shoulder (azimuth/elevation/reach) so linear interpolation gives arcs,
 // and the blade direction is authored directly — what you key is what hits.
 import * as THREE from 'three';
-import { DEG, clamp } from './util.js';
+import { DEG, clamp, visualRandom } from './util.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildBody, headGeometry, fistGeometry, footGeometry, pleatGeometry } from './body.js';
+import { dressDhumrakshaHead } from './dhumraksha-head.js';
+import { dressDhumraksha } from './dhumraksha-costume.js';
 
 // Every joint carries several small meshes (limb, joint ball, ornaments). Merging them per material
 // keeps the look and roughly halves draw calls, which is what the frame time is actually bound by.
@@ -113,6 +115,29 @@ function bladeGeo(len, w0, w1, tip, thick) { // along +Z, edges ±Y
   g.translate(0, 0, -thick / 2); g.rotateY(-Math.PI / 2);
   return g;
 }
+function greatBlade() { // broad khanda with a central ridge, edges at ±Y and point along +Z
+  const sections = [
+    [0.14, 0.066, 0.021], [0.29, 0.072, 0.023], [0.67, 0.092, 0.020],
+    [1.08, 0.125, 0.016], [1.24, 0.134, 0.014], [1.35, 0.094, 0.010],
+    [1.45, 0, 0],
+  ];
+  const rings = sections.map(([z, w, r]) => [[0, -w, z], [r, 0, z], [0, w, z], [-r, 0, z]]);
+  const positions = [];
+  for (let i = 1; i < rings.length; i++) {
+    const a = rings[i - 1], b = rings[i];
+    for (let k = 0; k < 4; k++) {
+      const j = (k + 1) % 4;
+      positions.push(...a[k], ...a[j], ...b[k]);
+      if (i + 1 < rings.length) positions.push(...a[j], ...b[j], ...b[k]);
+    }
+  }
+  const [a, b, c, d] = rings[0];
+  positions.push(...a, ...c, ...b, ...a, ...d, ...c);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  g.computeVertexNormals();
+  return g;
+}
 function makeWeapon(kind, M) {
   const g = new THREE.Group();
   let len = 0.9, base = 0.15, shaftBase;
@@ -144,10 +169,19 @@ function makeWeapon(kind, M) {
     add(at(new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.16, 6), M.gold), 0, 0, 1.26, Math.PI / 2));
     len = 1.25; base = 0.55; shaftBase = -0.1;
   } else if (kind === 'cleaver') { // the Smoke-Eyed's great khanda
-    add(at(new THREE.Mesh(bladeGeo(1.3, 0.13, 0.26, 0.2, 0.022), M.steel), 0, 0, 0.14));
-    add(at(box(0.05, 0.34, 0.05, M.gold), 0, 0, 0.13));
-    add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.3, 6), M.dark), 0, 0, -0.02, Math.PI / 2));
-    add(at(ball(0.05, M.gold, 0), 0, 0, -0.19));
+    add(new THREE.Mesh(greatBlade(), M.steel));
+    const guard = new THREE.CatmullRomCurve3([
+      V().set(0, -0.155, 0.18), V().set(0, -0.09, 0.115), V().set(0, 0, 0.105),
+      V().set(0, 0.09, 0.115), V().set(0, 0.155, 0.18),
+    ]);
+    add(new THREE.Mesh(new THREE.TubeGeometry(guard, 14, 0.023, 7, false), M.gold));
+    add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.053, 0.035, 12), M.gold), 0, 0, 0.14, Math.PI / 2));
+    add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.032, 0.28, 10), M.dark), 0, 0, -0.035, Math.PI / 2));
+    for (const z of [-0.165, -0.116, -0.069, -0.022, 0.025, 0.077]) {
+      add(at(new THREE.Mesh(new THREE.TorusGeometry(0.029, 0.005, 5, 12), M.leather), 0, 0, z, 0.25));
+    }
+    const pommel = add(at(ball(0.047, M.gold, 1), 0, 0, -0.19));
+    pommel.scale.set(1, 1.16, 0.64);
     len = 1.46; base = 0.2;
   } else if (kind === 'trishula') { // Triśiras's trident: long shaft, three leaf blades
     add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.028, 2.3, 8), M.dark), 0, 0, 0.5, Math.PI / 2));
@@ -268,13 +302,14 @@ export const KINDS = {
   boss: {
     scale: 2.15, limb: 1.25, torso: 1.25, shoulder: 1.32, arm: 1.08, leg: 0.96, hunch: 10,
     skin: 0x262a38, cloth: 0x4d1212, cloth2: 0x1a1414, gold: 0xd9a441, steel: 0x7a7f8a, hair: 0x0a0a0c, eye: 0xf2f6ff,
-    weapon: 'cleaver', shield: null, head: 'crown', armor: false, boss: true,
+    weapon: 'cleaver', shield: null, boss: true,
   },
 };
 
 export class Rig {
   constructor(kindName) {
     const K = KINDS[kindName];
+    const dhumraksha = kindName === 'boss';
     this.kind = kindName; this.K = K;
     const S = this.scale = K.scale;
     const L = K.limb, T = K.torso;
@@ -306,18 +341,21 @@ export class Rig {
     const head = this.head = J(); head.rotation.order = 'YXZ'; head.position.y = 0.36; chest.add(head);
     const add = (parent, mesh, x = 0, y = 0, z = 0) => { mesh.position.set(x, y, z); mesh.castShadow = true; mesh.receiveShadow = true; parent.add(mesh); return mesh; };
 
-    // head: shaped skull, nose, ears; a face for the player, burning eyes for everything else
-    add(head, new THREE.Mesh(headGeometry(), M.skin), 0, 0.115, 0.012);
     const blobGeo = new THREE.SphereGeometry(1, 10, 8);
     const blob = (parent, mat, x, y, z, sx, sy, sz) => { const m = add(parent, new THREE.Mesh(blobGeo, mat), x, y, z); m.scale.set(sx, sy, sz); return m; };
-    blob(head, M.skin, 0, 0.098, 0.118, 0.014, 0.027, 0.02);
-    for (const sx of [-1, 1]) blob(head, M.skin, sx * 0.103, 0.108, 0.002, 0.012, 0.028, 0.02);
-    this._buildHead(K, M, head);
-    if (this.eyeMat) {
-      for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(K.boss ? 0.024 : 0.019, 10, 8), this.eyeMat); e.position.set(sx * 0.042, 0.125, 0.105); head.add(e); }
-    } else {
-      for (const sx of [-1, 1]) { blob(head, M.dark, sx * 0.039, 0.128, 0.102, 0.013, 0.008, 0.008); blob(head, M.hair, sx * 0.04, 0.148, 0.1, 0.022, 0.006, 0.008); }
-      const mo = add(head, new THREE.Mesh(new THREE.TorusGeometry(0.027, 0.0075, 6, 12, Math.PI), M.hair), 0, 0.074, 0.106); mo.scale.set(1, 0.62, 1); mo.rotation.x = -0.25;
+    if (dhumraksha) {
+      this.mats.push(...visualRandom(() => dressDhumrakshaHead(head, M, this.eyeMat)));
+    } else { // shaped skull, nose, ears, and the generic face or burning eyes
+      add(head, new THREE.Mesh(headGeometry(), M.skin), 0, 0.115, 0.012);
+      blob(head, M.skin, 0, 0.098, 0.118, 0.014, 0.027, 0.02);
+      for (const sx of [-1, 1]) blob(head, M.skin, sx * 0.103, 0.108, 0.002, 0.012, 0.028, 0.02);
+      this._buildHead(K, M, head);
+      if (this.eyeMat) {
+        for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(K.boss ? 0.024 : 0.019, 10, 8), this.eyeMat); e.position.set(sx * 0.042, 0.125, 0.105); head.add(e); }
+      } else {
+        for (const sx of [-1, 1]) { blob(head, M.dark, sx * 0.039, 0.128, 0.102, 0.013, 0.008, 0.008); blob(head, M.hair, sx * 0.04, 0.148, 0.1, 0.022, 0.006, 0.008); }
+        const mo = add(head, new THREE.Mesh(new THREE.TorusGeometry(0.027, 0.0075, 6, 12, Math.PI), M.hair), 0, 0.074, 0.106); mo.scale.set(1, 0.62, 1); mo.rotation.x = -0.25;
+      }
     }
 
     if (K.heads === 3) for (const sx of [-1, 1]) { // two more heads, turned outward on the same neck
@@ -365,10 +403,12 @@ export class Rig {
 
     // belt and hanging cloth
     const belt = add(hips, new THREE.Mesh(new THREE.CylinderGeometry(0.168 * T, 0.172 * T, 0.046, 22, 1, true), M.gold), 0, 0.085, 0.004); belt.scale.z = 0.73 + (K.belly ? 0.5 : 0); belt.material.side = THREE.DoubleSide;
-    const fancy = kindName === 'player' || K.boss;
-    const frontLen = fancy ? 0.46 : kindName === 'sentinel' ? 0.34 : 0.26;
-    const fp = add(hips, new THREE.Mesh(pleatGeometry(0.15 * T, frontLen, fancy ? 5 : 3, fancy ? 1.5 : 1.2), fancy ? M.cloth2 : M.cloth), 0, 0.07, (0.118 + (K.belly ? 0.09 : 0)) * T); fp.rotation.x = -0.05;
-    const bp = add(hips, new THREE.Mesh(pleatGeometry(0.17 * T, frontLen * 0.7, 3, 1.25), M.cloth), 0, 0.06, -0.135 * T); bp.rotation.set(0.07, Math.PI, 0);
+    if (!dhumraksha) {
+      const fancy = kindName === 'player' || K.boss;
+      const frontLen = fancy ? 0.46 : kindName === 'sentinel' ? 0.34 : 0.26;
+      const fp = add(hips, new THREE.Mesh(pleatGeometry(0.15 * T, frontLen, fancy ? 5 : 3, fancy ? 1.5 : 1.2), fancy ? M.cloth2 : M.cloth), 0, 0.07, (0.118 + (K.belly ? 0.09 : 0)) * T); fp.rotation.x = -0.05;
+      const bp = add(hips, new THREE.Mesh(pleatGeometry(0.17 * T, frontLen * 0.7, 3, 1.25), M.cloth), 0, 0.06, -0.135 * T); bp.rotation.set(0.07, Math.PI, 0);
+    }
     if (kindName === 'player') {
       const neckl = add(chest, new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.009, 6, 24), M.gold), 0, 0.315, 0.046); neckl.rotation.x = Math.PI / 2 - 0.86;
       blob(chest, M.gold, 0, 0.226, 0.138, 0.019, 0.025, 0.009);
@@ -377,14 +417,16 @@ export class Rig {
       for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2; const pl = add(hips, box(0.105, 0.25, 0.018, M.gold), Math.sin(a) * 0.178, -0.1, Math.cos(a) * 0.14); pl.rotation.y = a; }
       for (const sx of [-1, 1]) { const pd = blob(chest, M.gold, sx * shW * 1.02, shH + 0.01, 0, 0.1, 0.075, 0.1); pd.rotation.z = -sx * 0.3; }
     }
-    if (K.boss) {
+    if (dhumraksha) visualRandom(() => dressDhumraksha(this));
+    else if (K.boss) {
       const neckl = add(chest, new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.02, 6, 18), M.gold), 0, 0.33, 0.04); neckl.rotation.x = Math.PI / 2 - 0.45;
       for (let i = 0; i < 7; i++) { const a = -0.9 + i * 0.3; add(chest, ball(0.035, M.bone, 1), Math.sin(a) * 0.21, 0.24 - Math.cos(a) * 0.1, 0.15 + Math.cos(a) * 0.045); }
       for (const sx of [-1, 1]) { const p = add(chest, new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.2, 8), M.gold), sx * shW * 1.05, shH + 0.09, 0); p.rotation.z = -sx * 0.5; }
     }
 
     // weapon & shield
-    this.weapon = makeWeapon(K.weapon, M); this.armR.hand.add(this.weapon);
+    this.weapon = dhumraksha ? visualRandom(() => makeWeapon(K.weapon, M)) : makeWeapon(K.weapon, M);
+    this.armR.hand.add(this.weapon);
     this.wLen = this.weapon.userData.len; this.wBaseOff = this.weapon.userData.base;
     this.wShaftBaseOff = this.weapon.userData.shaftBase;
     if (K.claws) { const c2 = makeWeapon('claws', M); c2.rotation.x = Math.PI / 2; this.armL.hand.add(c2); }
@@ -405,7 +447,9 @@ export class Rig {
     this.wShaftBase = V();
     this.headPos = V(); this.chestPos = V();
     this.flash = 0; this._flashOn = false;
-    mergeJointMeshes(body); // rigid parts only: the skin hangs off the root
+    // Rigid parts only: the skin hangs off the root.
+    if (dhumraksha) visualRandom(() => mergeJointMeshes(body));
+    else mergeJointMeshes(body);
   }
 
   _buildHead(K, M, head) {
