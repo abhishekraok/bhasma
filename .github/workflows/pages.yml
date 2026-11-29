@@ -1,8 +1,11 @@
-# Builds the game and publishes it on GitHub Pages at https://abhishekraok.github.io/bhasma/ on every push to main.
+# Builds the game and publishes it on GitHub Pages at https://abhishekraok.github.io/bhasma/ when a v* tag is pushed:
+#   git tag v0.2.0 && git push origin v0.2.0
+# Roll back by rerunning it on an older tag: gh workflow run pages.yml --ref v0.1.0
+# The github-pages environment accepts only v* tags, so pushes to main never deploy.
 name: Pages
 on:
   push:
-    branches: [main]
+    tags: ['v*']
   workflow_dispatch:
 permissions:
   contents: read

@@ -5,8 +5,8 @@ the Deccan, and to a summit above the clouds. About 10 minutes each on a first r
 any of them, and the browser remembers how far you have come. The story is in [STORY.md](STORY.md).
 
 **Play it in the browser: https://abhishekraok.github.io/bhasma/** (desktop Chrome or Edge; add `?q=low` on a weak
-GPU). Every push to `main` publishes there (`.github/workflows/pages.yml`). With no local server behind it, the note
-box and the gameplay log switch themselves off.
+GPU). Pushing a `v*` tag publishes there (`git tag v0.2.0 && git push origin v0.2.0`; `.github/workflows/pages.yml`);
+pushes to `main` do not. With no local server behind it, the note box and the gameplay log switch themselves off.
 
 **Act one: the coast**
 
