@@ -1,7 +1,8 @@
 # bhasma
 
 A three.js/Vite souls-like. How to run, test and publish it is in [DEVELOPMENT.md](DEVELOPMENT.md); how to build a level is in
-[BUILDING-LEVELS.md](BUILDING-LEVELS.md).
+[BUILDING-LEVELS.md](BUILDING-LEVELS.md). README.md stays about a page (what the game is, what is in it, the levels):
+new how-to text goes in DEVELOPMENT.md.
 
 - **Push to `main` freely once tests and CI pass**: commit and push without asking first. "Tests" means `npm test`
   (about a minute; CI can run only its build and melee check), plus a bot run when the change touches combat or a
