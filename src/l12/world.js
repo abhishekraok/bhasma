@@ -85,7 +85,15 @@ export class Level12 extends Level {
   surface(x, z) { return z > -21 && (Math.abs(x) > 2.5 || z > -0.6) ? 0 : 1; }
   ambience(zn) { return [2, 2, 2, 3][zn]; }
   ceil(x, z) { for (const c of this.roofs) if (x > c.x0 - 0.5 && x < c.x1 + 0.5 && z > c.z0 - 0.3 && z < c.z1 + 0.3) return c.y - 0.3; return 99; }
-  camOK(x, y, z) { return y < this.ceil(x, z) && super.camOK(x, y, z); }
+  camOK(x, y, z) {
+    if (y >= this.ceil(x, z) || !super.camOK(x, y, z)) return false;
+    // Follow the moving grilles so they cannot come between the camera and a fight.
+    for (const k in this.ports) {
+      const p = this.ports[k], b = k === 'K' ? this.gate : this.portBoxes[k];
+      if (y >= p.cur + p.bottom - 0.15 && y <= p.cur + p.top + 0.15 && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) return false;
+    }
+    return true;
+  }
   resolve(p, r) { for (const q of PL) if ((p.x - q.x) ** 2 + (p.z - q.z) ** 2 < 0.09) return; super.resolve(p, r); } // an archer on a wall top stays there
   arrowStop(x, y, z) {
     for (const b of this.boxes) if (!(b.dyn && !b.on) && y < b.top && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) return true;
@@ -632,7 +640,16 @@ export class Level12 extends Level {
   // ---------------- the portcullises: the gate court's two, and the keep's (the boss gate) ----------------
   _ports() {
     const mat = new THREE.MeshStandardMaterial({ color: 0x2c2d31, roughness: 0.55, metalness: 0.8, flatShading: true });
-    const mk = (x, z, w, h, y0, lift) => { const m = new THREE.Mesh(this._grille(w, h), mat); m.castShadow = true; m.position.set(x, y0 + lift, z); this.scene.add(m); return { m, y0, y1: y0 + lift, cur: y0 + lift, open: true }; };
+    const mk = (x, z, w, h, y0, lift) => {
+      const geometry = this._grille(w, h);
+      geometry.computeBoundingBox();
+      const { min, max } = geometry.boundingBox;
+      const m = new THREE.Mesh(geometry, mat);
+      m.castShadow = true;
+      m.position.set(x, y0 + lift, z);
+      this.scene.add(m);
+      return { m, bottom: min.y, top: max.y, y0, y1: y0 + lift, cur: y0 + lift, open: true };
+    };
     this.ports = { A: mk(-9, -35.3, 3.3, 3.9, 2.6, 3.5), B: mk(-6, -48.9, 3.3, 3.9, 2.6, 3.4), K: mk(0, -140.7, 4.5, 5.6, 12.6, 5.0) };
     this.ports.B.open = false; this.ports.B.cur = this.ports.B.y0; this.ports.B.m.position.y = this.ports.B.y0;
   }

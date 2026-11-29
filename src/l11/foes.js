@@ -163,7 +163,7 @@ class Aruna extends Boss {
   }
   reset() {
     super.reset();
-    this.stungT = 0; this.boonFlash = 0; this.chained = false; this.ts = 1; this.allSpent = false; this.shareFloor = 0;
+    this.stungT = 0; this.boonFlash = 0; this.chained = false; this.ts = 1; this.allSpent = false; this.shareFloor = 0; this.stings = 0;
     const L = this.w.level;
     if (L.hives) for (const h of L.hives) { h.used = false; h.shake = 0; h.comb.position.copy(h.comb.userData.home); h.comb.rotation.x = 0; h.comb.material.color.set(0xc09050); h.comb.material.emissive.set(0x281400); }
     if (this.swarm) this.swarm.reset();

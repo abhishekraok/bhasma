@@ -160,7 +160,10 @@ export function farPeaks(U, cloudY) {
         vec3 day=vec3(0.05,0.045,0.05)+vec3(0.9,0.66,0.44)*lit*0.32+vec3(0.04,0.06,0.11)*max(N.y,0.0);
         vec3 col=mix(night,day,uDay);
         float dist=length(V.xz); vec3 dir=normalize(vec3(V.x,0.0,V.z)+vec3(1e-4,0.0,0.0));
-        col=mix(col,skyCol(normalize(vec3(dir.x,0.03,dir.z))),smoothstep(200.0,850.0,dist)*mix(0.42,0.16,uDay));
+        // Let the distant range fade into the sky at its actual elevation.
+        float farHaze=smoothstep(500.0,710.0,dist);
+        float haze=mix(smoothstep(200.0,850.0,dist)*mix(0.42,0.16,uDay),0.89,farHaze);
+        col=mix(col,skyCol(normalize(mix(vec3(dir.x,0.03,dir.z),normalize(V),farHaze))),haze);
         col=mix(col,uMistCol,uMist);
         gl_FragColor=vec4(col,1.0); }`,
   }));
