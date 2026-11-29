@@ -246,6 +246,45 @@ export class Level {
   wet(x, z) { return this.zone(z) === 3; }           // shallow water underfoot: splashes
   surface(x, z) { return this.zone(z); }             // what a footstep sounds like: 0 earth, else stone
   arrowStop(x, y, z) { return false; }               // true where a wall would stop an arrow
+  arrowCoverFraction(a, b) {
+    const cover = this.pavilionCover;
+    if (!cover) return null;
+    const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
+    const horizontalSq = dx * dx + dz * dz, length = Math.sqrt(horizontalSq + dy * dy);
+    if (!length) return null;
+    sightRay.origin.copy(a);
+    sightRay.direction.set(dx, dy, dz).multiplyScalar(1 / length);
+    let first = Infinity;
+    for (const [x0, y0, z0, x1, y1, z1] of cover.bull) {
+      sightBox.min.set(x0, y0, z0);
+      sightBox.max.set(x1, y1, z1);
+      if (sightBox.containsPoint(a)) return 0;
+      if (sightRay.intersectBox(sightBox, sightHit)) first = Math.min(first, a.distanceTo(sightHit) / length);
+    }
+    // Intersect each finite pillar by overlapping its height interval with the circle's entry and exit.
+    for (const post of cover.posts) {
+      let enter = 0, exit = Math.min(1, first);
+      if (dy === 0) {
+        if (a.y < 0.3 || a.y > post.top) continue;
+      } else {
+        const bottom = (0.3 - a.y) / dy, top = (post.top - a.y) / dy;
+        enter = Math.max(enter, Math.min(bottom, top));
+        exit = Math.min(exit, Math.max(bottom, top));
+      }
+      const x = a.x - post.x, z = a.z - post.z, offset = x * x + z * z - post.r ** 2;
+      if (horizontalSq === 0) {
+        if (offset > 0) continue;
+      } else {
+        const projection = -(x * dx + z * dz), discriminant = projection ** 2 - horizontalSq * offset;
+        if (discriminant < 0) continue;
+        const root = Math.sqrt(discriminant);
+        enter = Math.max(enter, (projection - root) / horizontalSq);
+        exit = Math.min(exit, (projection + root) / horizontalSq);
+      }
+      if (enter <= exit) first = enter;
+    }
+    return first <= 1 ? first : null;
+  }
   ground(x, z) { return this.height(x, z); }         // where a prop would rest, for the floating-object check
   ambience(zn) { return zn; }                        // which night sounds: 0 loud crickets, 1 quiet, 2 dripping stone, 3 none
 
@@ -509,11 +548,15 @@ export class Level {
     box('stone', C.sandD, -15.6, 3.1, -59.5, 1.3, 1.1, 4.2);
     this._pickup(-19.4, 0, -59.5, 'soma');
     // pavilion with the bull of the threshold
+    const postStart = this.circles.length;
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) pillar(sx * 2.3, 0.3, -57 + sz * 2.3, 3.5, C.gran, 1.0);
+    const posts = this.circles.slice(postStart);
     box('stone', C.sandD, 0, 0, -57, 6.4, 0.3, 6.4); box('stone', C.sand, 0, 3.8, -57, 6.6, 0.4, 6.6);
     tiledRoof(0, 4.2, -57, 6.4, 6.4, 2);
+    const bullStart = B.boxes.length;
     box('stone', C.basaltD, 0, 0.3, -57, 2.5, 0.45, 1.5); box('stone', C.basalt, 0, 0.75, -57.1, 1.9, 0.85, 1.0);
     blob('stone', C.basalt, 0.55, 1.72, -57.1, 0.42, 0.8, 1); box('stone', C.basalt, 1.1, 1.05, -57.1, 0.6, 0.6, 0.62, 0, 0, -0.35);
+    this.pavilionCover = { bull: B.boxes.slice(bullStart), posts };
     for (const sz of [-1, 1]) B.add('stone', new THREE.ConeGeometry(0.07, 0.36, 5), M4(1.25, 1.75, -57.1 + sz * 0.22, 0, 1, 1, 1, sz * 0.5, 0), C.sand);
     circle(0, -57, 1.45, 2.2);
     brokenPillar(-9.2, 0, -50.2, 2.2); brokenPillar(-13.2, 0, -63.6, 1.2);

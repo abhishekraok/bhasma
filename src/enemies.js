@@ -601,6 +601,8 @@ export class Projectiles {
       const p = L[i]; p.life -= dt; let dead = p.life <= 0;
       if (p.kind === 'arrow') {
         p.prev.copy(p.pos); p.vel.y -= 2.2 * dt; p.pos.addScaledVector(p.vel, dt);
+        const cover = dead ? null : w.level.arrowCoverFraction?.(p.prev, p.pos);
+        if (cover != null) p.pos.lerp(p.prev, 1 - cover);
         p.mesh.position.copy(p.pos); p.mesh.lookAt(_g.copy(p.pos).add(p.vel));
         if (Math.random() < dt * 60) w.fx.add.spawn({ x: p.pos.x, y: p.pos.y, z: p.pos.z, life: 0.3, s0: 0.14, s1: 0.02, r: 1.6, g: 0.6, b: 0.15, a: 0.9 });
         _p0.copy(pl.pos); _p0.y += 0.15; _p1.copy(pl.pos); _p1.y += pl.state === 'roll' ? 0.9 : pl.height;
@@ -609,7 +611,7 @@ export class Projectiles {
           const res = pl.takeHit({ dmg: p.dmg, stam: 16, dir: _d, kb: 2.2, from: p.owner });
           if (res !== 'dodged') dead = true;
         }
-        if (!dead && (p.pos.y < w.level.height(p.pos.x, p.pos.z) + 0.03 || w.level.walkSd(p.pos.x, p.pos.z) > 0.9 || w.level.arrowStop(p.pos.x, p.pos.y, p.pos.z))) { dead = true; w.fx.sparks(p.pos, _d.set(0, 1, 0), 4, 2, [1.4, 0.8, 0.4]); }
+        if (!dead && (cover != null || p.pos.y < w.level.height(p.pos.x, p.pos.z) + 0.03 || w.level.walkSd(p.pos.x, p.pos.z) > 0.9 || w.level.arrowStop(p.pos.x, p.pos.y, p.pos.z))) { dead = true; w.fx.sparks(p.pos, _d.set(0, 1, 0), 4, 2, [1.4, 0.8, 0.4]); }
       } else if (p.kind === 'flash') {
         p.light.intensity = 150 * Math.max(0, p.life / 0.22);
       } else if (p.kind === 'bolt') {
