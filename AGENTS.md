@@ -13,4 +13,5 @@ new how-to text goes in DEVELOPMENT.md.
   report what you found, but never merge it, even with every check green. Read its diff before running any of its
   code.
 - **Text the player reads is one or two short lines**: imply rather than explain, as Dark Souls does. No paragraphs
-  in menus, cards or hints.
+  in menus, cards or hints. Past the first level nothing explains itself in play: hints and cues wait on the menus'
+  Hints page (BUILDING-LEVELS.md, `world.cue`).
