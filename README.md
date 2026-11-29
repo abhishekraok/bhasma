@@ -11,7 +11,7 @@ or an Xbox controller; add `?q=low` on a weak GPU).
 ![Level 7, Chamundi Hill: the player at the foot of a lamp-lit stair, a foe on either side](docs/img/chamundi-hill.jpg)
 
 [Run it yourself](#run) · [Controls](#controls) · [What is in it](#what-is-in-it) · [The levels](#the-levels) ·
-[Development](#development) · [Licence](#licence)
+[Development](#development) · [Contributing](CONTRIBUTING.md) · [Licence](#licence)
 
 ## Run
 
@@ -138,9 +138,12 @@ his family, and the sage who tells them the tale) sit at a fire in each level an
 ## Development
 
 - `npm run dev` serves the live source at http://localhost:5190; `npm start` serves the last build.
-- There is no `npm test`. Check a change with `node tools/play.mjs --level N --check`, a bot run and `npm run build`
-  ([Playtest bot](#playtest-bot)).
-- The headless tools (`tools/play.mjs`, `tools/review.mjs`, `bot-report`) drive
+- `npm test` runs every check that passes or fails by itself, in about a minute: the build, the melee check, a load
+  check of every level and the scripted checks in `checks/`. Add a bot run when a change touches combat or a level
+  ([Playtest bot](#playtest-bot)). `npm test -- --no-browser` runs the two checks that need no Edge,
+  and is what runs on pull requests and on `main` (`.github/workflows/test.yml`).
+- Sending a change: [CONTRIBUTING.md](CONTRIBUTING.md) says what is welcome and what to send with it.
+- The headless tools (`npm test`, `tools/play.mjs`, `tools/review.mjs`, `bot-report`) drive
   Microsoft Edge through `playwright-core`, so Edge must be installed. Under WSL they start the Windows Edge.
 - A new level is a folder of its own: [BUILDING-LEVELS.md](BUILDING-LEVELS.md).
 - Pushing a `v*` tag publishes the game on GitHub Pages (`git tag v0.2.0 && git push origin v0.2.0`;
@@ -232,6 +235,7 @@ For a coding agent working the inbox:
 While you play, `src/record.js` keeps a log good enough to rebuild the session later, for analysis. It is saved by
 the local server as `feedback/runs/run-<date>-<time>-L<level>.jsonl`, one file per page load, about 1 MB per
 10 minutes. It stays on this machine (the folder is git-ignored). No video, no audio, no inputs: game state only.
+Its first line names the commit the game was built from.
 
 - Ten times a second: where you are, your state (`attack:light2`, `roll`, ...), health, stamina, camera, lock-on,
   and each enemy within 26 m that moved or changed state.

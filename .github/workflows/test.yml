@@ -1,0 +1,23 @@
+# Runs the part of npm test that needs no browser (the build and the melee check) on every pull request and on every
+# push to main. The level and scripted checks need Edge with a graphics card: on GitHub's machines they time out
+# (Linux) or take three minutes a level (Windows), so the whole of npm test is run on a desktop before a merge.
+# A pull request from a fork runs with a read-only token and no secrets.
+name: Test
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test -- --no-browser

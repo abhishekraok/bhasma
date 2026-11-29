@@ -172,7 +172,7 @@ as a contact sheet. Yaw 180° looks toward -z (the way forward).
 
 The bot's summary: `done`, `t` (seconds of game time), `deaths`, `deathsBy`, `sec` (time each zone was reached),
 `boss` (one line per attempt: length, WIN or loss, boss health left, hits dealt and taken), `hitsBy`, `stuck`
-(route steps it could not complete), `nan`, `oob` (left the walkable ground). Enemy AI is unseeded: one run is a
+(route steps it could not complete), `nan`, `oob` (left the walkable ground). Without `--seed` runs differ: one run is a
 sample, so run a boss several times before you trust a number.
 
 ## The bot's route
