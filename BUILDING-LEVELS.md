@@ -30,7 +30,7 @@ const toS = 0, toN = Math.PI, toXp = Math.PI / 2, toXn = -Math.PI / 2; // facing
 
 export default {
   kn: '…', name: '…',                     // Kannada title (ornament) and English title
-  lore: `Two or three sentences.<br>One line said to the player.`,   // the intro card
+  lore: `Two or three sentences.<br>One line said to the player.`,   // Choose a level shows only the line after <br>
   Level: Level9,
   spawns: [ { k: 'preta', x, z, yaw, group: 1, aggroR: 7, leash: 12, idle: 'kneel' }, …, { k: 'boss', x, z, yaw } ],
   hints: [ { x, z, r, t: `Text with {dodge} glyphs.` } ],   // {interact} {light} {heavy} {dodge} {block} {sprint} {lock} {heal} {offer}

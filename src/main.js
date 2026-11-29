@@ -184,7 +184,7 @@ function levelsScreen(m, pick) {
   ]).concat([backItem(m)]);
   return {
     title: 'Choose a level', cls: 'levels', items, start: items().findIndex((it) => it.L === LV),
-    detail: (it) => it && it.L ? `<div class="kn">${it.L.kn}</div><h3>${it.L.name}</h3><p class="lore">${it.L.lore}</p>${it.L === LV && world.state !== 'title' ? '<div class="here">◆ You are here</div>' : ''}` : '',
+    detail: (it) => it && it.L ? `<div class="kn">${it.L.kn}</div><h3>${it.L.name}</h3><p class="lore">${it.L.lore.split('<br>').pop()}</p>${it.L === LV && world.state !== 'title' ? '<div class="here">◆ You are here</div>' : ''}` : '',
   };
 }
 let fsFail = false;
@@ -209,6 +209,11 @@ function settingsScreen(m) {
   };
 }
 const controlsScreen = (m) => ({ title: 'Controls', cls: 'controls', body: () => hud.ctlHtml, items: () => [backItem(m)] });
+const REPO = 'github.com/abhishekraok/bhasma';
+const aboutScreen = (m) => ({ title: 'About', body: () => '<p class="lore">Free and open source.<br>© 2026 Abhishek Rao</p>', items: () => [
+  { label: 'Source', sub: REPO, act: () => window.open('https://' + REPO, '_blank', 'noopener') }, // a controller press cannot open a tab: the address is there to read
+  backItem(m),
+] });
 const notesOn = () => { const f = world.feedback; return !!(f && !f.off && f.notes && f.notes.length); };
 const notesScreen = (m) => ({ title: 'Your notes', body: () => `<div class="notes">${$('notes').innerHTML}</div>`, items: () => [backItem(m)] });
 
@@ -218,6 +223,7 @@ titleMenu.root({ items: () => [
   { label: 'Choose a level', act: () => titleMenu.open(levelsScreen(titleMenu, enterLevel)) },
   { label: 'Settings', act: () => titleMenu.open(settingsScreen(titleMenu)) },
   { label: 'Controls', act: () => titleMenu.open(controlsScreen(titleMenu)) },
+  { label: 'About', act: () => titleMenu.open(aboutScreen(titleMenu)) },
   { label: 'Quit to desktop', act: quitGame },
 ] });
 const lost = () => world.bossDead ? 'You go back to the start menu.' : 'Your progress in this level will be lost.';
