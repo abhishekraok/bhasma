@@ -26,7 +26,7 @@ Medians [10th–90th percentiles], paired seeds 11–30. Times use `activeSecond
 
 The November 21–22 logs gave a median three-swing chain and a 50% HP threshold (upper quartile of 19 boss heal starts). In 27 matched successful dodges the median roll began 1.03 s after windup. Across 29 successful dodges the roll preceded contact by 0.13 s (middle half 0.07–0.20 s), selecting the 0.13 s timing-noise preset. Button latency is unobserved. Attack delay and opening choice retain the average settings.
 
-Among eight defense settings on seeds 1–4, the first three rows gave a mean relative error of 23% (runner-up 30%). The winner survived dropping each seed in turn. It chooses rolls on 15% of field threats and 90% of boss threats, with up to 65% allocated to eligible blocks. The fit was frozen in `7e30252` before opening L5. Four 3–19 s recordings were excluded.
+Among eight defense settings on seeds 1–4, the first three rows gave a mean relative error of 23% (runner-up 30%). The winner survived dropping each seed in turn. It chooses rolls on 15% of field threats and 90% of boss threats, with up to 65% allocated to eligible blocks. The fit was frozen in `535e297` before opening L5. Four 3–19 s recordings were excluded.
 
 **Training outcomes.** L3 bot median 269 s to clear. The owner was still on his first attempt at 384 s with zero deaths and 2.7% boss HP left when recording stopped. L4 bot median 455 s, zero deaths, one attempt. Owner 540 s, two deaths on the Crown, three attempts.
 

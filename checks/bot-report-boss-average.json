@@ -1,7 +1,7 @@
 {
   "mode": "boss",
   "skill": "average",
-  "commit": "6aff52179d15ddf204700b4f900be2eb82e4c805",
+  "commit": "f8ba4d718f8042540a6653c4121db2ec32c0f36a",
   "runs": {
     "1": [
       {"deaths":0,"clearTime":50,"bossAttempts":1,"hitsTaken":1},

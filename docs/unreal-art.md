@@ -27,7 +27,7 @@ Checks on the packaged build, both levels with the art pass: the six-run smoke t
 
 ## What is being built
 
-Both levels. Rules, collision and the bot stay as they are (`4d51efd`), so the bot checks keep passing and the levels stay winnable.
+Both levels. Rules, collision and the bot stay as they are (`d3fa247`), so the bot checks keep passing and the levels stay winnable.
 
 Still to do, roughly in order of what it buys:
 
@@ -78,5 +78,5 @@ Found on the way:
 - **The web game's sound could be recorded exactly**, by handing its synthesiser an offline audio context at export. No sound was re-made by hand.
 - **Renders from the editor do not prove the packaged game**: level 2's generated meshes were missing from the first package because only level 1's folder was listed for cooking, while the editor renders looked complete. Pictures are now also taken from the package (`unreal/shots.ps1 -Packaged`), and the smoke test fails on any art asset that does not load.
 - **A generated mesh with no tangents can draw black**: the hero's sash tails did, until they were given a full tangent frame and texture coordinates.
-- **The web pictures of level 2 come from the committed source** (`b9eed88`), taken in a throwaway checkout: the web session's uncommitted edits change level 2's fields.
+- **The web pictures of level 2 come from the committed source** (`18db865`), taken in a throwaway checkout: the web session's uncommitted edits change level 2's fields.
 - **Floating plants and rocks** (owner, 2026-11-21: "so many floating objects"). Poly Haven ships a set of grass tufts, shrubs or rocks as one file with the pieces laid out side by side, so each piece's origin sits up to 3 m from the piece. Placed by the origin, scaled up to three times and turned, 30,926 of 33,841 placed pieces landed up to 13.5 m from their spot, often on a slope, a step or a wall top. Now each is placed by the middle of its own footprint, on the lowest ground under it. The oil-lamp flames also hung in the air with nothing under them: each has its clay cup now, and the pickups are pots on the ground instead of glowing balls.

@@ -1,7 +1,7 @@
 {
   "mode": "full",
   "skill": "owner",
-  "commit": "b687d700acfba720798c3f4feb9c816f2c9608f6",
+  "commit": "dd3f9d93cd99d803e9049c050008791392f8d509",
   "runs": {
     "1": [
       {"deaths":5,"clearTime":499.5,"bossAttempts":1,"hitsTaken":77},

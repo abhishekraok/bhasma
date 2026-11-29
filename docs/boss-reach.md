@@ -32,4 +32,4 @@ baseline, and 20 trials only catch large shifts. The melee check places a standi
 and human dodge timing are untested. The committed `checks/bot-report-*.json` baselines, the owner one included, were
 recorded before this fix.
 
-Codex job boss-reach, merged in f3d229b (2026-11-26).
+Codex job boss-reach, merged in d269776 (2026-11-26).

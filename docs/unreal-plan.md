@@ -1,6 +1,6 @@
 # Bhasma in Unreal 5.8: plan
 
-**2026-11-21: the owner finds the web version better than the grey-box Unreal build, and asked for one level built as well as Unreal allows before deciding whether to pause.** That work is in [unreal-art.md](unreal-art.md). The grey-box build is committed in `4d51efd` (both levels, matching the web game at `b9eed88`); web changes after `b9eed88` are not being brought across.
+**2026-11-21: the owner finds the web version better than the grey-box Unreal build, and asked for one level built as well as Unreal allows before deciding whether to pause.** That work is in [unreal-art.md](unreal-art.md). The grey-box build is committed in `d3fa247` (both levels, matching the web game at `18db865`); web changes after `18db865` are not being brought across.
 
 Written 2026-11-19; the second level was added on 2026-11-20. M0 (web-side export and bot baseline), M1 (grey-box playable in Unreal) and level 2 are done. `unreal\play.cmd` starts the Unreal build; [unreal/README.md](../unreal/README.md) says how to build it.
 
@@ -8,7 +8,7 @@ Written 2026-11-19; the second level was added on 2026-11-20. M0 (web-side expor
 
 ![The start of level 2 in the web game and in the packaged Unreal build](img/l2-web-unreal.jpg)
 
-The Unreal build has both levels of the web game as it stood at commit `b9eed88`. The start menu lists them, and beating the first boss leads on to the second level.
+The Unreal build has both levels of the web game as it stood at commit `18db865`. The start menu lists them, and beating the first boss leads on to the second level.
 
 | Check | Result |
 |---|---|
@@ -17,7 +17,7 @@ The Unreal build has both levels of the web game as it stood at commit `b9eed88`
 | (c) Packaged build, smoke test | **Pass**, six runs: each level cleared by the bot at 8 times speed, each boss fought for 45 s in real time at 17 ms a frame, and two runs that start on level 1 and must end on level 2, one of them pressing its way through the start menu |
 | (d) End of a level, in the simulation | **Pass.** Level 1's end screen leads on to level 2; level 2's returns to play |
 | Played by a person on a controller | **Not yet**, either level |
-| Up to date with the web game | **Only as of `b9eed88`.** The web session has uncommitted work (a finisher attack with new attack chains, wider fields on level 2) that is not in this build |
+| Up to date with the web game | **Only as of `18db865`.** The web session has uncommitted work (a finisher attack with new attack chains, wider fields on level 2) that is not in this build |
 
 Bot on level 2, 10th percentile / median / 90th percentile (`checks/l2-bot-compare.json`):
 
@@ -230,7 +230,7 @@ Durations are my estimates.
 
 ## M0 result
 
-Commits `bb6f8ef` and `37c9e76` on `main` (local repo, no remote).
+Commits `bf98193` and `02471da` on `main` (local repo, no remote).
 
 - `npm run export` writes six JSON files and 17 grey-box meshes (124,904 triangles, 16 MB) to `unreal/export/` in about 8 seconds. The JSON is committed; the meshes are rebuilt on demand.
 - Web changes: the tables moved to `src/data.js`; `player.js` exports its roll and speed constants; `level.js` keeps a handle on the backdrop; `main.js` loads `export.js` on `?export`.
@@ -243,7 +243,7 @@ Commits `bb6f8ef` and `37c9e76` on `main` (local repo, no remote).
 | Two exports in a row, and one from a clean checkout | Identical JSON |
 | Game after the data move | Hints, area names and Kannada messages render; no page errors in 150 bot runs |
 
-Bot baseline: `checks/bot-baseline.json`, first 50 runs per skill, then re-run during M1 with 200 per skill at `18d088c` (about 45 minutes, six at a time). Its numbers are in the M1 table above. Every skill clears every run, so the Unreal comparison rests on deaths, times and hits taken, not on completion. NaN and out-of-bounds counts are zero; the bot got stuck in 6 of the 600 runs.
+Bot baseline: `checks/bot-baseline.json`, first 50 runs per skill, then re-run during M1 with 200 per skill at `97c1714` (about 45 minutes, six at a time). Its numbers are in the M1 table above. Every skill clears every run, so the Unreal comparison rests on deaths, times and hits taken, not on completion. NaN and out-of-bounds counts are zero; the bot got stuck in 6 of the 600 runs.
 
 ## Risks
 
