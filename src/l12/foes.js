@@ -94,12 +94,7 @@ class Dhanvin extends Enemy {
     if (!this.dead) { if (see && this.state === 'idle' && !this.w.bossDead) this.alert(); if (!see) this.cd = Math.max(this.cd, 0.4); }
     super.update(dt);
   }
-  _shoot() { // an arrow that hurts less than a sword: 9 at the base, where the others' is 14
-    const p = this.w.player, from = _a.copy(this.rig.handL); from.y += 0.05;
-    const tof = from.distanceTo(p.pos) / 24;
-    _b.copy(p.pos); _b.y += 1.05; _b.x += p.vel.x * tof * 0.75; _b.z += p.vel.z * tof * 0.75; _b.sub(from).normalize();
-    this.w.proj.arrow(from, _b, 24, 9 * this.dmgK, this); this.w.audio.bow();
-  }
+  _shoot() { super._shoot(9); }
 }
 KLASS.dhanvi = Dhanvin;
 

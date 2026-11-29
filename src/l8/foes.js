@@ -440,9 +440,7 @@ export class Canda extends Pair(Boss) {
     const A = this.cur;
     if (A.thrown) { this.hadPrev = false; return; }
     super._hits(dist, dy);
-    let left = false;
-    A.act.forEach((a, i) => { const h = A.hands ? A.hands[i] : 'R'; if (h !== 'R' && this.t >= a[0] - 0.06 && this.t <= a[1] + 0.08) left = true; });
-    if (left) this.trail2.push(this.rig.lBase, this.rig.lTip);
+    this.trail2.sample(this.rig.lBase, this.rig.lTip, this._trailLive('L'));
   }
   // ---- the disc ----
   _endFlight() { this.flight = null; this.held = false; if (this.disc) this.disc.visible = false; if (this.rig.lBlade) { this.rig.lBlade.visible = true; this.rig.backDisc.visible = true; } }

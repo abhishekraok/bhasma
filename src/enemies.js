@@ -379,12 +379,16 @@ export class Enemy {
   }
   updateExtra() {}
 
-  _shoot() {
-    const p = this.w.player, from = _a.copy(this.rig.handL); from.y += 0.05;
+  _arrowAim(from, dir) {
+    const p = this.w.player;
+    from.copy(this.rig.handL); from.y += 0.05;
     const tof = from.distanceTo(p.pos) / 24;
-    _b.copy(p.pos); _b.y += 1.05; _b.x += p.vel.x * tof * 0.75; _b.z += p.vel.z * tof * 0.75;
-    _b.sub(from).normalize();
-    this.w.proj.arrow(from, _b, 24, 14 * this.dmgK, this);
+    dir.copy(p.pos); dir.y += 1.05; dir.x += p.vel.x * tof * 0.75; dir.z += p.vel.z * tof * 0.75;
+    return dir.sub(from).normalize();
+  }
+  _shoot(damage = 14) {
+    this._arrowAim(_a, _b);
+    this.w.proj.arrow(_a, _b, 24, damage * this.dmgK, this);
     this.w.audio.bow();
   }
   _aoe(o) {
@@ -401,9 +405,15 @@ export class Enemy {
     }
   }
   _hits(dist, dy) {
-    const A = this.cur, t = this.t;
-    if (this.trail && A.act.length && t >= A.act[0][0] - 0.06 && t <= A.act[A.act.length - 1][1] + 0.08) this.trail.push(this.rig.wBase, this.rig.wTip);
+    this.trail?.sample(this.rig.wBase, this.rig.wTip, this._trailLive('R'));
     this._meleeHits(dist, dy);
+  }
+  _trailLive(hand) {
+    const { act, hands } = this.cur;
+    return act.some(([start, end], i) => {
+      const strike = hands?.[i] ?? 'R';
+      return (strike === hand || strike === 'B') && this.t >= start - 0.06 && this.t <= end + 0.08;
+    });
   }
   _meleeHits(dist, dy) {
     const A = this.cur, t = this.t, rig = this.rig, w = this.w, p = w.player, d = this.def;
@@ -465,7 +475,7 @@ export class Enemy {
         if (this.blockJolt > 0) { this.blockJolt = Math.max(0, this.blockJolt - dt * 5); P.hipZ -= this.blockJolt * 0.12; P.lR -= this.blockJolt * 0.1; }
         break;
       }
-      case 'attack': sample(C[this.cur.id], this.t, P); break;
+      case 'attack': sample(C[this.cur.clip ?? this.cur.id], this.t, P); break;
       case 'stagger': sample(C.stag, this.t, P); break;
       case 'broken': sample(C.broken, this.t, P); break;
       case 'parried': if (C.broken) sample(C.broken, this.t, P); else sample(C.stag, Math.min(this.t * 0.3, 0.3), P); break; // a stagger held open
@@ -476,7 +486,10 @@ export class Enemy {
     else copyPose(this.pose, P);
     rig.root.position.x = this.pos.x; rig.root.position.z = this.pos.z; if (!this.dead || this.t < 1.7) rig.root.position.y = this.pos.y;
     rig.root.rotation.y = this.yaw;
-    rig.apply(this.pose); rig.updateFlash(dt);
+    const aiming = rig.archerBow && this.state === 'attack' && this.cur.shootAt;
+    const draw = aiming ? smooth(sat(this.t / 0.2)) * (1 - smooth(sat((this.t - this.cur.shootAt) / 0.14))) : 0;
+    rig.apply(this.pose, aiming ? this._arrowAim(_a, _b) : null, draw, aiming && !this.evDone.shoot);
+    rig.updateFlash(dt);
     if (this.trail) this.trail.update(dt);
     if (!this.dead) {
       let glow = 1;

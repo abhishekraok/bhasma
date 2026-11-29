@@ -91,6 +91,7 @@ const TRAIL_N = 22;
 export class Trail {
   constructor(scene, color = 0xffd9a0) {
     this.base = []; this.tip = []; this.age = [];
+    this.gap = false;
     this.posArr = new Float32Array(TRAIL_N * 2 * 3); this.aArr = new Float32Array(TRAIL_N * 2);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.posArr, 3));
@@ -112,6 +113,14 @@ export class Trail {
     this.base.unshift(base.clone()); this.tip.unshift(tip.clone()); this.age.unshift(0);
     if (this.base.length > TRAIL_N) { this.base.pop(); this.tip.pop(); this.age.pop(); }
   }
+  sample(base, tip, active) {
+    if (active) {
+      // Let the old stroke fade during the gap. Never stretch it to the next stroke.
+      if (this.gap) this.clear();
+      this.push(base, tip);
+    }
+    this.gap = !active;
+  }
   update(dt) {
     const n = this.base.length;
     for (let i = 0; i < n; i++) this.age[i] += dt;
@@ -127,7 +136,7 @@ export class Trail {
     }
     this.mesh.geometry.attributes.position.needsUpdate = true; this.mesh.geometry.attributes.aAlpha.needsUpdate = true;
   }
-  clear() { this.base.length = this.tip.length = this.age.length = 0; }
+  clear() { this.base.length = this.tip.length = this.age.length = 0; this.gap = false; }
 }
 
 

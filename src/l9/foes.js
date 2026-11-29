@@ -339,10 +339,32 @@ class Durgama extends Boss {
     }
     if (this.state === 'attack' && !this.dead) {
       const A = this.cur;
+      if (A.id === 'ride' && !this.evDone.landingDust && this.t >= A.track && this.t < A.aoe.t) {
+        this.evDone.landingDust = true;
+        this._landingDust(A);
+      }
       if (A.whirl && !this.evDone.whirl && this.t >= A.whirl) { this.evDone.whirl = true; this._whirl(); }
       if (A.summon && !this.evDone.summon && this.t >= A.summon) { this.evDone.summon = true; this._summon(); }
     }
     this._updateWhirls(dt); this._updateWards(dt);
+  }
+  _landingDust(A) {
+    // Once his heading locks, three low curls of dust draw together where the staff will land.
+    const { level, fx } = this.w, arena = level.arena, [launch, land] = A.leap;
+    const remaining = this.leapDist * (1 - sat((this.t - launch) / (land - launch)));
+    const dx = this.pos.x + Math.sin(this.yaw) * remaining - arena.x, dz = this.pos.z + Math.cos(this.yaw) * remaining - arena.z;
+    const k = Math.min(1, (arena.r - this.radius - 0.2) / (Math.hypot(dx, dz) || 1));
+    const x = arena.x + k * dx, z = arena.z + k * dz;
+    for (let arm = 0; arm < 3; arm++) for (let i = 0; i < 15; i++) {
+      const u = i / 14, angle = this.yaw + arm * Math.PI * 2 / 3 + u * 1.6;
+      const ripple = Math.sin(i * 2.4 + arm);
+      const radius = A.aoe.r * (0.66 + 0.31 * u) + ripple * 0.14, c = Math.cos(angle), s = Math.sin(angle);
+      const px = x + c * radius, pz = z + s * radius;
+      fx.alpha.spawn({ x: px, y: level.height(px, pz) + 0.1, z: pz,
+        vx: -s * 1.5 - c * 0.7, vz: c * 1.5 - s * 0.7, vy: 0.14,
+        life: (land - this.t) / this.ts + 0.14, s0: 0.4 + u * 0.28, s1: 0.88 + ripple * 0.18,
+        r: 0.59, g: 0.36, b: 0.17, a: 0.54 - 0.21 * u, drag: 0.7 });
+    }
   }
   _whirl() {
     const w = this.w, n = this.phase > 1 ? 3 : 1;

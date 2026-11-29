@@ -22,7 +22,7 @@ export const QLOOKS = {
 //   y, z: body drop and shift; pitch: about the hind feet, + rears the front up; tip: about the front feet, + lifts the
 //   hind end; roll; hp/hy/hr: head down, left, tilt; fl fr bl br: each leg's swing forward; ..b: its fold;
 //   tr: the trunk curled forward and up, tw: swung to the left; ear: ears out
-export const QREST = { y: 0, z: 0, pitch: 0, tip: 0, roll: 0, hp: 8, hy: 0, hr: 0, jaw: 0, fl: 0, fr: 0, bl: 0, br: 0, flb: 0, frb: 0, blb: 0, brb: 0, tail: 0, tr: 20, tw: 0, ear: 0 };
+export const QREST = { y: 0, z: 0, pitch: 0, tip: 0, roll: 0, hp: 8, hy: 0, hr: 0, jaw: 0, fl: 0, fr: 0, bl: 0, br: 0, flb: 0, frb: 0, blb: 0, brb: 0, flSide: 0, frSide: 0, tail: 0, tr: 20, tw: 0, ear: 0 };
 const KEYS = Object.keys(QREST);
 
 export class QuadRig {
@@ -256,8 +256,8 @@ export class QuadRig {
     if (this.trunk) { const n = this.trunk.length; for (let i = 0; i < n; i++) { const w = (i + 1) / n; this.trunk[i].rotation.set(-(P.tr / n) * D * (0.6 + w * 0.8), 0, (P.tw / n) * D); } }
     if (this.ears) for (let i = 0; i < 2; i++) this.ears[i].rotation.y = (i ? -1 : 1) * (0.35 + P.ear * D);
     const L = this.legs, cF = tip > 0 ? -b : 0, cR = tip > 0 ? 0 : -b;
-    L.fl.up.rotation.x = cF - P.fl * D; L.fl.lo.rotation.x = P.flb * D;
-    L.fr.up.rotation.x = cF - P.fr * D; L.fr.lo.rotation.x = P.frb * D;
+    L.fl.up.rotation.set(cF - P.fl * D, 0, P.flSide * D); L.fl.lo.rotation.x = P.flb * D;
+    L.fr.up.rotation.set(cF - P.fr * D, 0, P.frSide * D); L.fr.lo.rotation.x = P.frb * D;
     L.bl.up.rotation.x = cR - P.bl * D; L.bl.lo.rotation.x = P.blb * D;
     L.br.up.rotation.x = cR - P.br * D; L.br.lo.rotation.x = P.brb * D;
     this.root.updateMatrixWorld(true);
@@ -296,13 +296,30 @@ const POSE = {
       if (A.blow) { const b = up(t, c1 + 0.3, c1 + 0.7) * (1 - up(t, A.dur - 0.4, A.dur)); T.hp += 26 * b; T.y -= (0.03 + 0.025 * Math.sin(t * 9)) * b; T.jaw = 14 * b; T.tail = 40 * Math.sin(t * 5) * b; T.flb += 10 * b; T.frb += 10 * b; } // head down, flanks heaving
     }
   },
-  // horns or claws: dip to one side, rip up and across; a second window comes back the other way
-  hook(e, T, A, t, paw) {
+  // Horns: dip to one side, rip up and across; a second window comes back the other way.
+  hook(e, T, A, t) {
     const s = e.side; let i = 0; while (i < A.act.length - 1 && t > A.act[i][1]) i++;
     const a = A.act[i], t0 = i ? A.act[i - 1][1] : 0, si = s * (i % 2 ? -1 : 1);
-    if (t < a[0]) { const u = up(t, t0, a[0]); T.hp = lerp(i ? -30 : 8, paw ? 0 : 36, u); T.hy = -si * lerp(i ? 40 : 0, 40, u); T.hr = -si * 12 * u; T.z = lerp(i ? 0.08 : 0, -0.07, u); T.y = -0.04 * u; T.blb = T.brb = 16 * u; T.jaw = paw ? 20 * u : 4; if (paw) { T.pitch = 14 * u; const k = si > 0 ? 'fl' : 'fr'; T[k] = lerp(0, 50, u); T[k + 'b'] = 70 * u; } }
-    else if (t <= a[1]) { const v = (t - a[0]) / (a[1] - a[0]); T.hp = paw ? lerp(0, 10, v) : lerp(36, -40, v); T.hy = si * lerp(-40, 46, v); T.hr = si * 22 * Math.sin(v * Math.PI); T.z = 0.1; T.pitch = (paw ? 14 : 0) + 7 * Math.sin(v * Math.PI); T.jaw = paw ? 26 : 16; if (paw) { const k = si > 0 ? 'fl' : 'fr'; T[k] = lerp(50, 20, v); T[k + 'b'] = lerp(70, 10, v); T.hy = -T.hy * 0.4; } }
-    else { const u = up(t, a[1], a[1] + 0.45); T.hp = lerp(paw ? 10 : -40, 8, u); T.hy = si * 46 * (1 - u) * (paw ? -0.4 : 1); T.z = 0.1 * (1 - u); T.jaw = 16 * (1 - u); T.pitch = (paw ? 10 : 0) * (1 - u); }
+    if (t < a[0]) { const u = up(t, t0, a[0]); T.hp = lerp(i ? -30 : 8, 36, u); T.hy = -si * lerp(i ? 40 : 0, 40, u); T.hr = -si * 12 * u; T.z = lerp(i ? 0.08 : 0, -0.07, u); T.y = -0.04 * u; T.blb = T.brb = 16 * u; T.jaw = 4; }
+    else if (t <= a[1]) { const v = (t - a[0]) / (a[1] - a[0]); T.hp = lerp(36, -40, v); T.hy = si * lerp(-40, 46, v); T.hr = si * 22 * Math.sin(v * Math.PI); T.z = 0.1; T.pitch = 7 * Math.sin(v * Math.PI); T.jaw = 16; }
+    else { const u = up(t, a[1], a[1] + 0.45); T.hp = lerp(-40, 8, u); T.hy = si * 46 * (1 - u); T.z = 0.1 * (1 - u); T.jaw = 16 * (1 - u); }
+  },
+  // A lion opens one shoulder wide of the mane before bringing the extended paw across its face.
+  swipe(e, T, A, t) {
+    for (let i = 0; i < A.act.length; i++) {
+      const [hit, end] = A.act[i], start = i ? A.act[i - 1][1] : 0;
+      const lift = up(t, start, hit - 0.14) * (1 - up(t, end, end + 0.24));
+      const swing = up(t, hit - 0.08, end);
+      const side = i % 2 ? -e.side : e.side, paw = side > 0 ? 'fl' : 'fr';
+      T[paw] = lift * (69 + 22 * Math.sin(swing * Math.PI));
+      T[paw + 'b'] = lift * lerp(34, 4, swing);
+      T[paw + 'Side'] = lift * side * lerp(68, -35, swing);
+      T.roll += lift * side * lerp(5, -4, swing);
+      T.pitch += lift * 5;
+      T.hy += lift * side * lerp(15, -20, swing);
+      T.z += lift * lerp(-0.055, 0.1, swing);
+      T.jaw += lift * 19;
+    }
   },
   // up on the hind legs, then the whole weight comes down
   rear(e, T, A, t, big) {
@@ -335,7 +352,7 @@ const POSE = {
     if (t > a[1]) T.tr = lerp(20, 70, o);
   },
 };
-const ATTACK_POSE = { charge: 'charge', again: 'charge', horns: 'hook', hook: 'hook', gore: 'hook', claws: 'hook', swipe: 'hook', stamp: 'rear', rear: 'rear', trample: 'rear', pounce: 'pounce', trunk: 'trunk', sweep: 'sweep' };
+const ATTACK_POSE = { charge: 'charge', again: 'charge', horns: 'hook', hook: 'hook', gore: 'hook', claws: 'swipe', swipe: 'swipe', stamp: 'rear', rear: 'rear', trample: 'rear', pounce: 'pounce', trunk: 'trunk', sweep: 'sweep' };
 
 export function quadAnimate(e, dt, speed) {
   const rig = e.rig, w = e.w, d = e.def, T = e.T, P = rig.P, S = rig.scale, time = w.time, t = e.t, pl = w.player, look = rig.look;
@@ -363,7 +380,7 @@ export function quadAnimate(e, dt, speed) {
     }
     case 'attack': {
       const A = e.cur, fn = POSE[ATTACK_POSE[A.id]];
-      if (fn) fn(e, T, A, t, A.paw || A.big);
+      if (fn) fn(e, T, A, t, A.big);
       const first = A.act.length ? A.act[0][0] : A.aoe ? A.aoe.t : A.leap ? A.leap[0] : A.charge ? A.charge[0] : 0; if (first && t < first) eye = 1 + 2.2 * sat(t / first);
       break;
     }
@@ -445,8 +462,16 @@ export function quadHits(e, dist, dy) {
     if (res === 'blocked' && d.bounce) { e.release(); e.setState('stagger', 0.05); e.cd = rand(0.6, 1.1); e.knock.addScaledVector(_d, -3); return; }
     if (res === 'hit' || res === 'dead') w.onPlayerHit(e, A);
   }
-  if (e.trail && A.act.length && !A.charge && t >= A.act[0][0] - 0.06 && t <= A.act[A.act.length - 1][1] + 0.08) {
-    if (A.paw) e.trail.push(e.rig.pawL, e.rig.pawR); else e.trail.push(e.rig.tuskL, e.rig.tuskR);
+  if (!e.trail || !A.act.length || A.charge) return;
+  if (A.paw) {
+    const stroke = A.act.findIndex(([start, end]) => t >= start - 0.06 && t <= end + 0.025);
+    if (stroke >= 0) {
+      const side = stroke % 2 ? -e.side : e.side, paw = side > 0 ? e.rig.rPawL : e.rig.rPawR;
+      paw.localToWorld(_a.set(0, 0.07, 0)); paw.localToWorld(_b.set(0, -0.01, 0.105));
+    }
+    e.trail.sample(_a, _b, stroke >= 0);
+  } else if (t >= A.act[0][0] - 0.06 && t <= A.act[A.act.length - 1][1] + 0.08) {
+    e.trail.push(e.rig.tuskL, e.rig.tuskR);
   }
 }
 

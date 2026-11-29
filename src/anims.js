@@ -214,9 +214,9 @@ export const EC = {
   archer: {
     stag: stag(B.archer), death: death(B.archer),
     shoot: clip([
-      { t: 0.3, e: 'out', hipYaw: -64, spYaw: -18, hdYaw: 80, lAz: 0, lEl: 2, lR: 0.97, sAz: 0, sEl: 90, rAz: -4, rEl: 6, rR: 0.98, bAz: 0, bEl: 0 },
-      { t: 0.5, e: 'io' },
-      { t: 1.05, e: 'out', rAz: -5, rEl: 18, rR: 0.52, spYaw: -22 },
+      { t: 0.15, e: 'out', hipYaw: -64, spYaw: -18, hdYaw: 80, lAz: 30, lEl: -32, lR: 0.72, sAz: 65, sEl: 90, rAz: -16, rEl: -24, rR: 0.95, bAz: 0, bEl: 0 },
+      { t: 0.52, e: 'io', lAz: 13, lEl: -13, lR: 0.88, sAz: 46, rAz: -4, rEl: 6, rR: 0.98 },
+      { t: 1.05, e: 'out', lAz: 0, lEl: 2, lR: 0.97, sAz: 16, rAz: -5, rEl: 18, rR: 0.52, spYaw: -22 },
       { t: 1.3, e: 'lin' },
       { t: 1.36, e: 'out', rAz: 20, rEl: 25, rR: 0.5 },
       R(1.8, B.archer),

@@ -7,6 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildBody, headGeometry, fistGeometry, footGeometry, pleatGeometry } from './body.js';
 import { dressDhumrakshaHead } from './dhumraksha-head.js';
 import { dressDhumraksha } from './dhumraksha-costume.js';
+import { ArcherBow } from './archer-bow.js';
 import { roadLook } from './road-cast.js';
 import { dressTrishiraHead, dressTrishira } from './trishira-costume.js';
 
@@ -469,10 +470,11 @@ export class Rig {
     this.wLen = this.weapon.userData.len; this.wBaseOff = this.weapon.userData.base;
     this.wShaftBaseOff = this.weapon.userData.shaftBase;
     if (K.claws) { const c2 = makeWeapon('claws', M); c2.rotation.x = Math.PI / 2; this.armL.hand.add(c2); }
-    if (K.shield) {
+    if (K.shield && K.shield !== 'bow') {
       this.shield = makeShield(K.shield, M);
-      if (K.shield === 'bow') { this.armL.hand.add(this.shield); }
-      else { this.shield.position.set(0, -armF * 0.62, 0.075); if (K.shield === 'tall') { this.shield.rotation.z = Math.PI / 2; this.shield.position.z = 0.09; } this.armL.fo.add(this.shield); }
+      this.shield.position.set(0, -armF * 0.62, 0.075);
+      if (K.shield === 'tall') { this.shield.rotation.z = Math.PI / 2; this.shield.position.z = 0.09; }
+      this.armL.fo.add(this.shield);
     }
     // gourd of tirtha, shown while drinking
     if (kindName === 'player') {
@@ -489,6 +491,10 @@ export class Rig {
     // Rigid parts only: the skin hangs off the root.
     if (K.look) visualRandom(() => mergeJointMeshes(body));
     else mergeJointMeshes(body);
+    if (K.shield === 'bow') {
+      this.archerBow = new ArcherBow(M);
+      this.armL.hand.add(this.archerBow);
+    }
   }
 
   _buildHead(K, M, head) {
@@ -554,7 +560,7 @@ export class Rig {
   setEyeGlow(k) { if (this.eyeMat) this.eyeMat.color.copy(this.eyeColor).multiplyScalar(k); }
 
   // Apply a pose. root.position / root.rotation.y must already be set.
-  apply(P) {
+  apply(P, bowAim = null, draw = 0, nocked = false) {
     const D = DEG, r = this, ws = r.scale;
     r.body.position.set(0, P.pivotY + P.bodyY, 0);
     r.body.rotation.set(P.bodyPitch * D, 0, P.bodyRoll * D);
@@ -568,26 +574,7 @@ export class Rig {
     r.body.getWorldQuaternion(qBody); r.chest.getWorldQuaternion(qChest); r.hips.getWorldQuaternion(qHips);
     const armLen = (r.armU + r.armF) * ws;
 
-    // ---- right arm + weapon ----
-    r.armR.up.getWorldPosition(vS);
-    sph(vDir, P.rAz, P.rEl, -1).applyQuaternion(qBody);
-    vT.copy(vS).addScaledVector(vDir, armLen * P.rR);
-    vPole.set(-0.55, -0.7, -0.45).applyQuaternion(qBody);
-    solve2(vS, vT, r.armU * ws, r.armF * ws, vPole, vE, vH);
-    r.armR.shoulderPos.copy(vS); r.armR.elbowPos.copy(vE);
     vHint.set(0, 0, 1).applyQuaternion(qBody);
-    boneQuat(qA, _d.subVectors(vE, vS), vHint);
-    r.armR.up.quaternion.copy(qInv.copy(qChest).invert()).multiply(qA);
-    vF.subVectors(vH, vE);
-    boneQuat(qB, vF, vHint);
-    r.armR.fo.quaternion.copy(qInv.copy(qA).invert()).multiply(qB);
-    sph(r.bladeDir, P.bAz, P.bEl, -1).applyQuaternion(qBody);
-    aimQuat(qC, r.bladeDir, vF.normalize().multiplyScalar(-1));
-    r.armR.hand.quaternion.copy(qInv.copy(qB).invert()).multiply(qC);
-    r.handR.copy(vH);
-    r.wBase.copy(vH).addScaledVector(r.bladeDir, r.wBaseOff * ws);
-    r.wTip.copy(vH).addScaledVector(r.bladeDir, r.wLen * ws);
-    if (r.wShaftBaseOff != null) r.wShaftBase.copy(vH).addScaledVector(r.bladeDir, r.wShaftBaseOff * ws);
 
     // ---- left arm + shield ----
     r.armL.up.getWorldPosition(vS);
@@ -604,6 +591,45 @@ export class Rig {
     r.armL.fo.quaternion.copy(qInv.copy(qA).invert()).multiply(qB);
     r.handL.copy(vH);
     r.lTip.copy(vH).addScaledVector(vF.normalize(), 0.3 * ws);
+
+    if (r.archerBow) {
+      // Cant the stave across the silhouette as the bow arm rises.
+      const lift = clamp((P.lEl + 50) / 52, 0, 1);
+      vDir.set(0, -0.45, 1).applyQuaternion(qBody).normalize();
+      if (bowAim) vDir.lerp(bowAim, lift).normalize();
+      _p.set(Math.sin(P.sAz * D), Math.cos(P.sAz * D), 0).applyQuaternion(qBody);
+      aimQuat(qC, vDir, _p);
+      r.archerBow.quaternion.copy(qInv.copy(qB).invert()).multiply(qC);
+    }
+
+    // ---- right arm + weapon ----
+    r.armR.up.getWorldPosition(vS);
+    sph(vDir, P.rAz, P.rEl, -1).applyQuaternion(qBody);
+    vT.copy(vS).addScaledVector(vDir, armLen * P.rR);
+    vPole.set(-0.55, -0.7, -0.45).applyQuaternion(qBody);
+    if (draw > 0) {
+      // Bring the drawing fingers onto the sight line while the elbow opens away from the ribs.
+      const depth = clamp(_d.subVectors(r.handL, vT).dot(bowAim), 0.19 * ws, 0.79 * ws);
+      _p.copy(r.handL).addScaledVector(bowAim, -depth); _p.y += 0.05;
+      vT.lerp(_p, draw);
+      vPole.lerp(_p.set(-0.9, 0.45, -0.8).applyQuaternion(qBody), draw);
+    }
+    solve2(vS, vT, r.armU * ws, r.armF * ws, vPole, vE, vH);
+    r.armR.shoulderPos.copy(vS); r.armR.elbowPos.copy(vE);
+    boneQuat(qA, _d.subVectors(vE, vS), vHint);
+    r.armR.up.quaternion.copy(qInv.copy(qChest).invert()).multiply(qA);
+    vF.subVectors(vH, vE);
+    boneQuat(qB, vF, vHint);
+    r.armR.fo.quaternion.copy(qInv.copy(qA).invert()).multiply(qB);
+    sph(r.bladeDir, P.bAz, P.bEl, -1).applyQuaternion(qBody);
+    aimQuat(qC, r.bladeDir, vF.normalize().multiplyScalar(-1));
+    r.armR.hand.quaternion.copy(qInv.copy(qB).invert()).multiply(qC);
+    r.handR.copy(vH);
+    r.wBase.copy(vH).addScaledVector(r.bladeDir, r.wBaseOff * ws);
+    r.wTip.copy(vH).addScaledVector(r.bladeDir, r.wLen * ws);
+    if (r.wShaftBaseOff != null) r.wShaftBase.copy(vH).addScaledVector(r.bladeDir, r.wShaftBaseOff * ws);
+
+    if (r.archerBow) r.archerBow.setNock(nocked ? r.handR : null, draw);
 
     // ---- legs ----
     const leg = (lg, fx, fy, fz, side) => {

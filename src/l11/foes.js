@@ -28,17 +28,22 @@ const b = EB.aruna = POSE(Object.assign({}, EB.boss, { rAz: 50, rEl: -50, rR: 0.
     const s = i % 2 ? 1 : -1;
     run.push({ t, e: 'io', hipY: -0.22 + (i % 2) * 0.05, spPitch: 32, hdPitch: -12, hipYaw: 0, spYaw: s * 8, fLz: s > 0 ? 0.62 : -0.5, fRz: s > 0 ? -0.5 : 0.62, fLy: s > 0 ? 0 : 0.28, fRy: s > 0 ? 0.28 : 0, fLx: 0.24, fRx: -0.24, lAz: 30 + s * 30, lEl: -30 + s * 20, lR: 0.8 });
   }
+  // The first run has two scraping steps. On the return he plants once, then takes the same strides.
+  const rush = (again) => {
+    const launch = again ? 0.6 : 0.98, advance = 0.98 - launch;
+    return clip([
+      { t: again ? 0.22 : 0.45, e: 'out', hipY: -0.38, hipYaw: 0, spYaw: 0, hdYaw: 0, spPitch: 36, hdPitch: -30, hipZ: -0.1, rAz: 104, rEl: -24, rR: 0.86, bAz: 170, bEl: -12, lAz: 8, lEl: -22, lR: 0.78, sAz: 60, fLz: 0.36, fRz: -0.4, fLx: 0.27, fRx: -0.27 },
+      { t: again ? 0.36 : 0.62, e: 'io', fRz: -0.18, fRy: 0.18 },
+      ...(again ? [] : [{ t: 0.72, e: 'in', fRz: -0.46, fRy: 0 }, { t: 0.82, e: 'io', fRz: -0.2, fRy: 0.16 }]),
+      { t: launch - 0.06, e: 'in', hipY: -0.44, spPitch: 40, fRz: -0.44, fRy: 0 },
+      ...run.map(k => ({ ...k, t: k.t - advance })),
+      { t: 2.36 - advance, e: 'out', hipY: -0.32, spPitch: 6, hdPitch: 6, fLz: 0.5, fRz: -0.36, fLy: 0, fRy: 0, lAz: 40, lEl: -40 },
+      { t: 2.7 - advance, e: 'io', spPitch: 2 },
+      R(again ? 2.75 : 3.0, b),
+    ], { base: b });
+  };
   EC.aruna = Object.assign({}, EC.boss, {
-    // head down, the mace drawn back, one foot pawing: then he runs, and he does not stop until something stops him
-    rush: clip([
-      { t: 0.45, e: 'out', hipY: -0.38, hipYaw: 0, spYaw: 0, hdYaw: 0, spPitch: 36, hdPitch: -30, hipZ: -0.1, rAz: 104, rEl: -24, rR: 0.86, bAz: 170, bEl: -12, lAz: 8, lEl: -22, lR: 0.78, sAz: 60, fLz: 0.36, fRz: -0.4, fLx: 0.27, fRx: -0.27 },
-      { t: 0.62, e: 'io', fRz: -0.18, fRy: 0.18 }, { t: 0.72, e: 'in', fRz: -0.46, fRy: 0 }, { t: 0.82, e: 'io', fRz: -0.2, fRy: 0.16 },
-      { t: 0.92, e: 'in', hipY: -0.44, spPitch: 40, fRz: -0.44, fRy: 0 },
-      ...run,
-      { t: 2.36, e: 'out', hipY: -0.32, spPitch: 6, hdPitch: 6, fLz: 0.5, fRz: -0.36, fLy: 0, fRy: 0, lAz: 40, lEl: -40 },
-      { t: 2.7, e: 'io', spPitch: 2 },
-      R(3.0, b),
-    ], { base: b }),
+    rush: rush(false), rush2: rush(true),
     // three blows that do not stop: across, back, and the mace brought down over the head
     chain: clip([
       { t: 0.35, e: 'out', hipYaw: -36, spYaw: -50, hdYaw: 80, hipY: -0.17, rAz: 120, rEl: 10, rR: 0.85, bAz: 170, bEl: 12, lAz: -10, lEl: -10, lR: 0.6 },
@@ -71,9 +76,8 @@ EDEF.aruna = {
     { id: 'chain', dur: 3.2, act: [[0.72, 0.9], [1.3, 1.48], [2.17, 2.3]], dmg: 48, stam: 46, range: 5.0, track: 0.5, track2: [0.95, 1.12], track3: [1.5, 1.85], lunge: [[0.68, 0.86, 1.8], [1.28, 1.44, 1.6], [2.14, 2.28, 1.4]], aoe: { t: 2.29, r: 2.4, dmg: 30, stam: 40, at: 'tip', kb: 6 }, cd: [1.3, 1.8], w: 0.95, kb: 6.5 },
   ],
   // in the second half a run that missed turns on its heel and goes again
-  again: { id: 'rush', dur: 2.75, act: [[0.6, 1.74]], body: [1.25, 0.95], dmg: 112, stam: 90, range: 26, track: 0.58, charge: [0.6, 1.74, 13.5], steer: 0.45, over: 4.5, cd: [0.7, 1.2], w: 0, kb: 9, heavyHit: true, unblockable: true },
+  again: { id: 'rush', clip: 'rush2', dur: 2.75, act: [[0.6, 1.74]], body: [1.25, 0.95], dmg: 112, stam: 90, range: 26, track: 0.58, charge: [0.6, 1.74, 13.5], steer: 0.45, over: 4.5, cd: [0.7, 1.2], w: 0, kb: 9, heavyHit: true, unblockable: true },
 };
-EC.aruna.rush2 = EC.aruna.rush;
 
 // ---------------- the swarm: points, one cloud per hive ----------------
 const PER = 190;
