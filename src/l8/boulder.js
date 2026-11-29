@@ -76,7 +76,7 @@ function tick(world, dt) {
   T.vy -= 24 * dt; T.y += T.vy * dt;
   if (T.y <= gy) { // on the ground: it follows the slope, and lands hard where the ground dropped away under it
     const hard = -fall * T.v - T.vy;
-    if (hard > 2.5) { world.fx.dust(_p.set(m.x, gy - R, m.z), 14, 2.2); world.audio.slam(1 + near * 2); world.shake(0.5 * near * near); }
+    if (hard > 2.5) { world.fx.dust(_p.set(m.x, gy - R, m.z), 14, 2.2); world.audio.slam(2, near * near); world.shake(0.5 * near * near); }
     T.y = gy; T.vy = Math.min(0, -fall * T.v);
   }
   m.set(lerp(a.x, b.x, u), T.y, lerp(a.z, b.z, u));
@@ -87,7 +87,7 @@ function tick(world, dt) {
 
   if (T.s >= T.len) { // the gorge floor: it breaks
     T.state = 'gone'; T.mesh.visible = false;
-    world.fx.dust(_p.set(m.x, T.y - R * 0.5, m.z), 30, 3.2); world.audio.slam(1 + near * 2); world.shake(0.5 * near * near);
+    world.fx.dust(_p.set(m.x, T.y - R * 0.5, m.z), 30, 3.2); world.audio.slam(3, near * near); world.shake(0.5 * near * near);
     return;
   }
   // whatever stands in its way
@@ -95,12 +95,12 @@ function tick(world, dt) {
   _d.copy(T.dir);
   if (!T.struck.has(p) && under(p, 0.3)) {
     const res = p.takeHit({ dmg: DMG, heavy: true, unblockable: true, dir: _d, kb: 9, from: BOULDER });
-    if (res !== 'dodged' && res !== 'none') T.struck.add(p); // a roll's grace carries a player through it only if it lasts
+    if (res !== 'dodged' && res !== 'none') { T.struck.add(p); if (world.botRun) world.botRun.lastThreat = 'boulder'; } // a roll's grace carries a player through it only if it lasts
   }
   for (const e of world.enemies) {
     if (e.dead || e.gone || !e.active || e.def.boss || T.struck.has(e) || !under(e, e.radius * 0.5)) continue;
     T.struck.add(e);
-    const h = { dmg: 900, poise: 999, dir: _d, kb: 8, heavy: true, point: _p.copy(e.pos).setY(e.pos.y + 1) };
+    const h = { dmg: 900, poise: 999, dir: _d, kb: 8, heavy: true, point: _p.copy(e.pos).setY(e.pos.y + 1), by: 'boulder' }; // by: not a swing of the player's (record.js)
     if (e.takeHit(h) === 'blocked') e.takeHit(h); // a raised shield breaks on it, and then its bearer
   }
 }
@@ -113,8 +113,7 @@ export function trapBot(bot) {
   if (T.state !== 'roll' || T.struck.has(p) || p.state !== 'move') return false;
   const dx = p.pos.x - m.x, dz = p.pos.z - m.z, d = Math.hypot(dx, dz);
   if (d > 12 || dx * T.dir.x + dz * T.dir.z < 0 || Math.abs(dx * T.dir.z - dz * T.dir.x) > R + 0.5 || Math.abs(p.pos.y - (T.y - R)) > 1.6) return false; // it has passed, or we stand out of its way
-  if (T.plan == null) { T.plan = Math.random() < bot.S.dodge; T.lead = 0.14 + (Math.random() + Math.random() - 1) * bot.S.jitter * 1.6; }
-  bot.lastThreat = 'boulder';
+  if (T.plan == null) { T.plan = Math.random() < (bot.S.fieldDodge ?? bot.S.dodge); T.lead = 0.14 + (Math.random() + Math.random() - 1) * bot.S.jitter * 1.6; }
   if (!T.plan || (d - R - p.radius) / T.v > T.lead || p.stam <= 5) return false;
   bot.move(-T.dir.x, -T.dir.z); bot.v.press.push('dodge'); T.plan = false; bot.m.rolls++;
   return true;

@@ -58,7 +58,7 @@ export class Recorder {
       return r;
     };
     E.forEach((e, i) => {
-      const et = e.takeHit.bind(e); e.takeHit = (h) => { const hp0 = e.hp, r = et(h); if (r !== 'none') ev('hit', { i, res: r, dmg: Math.round(hp0 - e.hp), hp: Math.round(e.hp), a: p.atkName }); return r; };
+      const et = e.takeHit.bind(e); e.takeHit = (h) => { const hp0 = e.hp, r = et(h); if (r !== 'none') ev('hit', Object.assign({ i, res: r, dmg: Math.round(hp0 - e.hp), hp: Math.round(e.hp) }, h.by ? { by: h.by } : { a: p.atkName })); return r; };
       const es = e.startAttack.bind(e); e.startAttack = (A, dist) => { es(A, dist); ev('foe', { i, atk: A.id, d: r1(dist) }); };
     });
     const wrap = (name, fn) => { if (w[name]) { const o = w[name].bind(w); w[name] = (...a) => { fn(...a); return o(...a); }; } };

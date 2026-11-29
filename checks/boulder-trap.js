@@ -21,7 +21,9 @@ again(); press();
 let rolled = false; run(() => { if (!rolled && p.pos.z - T.mesh.position.z < 2.6) { rolled = true; p.startRoll(0, -1); } });
 if (p.hp !== p.maxHp) throw Error('A timed roll did not carry the player through');
 
-// It kills a foe in its way, shield or no.
-again(); sentinel.reset(); sentinel.pos.set(11.8, p.pos.y, -68); press(); g.tp(15.5, -58.2, Math.PI); run();
-if (!sentinel.dead) throw Error('The sentinel on the ledge outlived the boulder');
+// It kills a foe in its way: a raised shield breaks on it first.
+again(); sentinel.reset(); sentinel.pos.set(11.8, p.pos.y, -68); press(); g.tp(15.5, -58.2, Math.PI);
+const got = [], take = sentinel.takeHit.bind(sentinel); sentinel.takeHit = (h) => { const r = take(h); got.push(r); return r; };
+run(() => { if (!sentinel.dead) sentinel.yaw = Math.PI; }); // it faces the boulder
+if (got.join() !== 'blocked,killed') throw Error(`The boulder should break the sentinel's raised shield, then kill it: ${got}`);
 return 'The slab releases the boulder: one blow to a player in its way, none in a veranda or through a timed roll, and it kills the sentinel.';
