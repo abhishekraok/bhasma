@@ -12,13 +12,12 @@ story, your level's row, and seven rules that bind every level.
 | Read-only | Everything else. Other levels are being built in this same folder at the same time. |
 
 These rules were written for agents building several levels at once in the owner's checkout. In a clone of your
-own, the git, npm and folder rules below do not apply; the rest does.
+own, the git and npm rules below do not apply; the rest does.
 
 - If the engine lacks something, do it inside your folder: subclass, override a method, use a hook, copy a helper
   and change the copy. If that is truly impossible, do without it and say so in your report.
 - Never run: a git command that changes anything (add, commit, stash, checkout, reset, clean), `npm install`,
   `npm run build` (it publishes to the owner's play server), a dev server, or a kill-by-name (`pkill`, `taskkill /IM`).
-- Never open `D:\Codex\CinderStep` or `D:\Codex\last-lamp`.
 - Write files with the Write and Edit tools, not shell heredocs: Kannada text and backticks break them.
 - Everything is procedural: geometry, textures, animation, sound. No downloaded assets, no new dependencies.
 
