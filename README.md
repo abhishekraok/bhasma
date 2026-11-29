@@ -34,6 +34,11 @@ change: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## The levels
 
+![Six of the thirteen places: a grass ridge above the cloud, a camp of tents at dusk, a red gateway on a lake, a forest in
+orange haze, a river in mist, and a bamboo bridge in monsoon rain](docs/img/places.jpg)
+
+*Kodachadri · the War Camp · Badami · Banashankari · Hampi · Kateel*
+
 Three acts: the coast (levels 1 to 3), Mahiṣa (4 to 7) and the twin kings (8 to 13). Each line is the place, then its
 boss.
 
