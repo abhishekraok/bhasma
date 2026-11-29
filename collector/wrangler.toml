@@ -9,4 +9,4 @@ ORIGINS = "https://abhishekraok.github.io"   # the pages that may post; comma-se
 
 [[kv_namespaces]]
 binding = "DATA"
-id = "set-me"   # from `npx wrangler kv namespace create DATA`
+id = "a6f1a4425d174a97aa6436e1b655d71b"   # the namespace `npx wrangler kv namespace create DATA` made
