@@ -132,6 +132,9 @@ Hooks (all optional, in the entry's `hooks`, each called with `world` first): `i
 built), `tick(dt)`, `bossWake`, `bossPhase`, `bossSlain`, `enemyDeath(e)`, `playerDeath`, `respawn`, `rest(shrine)`,
 `kindle(shrine)`, `reset` (after foes are put back at a rest or a death).
 
+A trap or other moving part of the level is built in the world file and run from `tick` and `reset`: level 8's
+rolling boulder (`src/l8/boulder.js`) is the model, with its bot handling and its check in `checks/`.
+
 ## Numbers
 
 What the player has on arriving. Every test run starts from this table. A player who walks on from the level before

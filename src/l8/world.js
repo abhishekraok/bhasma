@@ -10,6 +10,7 @@ import { Reflector } from 'three/addons/objects/Reflector.js';
 import { Level, Batch, M4 } from '../level.js';
 import { moonTexture } from '../tex.js';
 import { rng, fbm, noise2, lerp, sat, smooth, clamp } from '../util.js';
+import { buildTrap } from './boulder.js';
 
 const V3 = THREE.Vector3;
 export const ARENA8 = { x: 0, z: -153, r: 14, y: 4.4 };
@@ -321,6 +322,7 @@ export class Level8 extends Level {
       rail([[11.2, -50], [11.6, -60], [11.7, -71], [11.4, -84]], 1.65, -1, -50, -84);
       rail([[11.4, -84], [10.8, -90], [9.6, -97]], 1.65, -1, -84, -94.6);
     }
+    buildTrap(this, { B, box, wall, mats }); // the boulder on its ramp at the head of the stair down, and the slab that lets it go
     veranda(VER[0], [-57.2, -59.2]);
     veranda(VER[1], [-72.8, -75.3, -77.7, -80.2]);
     { // the great veranda: the fire in the hall, two more pillars inside
@@ -329,7 +331,7 @@ export class Level8 extends Level {
       this._pickup(EAST + 3.0, LEDGE, -58.2, 'bead');
       for (const z of [-71.2, -81.8]) torch(EAST + 1.2, z, true, { y: LEDGE, h: 1.8, intensity: 16, dist: 12 });
     }
-    torch(12.8, -46.2); torch(13.55, -65.6); torch(13.2, -88.6);
+    torch(12.8, -46.2); torch(13.55, -65.6); torch(11.6, -88.0, true, { y: LEDGE + 1.9, h: 1.5, collide: false }); // the last stands on the ramp's kerb, beside the boulder
 
     // ================= D. The lake =================
     { // the south bund: a wall across the gorge, a parapet, and a spout where the lake runs out into the stream

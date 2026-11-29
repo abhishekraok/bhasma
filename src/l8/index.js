@@ -1,5 +1,6 @@
 // Level 8, Badami: the red gorge, the cliff shrines, the green lake, and Caṇḍa and Muṇḍa at its head. Act three begins.
 import { Level8 } from './world.js';
+import { trapHooks, trapBot } from './boulder.js';
 import './foes.js'; // registers Muṇḍa (the boss body) and Caṇḍa (his partner, a kind of this pack's own)
 
 const toS = 0, toN = Math.PI, toXp = Math.PI / 2, toXn = -Math.PI / 2;
@@ -22,7 +23,7 @@ export default {
     { k: 'preta', x: 16.2, z: -59.8, yaw: toXp, idle: 'kneel', aggroR: 3.2 },         // in the small veranda, by the bead
     { k: 'sentinel', x: 11.8, z: -67.6, yaw: toS, group: 2, aggroR: 7.5 },
     { k: 'pishacha', x: 12.4, z: -69.6, yaw: toS, group: 2, aggroR: 6.5 },
-    { k: 'preta', x: 10.9, z: -90.0, yaw: toS, aggroR: 6 },
+    { k: 'preta', x: 10.4, z: -90.0, yaw: toS, aggroR: 6 },                          // on the stair down, beside the boulder's ramp
     // the lake: the ghat, the causeway, the island; the north ghat, where the last fire is, is left empty
     { k: 'preta', x: 4.4, z: -97.4, yaw: toS, group: 3, aggroR: 7 },
     { k: 'shula', x: -2.4, z: -98.2, yaw: toXp, group: 3, aggroR: 7 },
@@ -61,13 +62,15 @@ export default {
     { go: [-1.0, -19.5] }, { go: [1.4, -27.6] }, { go: [6.6, -33.0] }, { go: [9.3, -38.4] }, { go: [10.6, -44] }, { go: [11.2, -50] },
     { go: [11.4, -56.8] }, { go: [13.6, -58.2], explore: true }, { go: [16.0, -58.2], explore: true }, { use: 'pickup', explore: true }, { go: [12.6, -58.4], explore: true },
     { go: [11.6, -64] }, { go: [11.8, -71] }, { go: [12.8, -76.4] }, { go: [15.2, -76.5] }, { use: 'shrine' }, { use: 'rest', cp: 'veranda' },
-    { go: [12.2, -76.5] }, { go: [11.5, -83] }, { go: [10.8, -90] }, { go: [9.6, -96.5] }, { go: [4.0, -97.4] }, { go: [1.5, -99.2] },
+    { go: [12.2, -76.5] }, { go: [10.8, -83] }, { go: [10.4, -90] }, { go: [9.6, -96.5] }, { go: [4.0, -97.4] }, { go: [1.5, -99.2] },
     { go: [1.5, -106] }, { go: [1.5, -112] }, { go: [1.5, -119] }, { go: [1.5, -126] }, { go: [1.5, -132] }, { go: [-3.2, -133.4] }, { use: 'shrine' }, { use: 'rest', cp: 'ghat' },
     { go: [0, -134] }, { go: [0, -139.6] }, { boss: true },
   ],
+  hooks: trapHooks, // the boulder on the ledge (boulder.js)
   // The stock bot fights whichever of the pair is nearest, which is nearly always Caṇḍa. For testing the other order
   // only: a script sets world.__focus8 = 'munda' and the bot goes after Muṇḍa while both stand.
   bot: {
+    tick: trapBot, // and rolls through the boulder
     fight(bot, e, dt) {
       const f = bot.w.__focus8; if (!f || bot._f8) return false;
       const t = bot.w.enemies.find((x) => x.kind === f && !x.dead && x.awake);
