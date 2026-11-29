@@ -1,7 +1,11 @@
 {
   "name": "bhasma",
+  "description": "A souls-like set in ancient Karnataka: thirteen levels, everything procedural (three.js)",
   "private": true,
   "version": "0.1.0",
+  "license": "MIT",
+  "homepage": "https://abhishekraok.github.io/bhasma/",
+  "repository": "github:abhishekraok/bhasma",
   "type": "module",
   "scripts": {
     "start": "vite preview --port 5191 --strictPort --open",

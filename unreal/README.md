@@ -32,7 +32,7 @@ Beating a level's boss leads on to the next. `-Level 2` opens the menu on the se
 powershell -ExecutionPolicy Bypass -File unreal\build.ps1 -Package
 ```
 
-Needs Unreal 5.8 at `I:\Epic\UE_5.8`, the Visual Studio C++ build tools, Node, `uv`, and `npm install` done.
+Needs Unreal 5.8 (the scripts look in `I:\Epic\UE_5.8`; pass `-Engine <path>` for another place), the Visual Studio C++ build tools, Node, `uv`, and `npm install` done.
 Steps, each judged by the file it writes: export is current, data and fonts into `Bhasma/Content/Bhasma`,
 simulation checks, editor module, meshes and materials by editor Python, package.
 `-SkipContent` reuses imported meshes; `-SkipChecks` skips the simulation checks. One Unreal job at a time.
