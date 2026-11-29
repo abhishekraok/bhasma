@@ -34,46 +34,22 @@ change: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## The levels
 
-Every level ends in a boss. This list names all thirteen and says how each fight works: skip it to meet them in play.
+Three acts: the coast (levels 1 to 3), Mahiṣa (4 to 7) and the twin kings (8 to 13). Each line is the place, then its
+boss.
 
-**Act one: the coast**
-
-1. **The Sunken Kalyani.** You wake on a cremation ground by the sea, kindle homa fires as checkpoints, fight up
-   a banyan path past the serpent stones and through a ruined laterite temple forecourt, descend a kalyani
-   (stepped temple tank) and face Dhūmrākṣa, the Smoke-Eyed, a rakshasa in a Yakshagana demon-king's crown.
-2. **Kroda's Hill.** Across flooded paddy fields on their bunds, through a guthu manor built round a court open to
-   the sky, up the hill stair under archers, to the sage's penance ground and Triśiras, the Three-Headed: a
-   trident's reach, three thrusts for three heads, and bolts out of a clear sky once he is half dead.
-3. **The God's Forest.** Up a ghat trail through Western Ghats rainforest, past a hunters' shelf, across a pool
-   under a waterfall, to a spirit grove with its boar stone, and into the wallow where the grove's keeper sleeps:
-   Bhūdāra, the Earth-Render, a boar the size of a hut with Khara's ash burning in its hide. It cannot stop once
-   it runs; make it run into the trees. Wild boars on the trail teach the same lesson at a smaller size.
-
-**Act two: Mahiṣa**
-
-4. **Kodachadri.** The bare peak above the forest: wind-bent gold grass, a narrow spine over a sea of cloud, an
-   iron pillar against the moon. Kamhāsura, the Mute, makes no sound at all; you read the ash lines on his body.
-5. **Yana.** Black limestone spires, a cave, a bowl of ash between two crags. Bhasmāsura's touch burns anything
-   to ash. Roll into it, and his hand comes down on his own head.
-6. **The War Camp.** Mahiṣa's host camped on the plateau's rim, tents to the horizon. Two generals on one bar:
-   Cikṣura with the bow, then sword and shield, and after him Cāmara on a war elephant that cannot turn once it runs.
-7. **Chamundi Hill.** A thousand steps up a granite hill, past a stone bull at rest. Mahiṣāsura has five bodies
-   in one fight: buffalo, lion, the king himself, elephant, and the buffalo again.
-
-**Act three: the twin kings**
-
-8. **Badami.** A gorge of red sandstone round a jade lake. Caṇḍa and Muṇḍa fight together and take turns pressing;
-   when one falls the other takes up his rage, and which falls first is yours to choose.
-9. **Banashankari.** A forest a hundred years without rain, where a fire gives back little tirtha and water has to
-   be found. Durgama holds the rain; when he falls, it comes.
-10. **Hampi.** Boulder hills on the Tungabhadra. Every drop of Raktabīja's blood that reaches rock grows another of
-    him, and blood that falls in water grows nothing: fight him in the river.
-11. **Kateel.** Back on the coast in the monsoon, across a river in spate on bamboo bridges. Nothing on two legs or
-    four can kill Aruṇa. Bees have six: lead him into the hives round his rock.
-12. **The Fort.** Gate inside gate under a storm that never leaves it. Niśumbha, the younger king, is struck down,
-    and gets up.
-13. **The Summit.** Out of the cloud and along a knife ridge while the east lightens. Śumbha goes through his
-    weapons one after another, then the summit tears loose and rises. When he falls, the sun comes up.
+1. **The Sunken Kalyani.** A cremation ground by the sea and a stepped temple tank; Dhūmrākṣa, the Smoke-Eyed.
+2. **Kroda's Hill.** Paddy fields, a manor and a hill stair; Triśiras, the Three-Headed, with a thrust for each head.
+3. **The God's Forest.** Ghat rainforest and a spirit grove; Bhūdāra, a boar that cannot stop once it runs.
+4. **Kodachadri.** A bare grass peak over a sea of cloud; Kamhāsura, the Mute, who makes no sound at all.
+5. **Yana.** Black limestone spires; Bhasmāsura, whose touch burns anything to ash, his own head included.
+6. **The War Camp.** Mahiṣa's host on the plateau's rim; two generals, Cikṣura and then Cāmara on a war elephant.
+7. **Chamundi Hill.** A thousand steps up a granite hill; Mahiṣāsura, five bodies in one fight.
+8. **Badami.** A red sandstone gorge round a jade lake; Caṇḍa and Muṇḍa together, and you choose which falls first.
+9. **Banashankari.** A forest a hundred years without rain, where healing is scarce; Durgama, who holds the rain.
+10. **Hampi.** Boulder hills on the Tungabhadra; Raktabīja, whose every drop of blood on rock grows another of him.
+11. **Kateel.** A river in spate on the monsoon coast; Aruṇa, whom nothing on two legs or four can kill.
+12. **The Fort.** Gate inside gate under a storm; Niśumbha, the younger king, who is struck down and gets up.
+13. **The Summit.** A knife ridge above the cloud at first light; Śumbha, and the last duel.
 
 The first act's frame is the sthala purana of Shankaranarayana: the sage Kroda's penance while the demons Khara and
 Ratta held the land. Its bosses are of Khara's host; Khara and Ratta themselves are left for Shankara and Narayana.
