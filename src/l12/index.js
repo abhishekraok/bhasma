@@ -2,6 +2,7 @@
 // kings' guard and Niśumbha.
 import { Level12, PERCHES } from './world.js';
 import './foes.js';
+import { spikeHooks, spikeBot } from './trap.js';
 import { clamp } from '../util.js';
 
 const toS = 0, toN = Math.PI, toXp = Math.PI / 2, toXn = -Math.PI / 2;
@@ -30,17 +31,52 @@ function armTrap(w) {
   if (S.ever) for (const e of w.enemies) if (e.spawn.ambush && !e.spawn.perch) e.spawn.aggroR = 7;
 }
 
+// How the playtest bot fights the captain: as a player has to. It waits in front of him and never swings at the shield;
+// when his blow comes it may turn it with its own shield (how often, and how well timed, goes with its skill) and then
+// answers. A blow it does not try to turn it rolls from, blocks or takes, as the stock bot decided.
+const captain = (w) => w.enemies.find((e) => e.kind === 'nayaka' && !e.dead && e.active && e.aggro);
+function captainTick(bot) {
+  const w = bot.w, p = w.player, c = captain(w), S = bot.S;
+  if (!c || p.dead) return false;
+  if (p.canRiposte) { bot.v.press.push('light'); bot.stop(); return true; }
+  if (c.state !== 'attack' || !bot.plan) return false;
+  let s = null; for (const a of c.cur.act) if ((a[0] - c.t) / c.ts > -0.02 && (s == null || a[0] < s)) s = a[0]; // his next blow
+  if (s == null || bot.planKey !== c.atkSeq + ':' + s + ':' + c.spawn.x) return false; // the stock bot has not looked at it yet
+  if (!bot.plan.seen) { // one decision a blow: turn it, or leave the stock bot's own answer standing
+    bot.plan.seen = true;
+    const chance = S.parry ?? 0.8 * (S.fieldDodge != null ? S.block : S.dodge);
+    if (!bot.plan.fired && p.stam > 20 && Math.random() < chance) bot.plan = { kind: 'parry', seen: true, lead: 0.16 + (Math.random() + Math.random() - 1) * S.jitter * 1.6 };
+  }
+  if (bot.plan.kind !== 'parry' || bot.plan.fired || p.state !== 'move' || (s - c.t) / c.ts > bot.plan.lead) return false;
+  w.lock = c; bot.stop(); bot.v.press.push('parry'); bot.plan.fired = true; bot.m.parries = (bot.m.parries || 0) + 1;
+  return true;
+}
+function captainFight(bot, e, dt) {
+  if (e.kind !== 'nayaka') return false;
+  const w = bot.w, p = w.player, S = bot.S, st = e.state;
+  if (st === 'broken' || st === 'stagger' || st === 'parried') return false; // open: cut him as any other
+  w.lock = e;
+  const dx = e.pos.x - p.pos.x, dz = e.pos.z - p.pos.z, d = Math.hypot(dx, dz) || 1;
+  if (p.state === 'heal') { bot.move(-dx, -dz, 0.8); return true; }
+  if (p.hp < p.maxHp * S.healAt && p.soma > 0 && p.state === 'move' && st !== 'attack' && d > 3.4) { bot.v.press.push('heal'); bot.move(-dx, -dz, 0.6); return true; }
+  const want = p.hp < p.maxHp * S.healAt && p.soma > 0 ? 5 : e.radius + 2.3; // in front of him, where his blow can be met; further off to drink
+  if (d < want - 0.4) bot.move(-dx, -dz, 0.7); else if (d > want + 0.6) bot.move(dx, dz, 0.9); else bot.stop();
+  return true;
+}
+
 export default {
   kn: 'ಕೋಟೆ', name: 'The Fort',
   lore: `Kateel's river is far below you now. On the last ridge of the Ghats the twin kings keep their fort: gate inside gate, wall above wall, and a storm that never leaves it. Niśumbha, the younger, holds its door for his brother.<br>Climb to the keep. A king does not always fall the first time.`,
   Level: Level12,
   spawns: [
-    // the causeway: one of the guard holds it; an archer on the bastion watches the turn
-    { k: 'bhata', x: 0.4, z: -9.6, yaw: toS, aggroR: 8 },
-    { k: 'dhanvi', x: P.barb.x, z: P.barb.z, yaw: P.barb.yaw, perch: true, sight: [-3, 3, -23.2, -15], leash: 99 }, // the causeway's last stretch: inside the bent way the bastion cannot bear on you
+    // the causeway: the captain of the gate holds it, and his shield does not come down (foes.js, nayaka): the one foe
+    // here to parry rather than to cut at. He is fought alone (the owner's rule): he does not follow far from his post,
+    // and the three marked `wait` stay out of it while he lives (hooks.tick)
+    { k: 'nayaka', x: 0.4, z: -9.6, yaw: toS, aggroR: 8, leash: 10 },
+    { k: 'dhanvi', x: P.barb.x, z: P.barb.z, yaw: P.barb.yaw, perch: true, sight: [-3, 3, -23.2, -15], leash: 99, wait: true }, // the causeway's last stretch: inside the bent way the bastion cannot bear on you
     // the bent way: a shield and a spear behind it, at the mouth of the gate
-    { k: 'bhata', x: -5.6, z: -25.4, yaw: toXp, group: 1, aggroR: 7.5 },
-    { k: 'shula', x: -8.6, z: -26.4, yaw: toXp, group: 1, aggroR: 6.5 },
+    { k: 'bhata', x: -5.6, z: -25.4, yaw: toXp, group: 1, aggroR: 7.5, wait: true },
+    { k: 'shula', x: -8.6, z: -26.4, yaw: toXp, group: 1, aggroR: 6.5, wait: true },
     // the gate court: the guardrooms, the second gate, and the wall-walk over it
     { k: 'bhata', x: -16.7, z: -42.0, yaw: toXp, group: 2, aggroR: 0, ambush: true },
     { k: 'bhata', x: -1.3, z: -43.0, yaw: toXn, group: 2, aggroR: 0, ambush: true },
@@ -67,8 +103,9 @@ export default {
   ],
   hints: [
     { x: 0, z: 4, r: 4.2, t: `At a homa fire, press {interact} to kindle or rest.<br>Above you is the twin kings' last wall. The storm over it is theirs too.` },
-    { x: 0, z: -5, r: 3, t: `The kings' own guard: a shield that turns light blows. Break it with {heavy}, or get round it.` },
+    { x: 0, z: -5, r: 3, t: `The captain of the gate does not lower his shield.<br>Turn his blade with {parry}, and answer.` },
     { x: 0.5, z: -19.5, r: 3, t: `The way turns under the wall so that nothing comes at the gate straight, and the bastion watches the turn.<br>Keep moving, or keep your shield up with {block}.` },
+    { x: -2.5, z: -25.2, r: 3, t: `The kings' own guard: a shield that turns light blows. Break it with {heavy}, or get round it.` },
     { x: -5.5, z: -53, r: 3, t: `Archers stand on the bastions where no stair reaches. Their arrows stop where the walls do.` },
     { x: 0, z: -121.5, r: 3, t: `The keep. Rest at the fire below its gate before you go in.` },
     { x: 0, z: -139.6, r: 1.8, t: `The king throws a disc. It goes out past you and comes back to his hand: it cuts both ways.` },
@@ -83,7 +120,7 @@ export default {
   route: [
     { go: [0, 5.2] }, { use: 'shrine' }, { go: [0, -4] }, { go: [1.6, -8] },
     { go: [3.6, -11.6], explore: true }, { go: [7.6, -12.6], explore: true }, { use: 'pickup', explore: true }, { go: [3, -11.6], explore: true },
-    { go: [0, -16] }, { go: [0, -22] }, { go: [-1.5, -25.2] }, { go: [-9, -25.6] }, { go: [-9, -30] }, { go: [-9, -36] }, { go: [-9, -41] },
+    { go: [0, -16] }, { go: [0, -22] }, { go: [-1.5, -25.2] }, { go: [-9, -25.6] }, { go: [-9, -28.4] }, { go: [-9, -36] }, { go: [-9, -41] },
     { go: [-6, -46.6] }, { go: [-6, -52] }, { go: [-3.8, -55.6] }, { use: 'shrine' }, { use: 'rest', cp: 'ward' },
     { go: [-3, -64] }, { go: [-3, -74] }, { go: [-3, -80] }, { go: [-2, -86] },
     { go: [0, -90] }, { go: [0, -96] }, { go: [0, -101] }, { go: [0, -106] },
@@ -96,6 +133,7 @@ export default {
     tick(bot, dt) {
       const w = bot.w, p = w.player, B = w.boss;
       for (const e of w.enemies) if (e.spawn.perch) e.active = false;
+      if (captainTick(bot) || spikeBot(bot)) return true;
       // while the king lies fallen and the second rises, do what a player does: step back out of the roar and drink
       if (B && (B.state === 'fall' || B.state === 'reborn') && !p.dead && p.state === 'move') {
         const dx = p.pos.x - B.pos.x, dz = p.pos.z - B.pos.z, d = Math.hypot(dx, dz) || 1;
@@ -106,12 +144,18 @@ export default {
       }
       return false;
     },
+    fight: captainFight,
   },
   hooks: {
-    init(w) { S.ever = false; armTrap(w); },
-    reset(w) { armTrap(w); },
+    init(w) { S.ever = false; armTrap(w); for (const e of w.enemies) if (e.spawn.wait) e.spawn.wait = { aggroR: e.spawn.aggroR, sight: e.spawn.sight }; },
+    reset(w) { armTrap(w); spikeHooks.reset(w); },
     tick(w, dt) {
       const L = w.level, p = w.player;
+      spikeHooks.tick(w, dt);
+      // the captain is fought alone: while he lives the bastion does not shoot, and the pair at the gate's mouth wake
+      // only when struck (during his fight) or when a player who has slipped past him walks right up to them
+      const cap = w.enemies.find((e) => e.kind === 'nayaka' && !e.dead);
+      for (const e of w.enemies) if (e.spawn.wait) { e.spawn.aggroR = !cap ? e.spawn.wait.aggroR : cap.aggro ? 0 : 2.6; e.spawn.sight = cap ? null : e.spawn.wait.sight; }
       if (!S.sprung && !S.ever && !p.dead && p.pos.z < -40 && p.pos.z > -48.5 && p.pos.x < -1.8 && p.pos.x > -16.5) {
         S.sprung = true; L.setPort('A', false); w.shake(0.35); w.after(0.3, () => { clang(w, true); w.shake(0.5); });
         for (const e of w.enemies) if (e.spawn.ambush && !e.dead) e.alert();

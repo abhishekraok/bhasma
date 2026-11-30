@@ -200,15 +200,16 @@ export class Enemy {
     const w = this.w, d = this.def;
     if (this.invulnerable) { w.fx.sparks(h.point, _a.copy(h.dir).multiplyScalar(-1), 6, 3, [0.8, 0.8, 1]); w.audio.block(0.6); return 'blocked'; }
     if (!this.aggro) { this.aggro = true; this.alertSoon = null; h = Object.assign({}, h, { dmg: h.dmg * 1.6, poise: 999 }); w.audio.crit(); }
-    // shield guard (sentinel): frontal hits are absorbed until the guard breaks
-    if (d.guard && this.guardHp > 0 && (this.state === 'fight' || this.state === 'alert' || this.state === 'idle')) {
+    // shield guard (sentinel): frontal hits are absorbed until the guard breaks. def.wall keeps the shield up through
+    // his own blows too; def.chip is the share of a turned blow that still gets through (0.15)
+    if (d.guard && this.guardHp > 0 && (this.state === 'fight' || this.state === 'alert' || this.state === 'idle' || (d.wall && this.state === 'attack'))) {
       const frontal = -(h.dir.x * Math.sin(this.yaw) + h.dir.z * Math.cos(this.yaw)) > 0.25;
       if (frontal) {
         this.guardHp -= h.poise;
         w.fx.sparks(h.point, _a.copy(h.dir).multiplyScalar(-1), 16, 6, [1.8, 1.4, 0.8]); w.audio.block();
         this.knock.addScaledVector(h.dir, h.kb * 0.5);
         if (this.guardHp <= 0) { this.release(); this.setState('broken', 0.06); w.audio.guardBreak(); this.poise = d.poise; }
-        else { this.hp -= h.dmg * 0.15; this.blockJolt = 1; }
+        else { this.hp -= h.dmg * (d.chip ?? 0.15); this.blockJolt = 1; }
         if (this.hp > 0) return 'blocked';
       }
     }

@@ -80,6 +80,16 @@ EDEF.bhata = {
   ],
 };
 
+// The captain of the gate, in white and gilt among the guard's red. The guard's shield, and he never lowers it: a blow from the front rings on
+// it whatever he is doing, and it takes six heavy ones to beat it down. Parried, he is open: two ripostes end him, at
+// the strength the level gives a player (note fb-0014). His blows are the guard's own, a third harder.
+KINDS.nayaka = Object.assign({}, KINDS.bhata, { scale: 1.24, cloth: 0xd9d3c2, cloth2: 0x8a6a20, gold: 0xe6b84a, steel: 0xb89a52 });
+EB.nayaka = EB.bhata; EC.nayaka = EC.bhata;
+EDEF.nayaka = Object.assign({}, EDEF.bhata, {
+  rig: 'nayaka', name: 'Daṇḍanāyaka', hp: 245, poise: 130, tejas: 300, radius: 0.5, guard: 520, wall: true, chip: 0.06, voice: [70, false],
+  attacks: EDEF.bhata.attacks.map((a) => Object.assign({}, a, { dmg: Math.round(a.dmg * 1.3) })),
+});
+
 // ============================ the guard's archers, on the walls ============================
 KINDS.dhanvi = Object.assign({}, KINDS.archer, { skin: 0x3c3a42, cloth: 0x6a1212, cloth2: 0x2a1d10, gold: 0xb08a3e, eye: 0xffd070, head: 'helmet', limb: 0.9, torso: 0.95, look: { head: (head, M, eye) => garrisonHead(head, M, eye, true), costume: archerDress } });
 EB.dhanvi = EB.archer; EC.dhanvi = EC.archer;

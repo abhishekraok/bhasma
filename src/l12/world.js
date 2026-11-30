@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Level, Batch, M4 } from '../level.js';
 import { rng, fbm, noise2, lerp, sat, smooth, clamp, angDiff } from '../util.js';
+import { buildSpikes } from './trap.js';
 
 const V3 = THREE.Vector3;
 export const ARENA12 = { x: 0, z: -156, r: 13, y: 12.6 };
@@ -263,9 +264,15 @@ export class Level12 extends Level {
         let x = x0; while (x < x1 - 0.2) { const w = Math.min(x1 - x, 0.9 + r() * 1.3); box('wet', r() < 0.5 ? 0x34363b : 0x2a2c30, x + w / 2, y - 0.08, zm, w - 0.06, 0.1, z - zb - 0.08, 0, Math.atan(sl), 0, 0.12); x += w; }
       }
     };
-    // an iron fire-basket on a pole
+    // The storm never leaves this fort, so no fire in it burns bare: out of doors each has an iron hood over it (note fb-0017).
+    const open = (x, z) => this.ceil(x, z) > 90;
+    // an iron fire-basket on a pole, under a pointed cap on three stays
     const cresset = (x, z, y = null, lit = true, h = 2.5, o = {}) => {
       y ??= H(x, z);
+      if (open(x, z)) {
+        B.add('stone', new THREE.ConeGeometry(0.46, 0.26, 8), M4(x, y + h + 1.12, z), 0x131315, 0.1); // sooted: matt, or the fire a hand below it would make a lamp of it
+        for (let i = 0; i < 3; i++) { const a = i / 3 * 6.283 + 0.5; B.add('metal', UB, M4(x + Math.sin(a) * 0.3, y + h + 0.58, z + Math.cos(a) * 0.3, a, 0.022, 0.86, 0.022, -0.2, 0), IRON, 0.1); }
+      }
       cyl('metal', IRON, x, y - 0.1, z, 0.035, 0.05, h + 0.1, 6);
       for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; B.add('metal', UB, M4(x + Math.sin(a) * 0.16, y + h + 0.17, z + Math.cos(a) * 0.16, a, 0.025, 0.4, 0.025, 0.32, 0), IRON, 0.1); }
       cyl('metal', IRON, x, y + h - 0.02, z, 0.2, 0.1, 0.06, 8);
@@ -277,6 +284,7 @@ export class Level12 extends Level {
     const sconce = (x, y, z, nx, nz, lit = true) => {
       const ry = Math.atan2(nx, nz);
       B.add('metal', UB, M4(x + nx * 0.22, y, z + nz * 0.22, ry, 0.06, 0.06, 0.48), IRON, 0.1);
+      if (open(x + nx * 0.42, z + nz * 0.42)) B.add('stone', UB, M4(x + nx * 0.33, y + 0.9, z + nz * 0.33, ry, 0.46, 0.03, 0.7, 0.3, 0), 0x131315, 0.1); // a sooted plate set in the wall above it, sloped to shed the rain
       cyl('metal', IRON, x + nx * 0.42, y - 0.02, z + nz * 0.42, 0.13, 0.07, 0.22, 7);
       return addFire(x + nx * 0.42, y + 0.25, z + nz * 0.42, 0.4, { on: lit, intensity: 15, dist: 12, cast: false, rate: 40 });
     };
@@ -327,6 +335,7 @@ export class Level12 extends Level {
     passage(-9, -27.2, -36.2, 3.2, 2.0, 10.4);
     doors(-9, -28.0, 3.2, 1.95, 4.1, 1.47);
     for (const s of [-1, 1]) sconce(-9 + s * 1.62, 4.4, -32.0, -s, 0, true);
+    buildSpikes(this, { B, mats }); // the step trap in the passage floor (trap.js)
     sconce(-11.15, 4.7, -27.2, 0, 1, true); sconce(-6.85, 4.7, -27.2, 0, 1, true); sconce(1.7, 4.1, -27.2, 0, 1, true); sconce(-5.6, 3.9, -23.2, 0, -1, true); // torches along the bent way
     banner(-11.9, 10.3, -27.12, 0, 1.3, 4.8); banner(-6.1, 10.3, -27.12, 0, 1.3, 4.8);
 
