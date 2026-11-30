@@ -86,6 +86,11 @@ export class Level13 extends Level {
   groundGroup(p) { // dropped tejas travels with the ground it landed on
     return Math.hypot(p.x - AX, p.z - AZ) <= AR13.r ? this.discG : this.inner;
   }
+  camOK(x, y, z) { // the billows beside the way are solid to the eye: the camera keeps out of them as it does out of the bank
+    if (!super.camOK(x, y, z)) return false;
+    if (this.rise < 0.004) for (const b of this.billows) { const dx = (x - b.x) / b.r, dy = (y - b.y) / b.h, dz = (z - b.z) / b.r; if (dx * dx + dy * dy + dz * dz < 1.15) return false; }
+    return true;
+  }
   zone(z) { return z > -45 ? 0 : z > -100 ? 1 : z > -138.8 ? 2 : 3; }
   wet() { return false; }
   surface() { return 1; }
@@ -107,8 +112,15 @@ export class Level13 extends Level {
     this._ground(mats);
 
     // ---- props of this place ----
-    const PUFF2 = new THREE.IcosahedronGeometry(1, 2), PUFF3 = new THREE.IcosahedronGeometry(1, 3);
-    const puff = (x, y, z, s, k = BC) => k.add('puff', s > 1.3 ? PUFF3 : PUFF2, M4(x, y, z, r() * 6, s * (0.95 + r() * 0.5), s * (0.5 + r() * 0.2), s * (0.95 + r() * 0.4)), r() < 0.3 ? CLOUDS : CLOUDC, 0);
+    // A billow. Near the way it is round enough to stand beside and solid to the camera (camOK); further off it is
+    // coarser. They are batched in bands along the way, so what is behind you is not drawn.
+    const PUFF = [1, 2, 3].map((d) => new THREE.IcosahedronGeometry(1, d)); this.billows = [];
+    const puff = (x, y, z, s, k = BC) => {
+      const a = s * (0.95 + r() * 0.5), h = s * (0.5 + r() * 0.2), b = s * (0.95 + r() * 0.4), sd = k === BC ? this.walkSd(x, z) : 0;
+      const det = sd < 10 ? (s > 1.8 ? 2 : s > 0.8 ? 1 : 0) : sd < 24 ? (s > 2.4 ? 1 : 0) : s > 3.4 ? 1 : 0;
+      k.add(k === BC ? 'puff' + clamp(Math.floor((16 - z) / 38), 0, 4) : 'puff', PUFF[det], M4(x, y, z, r() * 6, a, h, b), r() < 0.3 ? CLOUDS : CLOUDC, 0);
+      if (k === BC && Math.max(a, b) > 0.9 && sd < 8 + Math.max(a, b)) this.billows.push({ x, y, z, r: Math.max(a, b), h });
+    };
     const heap = (x, z, s, n = 3, y = null, k = BC) => { // a few billows piled together
       y ??= T(x, z);
       for (let i = 0; i < n; i++) { const a = r() * 6.28, d = i ? s * (0.5 + r() * 0.5) : 0, q = i ? s * (0.5 + r() * 0.35) : s; puff(x + Math.cos(a) * d, y + q * 0.1 + (i ? r() * s * 0.25 : 0), z + Math.sin(a) * d, q, k); }
@@ -134,7 +146,7 @@ export class Level13 extends Level {
       for (let i = 0; i < n; i++) {
         const zc = z0 - (i + 0.5) * 0.5, y = P(zc), x = x0 ?? this.cx(zc);
         k.add('stone', UB, M4(x, y - 0.9, zc, 0, half * 2 + 1.4, 1.8, 0.5), i % 2 ? MARB : MARB2, 0.04);
-        k.add('gilt', UB, M4(x, y - 0.02, zc + 0.24, 0, half * 2 + 1.3, 0.04, 0.045), GOLD, 0.05); // a thread of gold along each nosing
+        k.add('gilt', UB, M4(x, y - 0.014, zc + 0.24, 0, half * 2 + 1.3, 0.04, 0.045), GOLD, 0.05); // a thread of gold along each nosing, proud of the tread
       }
     };
     // the king's banners: tall poles with long crimson cloths, torn by the wind. They are his, not the city's.
@@ -224,16 +236,16 @@ export class Level13 extends Level {
     // ================= F. The edge of the way =================
     // Wherever the paving stops, something stands: on the open side a low balustrade of marble posts and a rail of
     // gold, with a lamp pillar or a water jar here and there; where a rail is missing, cloud has come up over the
-    // edge. On the side where the cloud towers, the foot of the cloud itself.
+    // edge. On the side where the cloud towers, the wall of cloud itself.
     const edgeAt = (x, z, dir, st) => {
       const skip = () => { st.px = null; };
       if (this.circles.some((c) => c.r > 0.25 && Math.hypot(x - c.x, z - c.z) < c.r + 0.3)) return skip();
       if (Math.hypot(x - AX, z - AZ) < AR13.r + 2.2) return skip();                 // the court has its own rim
-      if (z < -101 && z > -131.5 && Math.abs(x) > 8.5) { if (x < 0) heap(x - 0.9, z, 0.7 + r() * 0.5, 2); return skip(); } // the hall: balustrade built above; cloud banked up on the west
+      if (z < -101 && z > -131.5 && Math.abs(x) > 8.5) { if (x < 0) { const s = 0.7 + r() * 0.5; heap(x - 0.9, z, s, 2, 28 - s * 0.3); } return skip(); } // the hall: balustrade built above; cloud banked low along the west
       if (z < -129 && z > -140 && Math.abs(x) < 4) return skip();                   // the last stair has its walls
       const y = Math.max(T(x, z), P(z)), q = r(), cx = this.cx(z), drop = z < -44.5 || x > cx || z > 9;
       const gx = this.walkSd(x + 0.2, z) - this.walkSd(x - 0.2, z), gz = this.walkSd(x, z + 0.2) - this.walkSd(x, z - 0.2), gl = Math.hypot(gx, gz) || 1, ox = gx / gl, oz = gz / gl; // outward
-      if (!drop) { const s = x < -4 && z < -9 && z > -16 ? 0.35 + r() * 0.2 : 0.6 + r() * 0.5; heap(x + ox * (s * 0.8 + 0.2), z + oz * (s * 0.8 + 0.2), s, 2); return skip(); }
+      if (!drop) return skip();                                                    // the cloud towers here: nothing more is wanted, and a billow at the foot of it would stand between the camera and you
       if (q < 0.1) { heap(x + ox * 0.5, z + oz * 0.5, 0.42 + r() * 0.2, 2, y - 0.05); return skip(); } // a gap, and cloud in it
       if (q < 0.2 && z < -44) stambha(x, z, 1.5 + r() * 0.9, y);
       else if (q < 0.25) urn(x, z, 0.9 + r() * 0.3, y);
@@ -253,15 +265,15 @@ export class Level13 extends Level {
       }
     }
     // billows on the banks and the towers of cloud, thinning out downward; and a few adrift beside the way
-    for (let i = 0, n = 0; i < 4000 && n < 150; i++) {
+    for (let i = 0, n = 0; i < 4000 && n < 120; i++) {
       const x = -46 + r() * 92, z = -175 + r() * 190, sd = this.walkSd(x, z); if (sd < 2.6 || sd > 26) continue;
       const y = T(x, z); if (y < CLOUD - 4 || fbm(x * 0.06 + 20, z * 0.06, 2) < 0.47) continue;
       const s = 1.3 + r() * (sd > 7 ? 2.8 : 1.0); if (sd < s * 1.5 + 1.2) continue;
-      heap(x, z, s, 2 + Math.floor(r() * 3), y + s * 0.18); n++;
+      heap(x, z, s, 2 + Math.floor(r() * 2), y + s * 0.18); n++;
     }
-    for (let i = 0, n = 0; i < 600 && n < 46; i++) {
+    for (let i = 0, n = 0; i < 600 && n < 40; i++) {
       const x = -60 + r() * 120, z = -190 + r() * 215, sd = this.walkSd(x, z); if (sd < 15 || sd > 55) continue;
-      heap(x, z, 1.8 + r() * 3.2, 3 + Math.floor(r() * 3), this.prof(z) - 4 - r() * 16); n++;
+      heap(x, z, 1.8 + r() * 3.2, 3 + Math.floor(r() * 2), this.prof(z) - 4 - r() * 16); n++;
     }
 
     this._sky(renderer);
@@ -269,7 +281,7 @@ export class Level13 extends Level {
     this.deck = cloudDeck(this.U, HIGH, true, 0.4); scene.add(this.deck); // a deck high over the court, seen only once the court has risen through it
     this.towers = farTowers(this.U, CLOUD); scene.add(this.towers);
     this.partBoxes = B.boxes.concat(BD.boxes, this._BP.boxes);
-    this.meshes = B.build(scene, mats); BC.build(scene, mats);
+    this.meshes = B.build(scene, mats); for (const m of Object.values(BC.build(scene, mats))) m.castShadow = false; // the bank under them casts; a billow's own shadow is not missed
     this._decals();
 
     // everything built so far, except the disc and the sky, hangs in the world group that can sink and turn
@@ -471,7 +483,7 @@ export class Level13 extends Level {
     };
     const puff = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 }); puff.onBeforeCompile = cloud.onBeforeCompile;
     return {
-      stone, cloud, puff,
+      stone, cloud, puff, puff0: puff, puff1: puff, puff2: puff, puff3: puff, puff4: puff,
       gilt: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.75, flatShading: true, emissive: 0x5a3a0c, emissiveIntensity: 0.3 }),
       glow: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, flatShading: true, emissive: 0xffd9a0, emissiveIntensity: 2.2 }),
       bloom: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, emissive: 0xffe0c0, emissiveIntensity: 0.42 }),

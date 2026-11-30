@@ -36,4 +36,5 @@ if (!(L.drop() > 20)) fails.push(`the world had sunk only ${L.drop().toFixed(1)}
 if (Math.abs(U.uLandY.value - (rest - L.drop())) > 0.01) fails.push(`the land is at ${U.uLandY.value.toFixed(1)}, the world sank ${L.drop().toFixed(1)} from ${rest}`);
 if (Math.abs(U.uSpin.value - L.spin) > 1e-6 || !(L.spin > 0)) fails.push('the land does not turn with the world');
 if (L.treeLight.on) fails.push('the light in the tree still burns over the court after the city has fallen away');
-return { ok: !fails.length, points: n, sank: +L.drop().toFixed(1), fails };
+if (fails.length) throw Error(fails.join('; '));
+return `Deck lies under all ${n} points of walkable ground and nowhere off it; the land sinks and turns with the world (${L.drop().toFixed(1)} m in nine seconds).`;

@@ -46,7 +46,7 @@ export const FIRES_BELOW = [[250, 640], [205, 545], [130, 360], [-110, 150], [-4
 export const LAND = `uniform float uLandY,uSpin,uT; uniform vec2 uPiv; uniform vec3 uCam; uniform vec2 uFires[${FIRES_BELOW.length}];
 float seaLine(float x){ return 680.0+260.0*(fb3(vec2(x*0.0011,3.1))-0.5)*2.0+60.0*(vn(vec2(x*0.011,8.0))-0.5); }
 float elev(vec2 p){ // 0 the sea and the shore, about 1 the crest of the Ghats; the plateau sits between
-  float gz=(p.y-130.0)/210.0, g=exp(-gz*gz), up=smoothstep(340.0,-20.0,p.y);   // (a square, not pow: pow of a negative number is undefined)
+  float gz=(p.y-130.0)/210.0, g=exp(-gz*gz), up=1.0-smoothstep(-20.0,340.0,p.y);   // (a square, not pow: pow of a negative number is undefined)
   return g*(0.45+0.75*fb3(p*0.006+vec2(2.0,5.0)))+up*(0.3+0.22*fb3(p*0.0034)+0.1*fb3(p*0.021+vec2(9.0,1.0))); }
 vec3 landCol(vec3 d){
   float t=(uCam.y-uLandY)/max(-d.y,1e-4); vec2 q=uCam.xz+d.xz*t-uPiv; float cs=cos(uSpin),sn=sin(uSpin);
@@ -62,7 +62,7 @@ vec3 landCol(vec3 d){
   // rivers: six across the plateau toward the east, two short ones down to the sea
   float riv=0.0;
   for(int i=0;i<6;i++){ float fi=float(i); float cx=-1150.0+fi*420.0+210.0*(fb3(vec2(p.y*0.0013,fi*7.3))-0.5)*2.0+24.0*sin(p.y*0.021+fi*2.0);
-    float w=(3.2+7.5*smoothstep(-100.0,-3400.0,p.y))*(0.6+0.4*fract(fi*0.618)); riv=max(riv,(1.0-smoothstep(w,w+3.0,abs(p.x-cx)))*smoothstep(70.0,-10.0,p.y)); }
+    float w=(3.2+7.5*(1.0-smoothstep(-3400.0,-100.0,p.y)))*(0.6+0.4*fract(fi*0.618)); riv=max(riv,(1.0-smoothstep(w,w+3.0,abs(p.x-cx)))*(1.0-smoothstep(-10.0,70.0,p.y))); }
   for(int i=0;i<2;i++){ float fi=float(i); float cx=-300.0+fi*520.0+60.0*sin(p.y*0.012+fi*3.0);
     riv=max(riv,(1.0-smoothstep(2.6,5.0,abs(p.x-cx)))*smoothstep(220.0,300.0,p.y)); }
   float water=max(sea,riv*(1.0-sea));
@@ -72,7 +72,7 @@ vec3 landCol(vec3 d){
   vec3 nightL=mix(vec3(0.024,0.044,0.064),vec3(0.055,0.078,0.094),e)*tone; nightL=mix(nightL,vec3(0.016,0.038,0.036)*(0.3+1.6*lit*lit),forest*0.9);
   vec3 greyL=mix(mix(vec3(0.04,0.06,0.056),vec3(0.092,0.082,0.066),kind*fine),vec3(0.14,0.13,0.12),e*0.6)*tone; greyL=mix(greyL,vec3(0.03,0.062,0.046)*(0.3+1.6*lit*lit),forest*0.9);
   vec3 dayL=mix(vec3(0.2,0.3,0.1),vec3(0.55,0.43,0.2),clamp(region*0.6+kind*0.5*fine,0.0,1.0))*(0.6+0.5*fields)*(0.45+0.8*lit); dayL=mix(dayL,vec3(0.08,0.2,0.07)*(0.5+0.8*lit),forest);
-  dayL=mix(dayL,vec3(0.62,0.56,0.4)*(0.5+0.6*lit),smoothstep(30.0,0.0,abs(p.y-seaLine(p.x)+18.0))*0.8);   // the strand
+  dayL=mix(dayL,vec3(0.62,0.56,0.4)*(0.5+0.6*lit),(1.0-smoothstep(0.0,30.0,abs(p.y-seaLine(p.x)+18.0)))*0.8);   // the strand
   vec3 col=mix(mix(nightL,greyL,smoothstep(0.15,0.85,uDawn)),dayL,uDay);
   col+=uDawn*(1.0-uDay)*vec3(0.14,0.055,0.06)*clamp(dot(N,normalize(vec3(uSun.x,0.25,uSun.z))),0.0,1.0)*(0.4+e);
   // water: it holds the sky, and the moon (then the sun) lies on it as a road of light
@@ -138,7 +138,9 @@ export function buildSky(U) {
   const sun = new THREE.Sprite(new THREE.SpriteMaterial({ map: sunTexture(), fog: false, depthWrite: false, blending: THREE.AdditiveBlending, transparent: true, color: new THREE.Color(1.5, 0.9, 0.5) }));
   sun.scale.setScalar(80); sun.position.copy(SUN0).multiplyScalar(430); sun.material.opacity = 0; sky.add(sun);
   sky.traverse((o) => { o.frustumCulled = false; o.renderOrder = -10; });
-  dome.renderOrder = 10; // the land in it costs something: drawn after everything solid, only where nothing covers it
+  // The land in the dome costs something, so the dome is drawn after everything solid, only where nothing covers it.
+  // (A group's order outranks its children's: the group stays at 0, and the stars, moon and sun keep theirs.)
+  sky.renderOrder = 0; dome.renderOrder = 10;
   return { sky, mat, stars, moon, sun };
 }
 
