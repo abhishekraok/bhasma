@@ -135,7 +135,8 @@ built), `tick(dt)`, `bossWake`, `bossPhase`, `bossSlain`, `enemyDeath(e)`, `play
 `kindle(shrine)`, `reset` (after foes are put back at a rest or a death).
 
 A trap or other moving part of the level is built in the world file and run from `tick` and `reset`: level 8's
-rolling boulder (`src/l8/boulder.js`) is the model, with its bot handling and its check in `checks/`.
+rolling boulder (`src/l8/boulder.js`) and level 12's floor spikes (`src/l12/trap.js`) are the models, each with its
+bot handling and its check in `checks/`.
 
 ## Numbers
 

@@ -1,7 +1,7 @@
 // node tools/play.mjs --level 12 --script checks/fort-captain.js --query 'skip&sim&norecord' --seed 42
 // The captain of the gate (notes fb-0014 and the owner's rule that he is fought alone): his shield turns a blow from
-// the front whatever he is doing, six heavy blows beat it down, two ripostes after a parry end him, and until he is
-// dead the bastion's archer and the pair at the gate's mouth stay out of it.
+// the front whatever he is doing, six heavy blows beat it down, two ripostes after a parry end him. While he fights,
+// the bastion's archer and the pair at the gate's mouth stand down; while the pair fight, he does.
 const p = g.player, L = g.level;
 const tick = (n = 1) => g.step(1 / 60, n);
 const cap = g.enemies.find((e) => e.kind === 'nayaka'), waits = g.enemies.filter((e) => e.spawn.wait);
@@ -10,9 +10,25 @@ if (!cap || !archer || pair.length !== 2) throw Error('Expected the captain, the
 const face = (d = 2.3) => { g.tp(cap.pos.x, cap.pos.z + d, Math.PI); cap.yaw = 0; p.hp = p.maxHp; p.stam = p.maxStam; if (p.state !== 'move') p.setState('move', 0); g.lock = cap; };
 const blow = (e, heavy = true) => e.takeHit({ dmg: (heavy ? 54 : 24) * p.dmgMul, poise: heavy ? 95 : 30, dir: p.pos.clone().set(0, 0, -1), kb: 2, heavy, point: e.pos.clone().setY(e.pos.y + 1.2) });
 
-// he wakes, and nobody else does: not in the bastion's sight, not beside the pair
+// a player who runs past him to the gate and doubles back: the pair wake, and from then on he and they never fight at
+// once (he leashes and comes back by the game's own rules; nothing here holds him)
+const both = () => cap.aggro && pair.some((e) => e.aggro && !e.dead);
+let together = 0, pairFought = false, capFought = false;
 face(5); tick(70);
 if (!cap.aggro || cap.state !== 'fight') throw Error('The captain should come at a player on the causeway: ' + cap.state);
+for (const [x, z, frames] of [[-9, -27.8, 480], [0.3, -12, 480], [0.3, -4, 300]]) for (let i = 0; i < frames; i++) {
+  if (i < 30 || i % 120 === 0) g.tp(x, z, Math.PI); // go there, and stay about there whatever knocks the player back
+  p.hp = p.maxHp; tick();
+  if (both()) together++; pairFought ||= pair.some((e) => e.aggro); capFought ||= cap.aggro;
+}
+if (!pairFought || !capFought) throw Error(`The run past him should have woken the pair and him in turn: pair ${pairFought}, captain ${capFought}`);
+if (together > 2) throw Error(`The captain and the pair at the gate fought at once for ${together} frames`);
+for (const e of pair) { e.pos.set(e.spawn.x, e.pos.y, e.spawn.z); e.aggro = false; e.hp = e.def.hp; e.setState('idle', 0); }
+cap.pos.set(cap.spawn.x, cap.pos.y, cap.spawn.z); cap.aggro = false; cap.setState('idle', 0);
+
+// he wakes, and while he fights nobody else does: not in the bastion's sight, not beside the pair
+face(5); tick(70);
+if (!cap.aggro || cap.state !== 'fight') throw Error('The captain should come at a player on the causeway again: ' + cap.state);
 for (const [x, z, what] of [[0, -19, 'in the bastion\'s sight'], [-4.2, -24.6, 'beside the pair at the gate']]) {
   for (let i = 0; i < 150; i++) { g.tp(x, z, Math.PI); p.hp = p.maxHp; cap.aggro = true; if (cap.state === 'return') cap.setState('fight', 0); tick(); }
   const up = waits.filter((e) => e.state !== 'idle').map((e) => e.kind);
@@ -51,7 +67,7 @@ if (!cap.dead) throw Error(`Two ripostes should end him: ${cap.hp}/${cap.def.hp}
 
 // with him dead the others are themselves again
 tick(2);
-if (pair.some((e) => e.spawn.aggroR !== e.spawn.wait.aggroR) || archer.spawn.sight !== archer.spawn.wait.sight) throw Error('The guard behind him should wake as usual once he is dead');
+if (waits.some((e) => e.spawn.hold)) throw Error('The guard behind him should wake as usual once he is dead');
 for (let i = 0; i < 90 && archer.state === 'idle'; i++) { g.tp(0, -19, Math.PI); p.hp = p.maxHp; tick(); }
 if (archer.state === 'idle') throw Error('With the captain dead the bastion should see a player on the causeway');
-return 'The captain is fought alone; his shield holds from the front, six heavy blows break it, and two ripostes end him.';
+return 'The captain is fought alone, even by a player who runs past him and doubles back; his shield holds from the front, six heavy blows break it, and two ripostes end him.';

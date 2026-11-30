@@ -11,7 +11,7 @@ const V3 = THREE.Vector3;
 const DMG = 90, FOE = 260;                                   // DMG: a quarter of the health a player arrives with (BUILDING-LEVELS.md, Numbers)
 const PLATE = { x: -9, z: -30.5, w: 1.8, d: 1.0 };           // past the open door leaves, where a body's centre has 2.4 m to walk in: 0.3 clear at each wall
 const FIELD = { x0: -10.6, x1: -7.4, z0: -35.1, z1: -31.5 }; // where the spikes stand (z0 is the far, north end)
-const TALL = 1.1, CLICK = 0.4, UP = 1.1, DOWN = 0.5, CLEAR = 1.0;
+const TALL = 1.1, CLICK = 0.4, UP = 1.1, DOWN = 0.5, CLEAR = 1.0, BITE = 0.45; // BITE: they hurt while this much of them stands out of the floor
 const SPIKES = { kind: 'spikes' };                           // what the gameplay log names as the striker
 const _d = new V3(), _p = new V3();
 const ok = (a) => a.ctx && !a.muted && a.ctx.state === 'running';
@@ -55,8 +55,11 @@ function tick(world, dt) {
     a.slam(1.3, near); world.shake(0.3 * near);
     if (ok(a)) { a._noise({ dur: 0.22, type: 'highpass', f0: 3400, f1: 1500, gain: 0.3 * near, rev: 0.4 }); for (const f of [640, 930]) a._tone({ f0: f, f1: f * 0.94, dur: 0.6, gain: 0.04 * near, rev: 0.5 }); }
   }
-  if (T.state === 'up') {
-    T.spikes.position.y = -(TALL + 0.1) * (1 - sat(T.t / 0.06)) ** 2;
+  if (T.state === 'up' || T.state === 'down') {
+    T.spikes.position.y = -(TALL + 0.1) * (T.state === 'up' ? (1 - sat(T.t / 0.06)) ** 2 : sat(T.t / DOWN));
+    if (T.state === 'up' && T.t >= UP) { T.state = 'down'; T.t = 0; if (ok(a)) a._noise({ dur: DOWN, f0: 500, fm: 300, f1: 220, q: 2, gain: 0.07, a: 0.05 }); }
+    else if (T.state === 'down' && T.t >= DOWN) { T.state = 'rest'; T.clear = 0; T.spikes.visible = false; return; }
+    if (TALL + T.spikes.position.y < BITE) return; // not far enough out of the floor to reach anyone
     if (!T.struck.has(p) && over(p, T)) { // out toward the nearer end of them
       const res = p.takeHit({ dmg: DMG, unblockable: true, dir: _d.set(0, 0, p.pos.z > (FIELD.z0 + FIELD.z1) / 2 ? 1 : -1), kb: 5, from: SPIKES });
       if (res !== 'dodged' && res !== 'none') { T.struck.add(p); if (world.botRun) world.botRun.lastThreat = 'spikes'; } // a roll's grace does not outlast them
@@ -66,12 +69,6 @@ function tick(world, dt) {
       T.struck.add(e);
       e.takeHit({ dmg: FOE, poise: 999, dir: _d.set(Math.sin(e.yaw), 0, Math.cos(e.yaw)), kb: 1, heavy: true, point: _p.copy(e.pos).setY(e.pos.y + 0.8), by: 'spikes' }); // from below: no shield turns it. by: not a swing of the player's (record.js)
     }
-    if (T.t >= UP) { T.state = 'down'; T.t = 0; if (ok(a)) a._noise({ dur: DOWN, f0: 500, fm: 300, f1: 220, q: 2, gain: 0.07, a: 0.05 }); }
-    return;
-  }
-  if (T.state === 'down') {
-    T.spikes.position.y = -(TALL + 0.1) * sat(T.t / DOWN);
-    if (T.t >= DOWN) { T.state = 'rest'; T.clear = 0; T.spikes.visible = false; }
     return;
   }
   // at rest: it sets itself again when the slab has stood clear a while

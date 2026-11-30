@@ -71,7 +71,7 @@ export default {
   spawns: [
     // the causeway: the captain of the gate holds it, and his shield does not come down (foes.js, nayaka): the one foe
     // here to parry rather than to cut at. He is fought alone (the owner's rule): he does not follow far from his post,
-    // and the three marked `wait` stay out of it while he lives (hooks.tick)
+    // the three marked `wait` stand down while he fights, and he stands down while the pair at the gate do (hooks.tick)
     { k: 'nayaka', x: 0.4, z: -9.6, yaw: toS, aggroR: 8, leash: 10 },
     { k: 'dhanvi', x: P.barb.x, z: P.barb.z, yaw: P.barb.yaw, perch: true, sight: [-3, 3, -23.2, -15], leash: 99, wait: true }, // the causeway's last stretch: inside the bent way the bastion cannot bear on you
     // the bent way: a shield and a spear behind it, at the mouth of the gate
@@ -147,15 +147,18 @@ export default {
     fight: captainFight,
   },
   hooks: {
-    init(w) { S.ever = false; armTrap(w); for (const e of w.enemies) if (e.spawn.wait) e.spawn.wait = { aggroR: e.spawn.aggroR, sight: e.spawn.sight }; },
+    init(w) { S.ever = false; armTrap(w); },
     reset(w) { armTrap(w); spikeHooks.reset(w); },
     tick(w, dt) {
       const L = w.level, p = w.player;
       spikeHooks.tick(w, dt);
-      // the captain is fought alone: while he lives the bastion does not shoot, and the pair at the gate's mouth wake
-      // only when struck (during his fight) or when a player who has slipped past him walks right up to them
-      const cap = w.enemies.find((e) => e.kind === 'nayaka' && !e.dead);
-      for (const e of w.enemies) if (e.spawn.wait) { e.spawn.aggroR = !cap ? e.spawn.wait.aggroR : cap.aggro ? 0 : 2.6; e.spawn.sight = cap ? null : e.spawn.wait.sight; }
+      // The captain is fought alone, whichever way the player goes about it. While he fights, the bastion's archer and
+      // the pair at the gate's mouth are held (spawn.hold: they do not wake, and one already fighting walks home). While
+      // one of the pair fights (a player who slipped past him, or doubled back), he is held instead. He wins a tie.
+      const cap = w.enemies.find((e) => e.kind === 'nayaka' && !e.dead), duel = !!cap && cap.aggro;
+      let pair = false;
+      for (const e of w.enemies) if (e.spawn.wait) { e.spawn.hold = duel; if (e.aggro && !e.dead && !e.spawn.perch) pair = true; }
+      if (cap) cap.spawn.hold = pair && !duel;
       if (!S.sprung && !S.ever && !p.dead && p.pos.z < -40 && p.pos.z > -48.5 && p.pos.x < -1.8 && p.pos.x > -16.5) {
         S.sprung = true; L.setPort('A', false); w.shake(0.35); w.after(0.3, () => { clang(w, true); w.shake(0.5); });
         for (const e of w.enemies) if (e.spawn.ambush && !e.dead) e.alert();

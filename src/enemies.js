@@ -266,6 +266,7 @@ export class Enemy {
       }
     } else switch (this.state) {
       case 'idle': {
+        if (this.spawn.hold) { this.alertSoon = null; break; } // a pack keeps this one out of the fight for now (level 12's captain is fought alone)
         if (this.alertSoon != null) { this.alertSoon -= dt; if (this.alertSoon <= 0) { this.alertSoon = null; this.alert(true); } }
         const R = this.spawn.aggroR ?? d.aggro;
         const facing = Math.abs(angDiff(this.yaw, toP)) < 1.9;
@@ -277,7 +278,7 @@ export class Enemy {
         if (this.t > (this.spawn.idle === 'kneel' ? 0.9 : 0.5)) this.setState('fight', 0.2);
         break;
       case 'fight': {
-        if (p.dead) { this.setState('return', 0.2); this.aggro = false; break; }
+        if (p.dead || this.spawn.hold) { this.setState('return', 0.2); this.aggro = false; break; } // held: one already fighting walks home
         const home = Math.hypot(this.pos.x - this.spawn.x, this.pos.z - this.spawn.z);
         if (!d.boss && !d.stationary && home > (this.spawn.leash ?? 24) && dist > 6) { this.setState('return', 0.2); this.aggro = false; break; }
         if (d.stationary) {
@@ -340,7 +341,7 @@ export class Enemy {
       case 'return': {
         const hx = this.spawn.x - this.pos.x, hz = this.spawn.z - this.pos.z, hd = Math.hypot(hx, hz);
         this.hp = Math.min(d.hp, this.hp + d.hp * 0.3 * dt);
-        if (!p.dead && dist < d.aggro * 0.6 && Math.abs(dy) < 2.5) { this.aggro = true; this.setState('fight', 0.2); break; }
+        if (!p.dead && !this.spawn.hold && dist < d.aggro * 0.6 && Math.abs(dy) < 2.5) { this.aggro = true; this.setState('fight', 0.2); break; }
         if (hd < 0.4) { this.yaw = turnToward(this.yaw, this.spawn.yaw ?? 0, 4 * dt); if (Math.abs(angDiff(this.yaw, this.spawn.yaw ?? 0)) < 0.1) this.setState('idle', 0.3); }
         else { this.yaw = turnToward(this.yaw, yawOf(hx, hz), d.turn * dt); mvx = Math.sin(this.yaw) * d.walk * 1.4; mvz = Math.cos(this.yaw) * d.walk * 1.4; }
         break;

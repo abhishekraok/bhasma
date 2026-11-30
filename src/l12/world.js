@@ -271,7 +271,7 @@ export class Level12 extends Level {
       y ??= H(x, z);
       if (open(x, z)) {
         B.add('stone', new THREE.ConeGeometry(0.46, 0.26, 8), M4(x, y + h + 1.12, z), 0x131315, 0.1); // sooted: matt, or the fire a hand below it would make a lamp of it
-        for (let i = 0; i < 3; i++) { const a = i / 3 * 6.283 + 0.5; B.add('metal', UB, M4(x + Math.sin(a) * 0.3, y + h + 0.58, z + Math.cos(a) * 0.3, a, 0.022, 0.86, 0.022, -0.2, 0), IRON, 0.1); }
+        for (let i = 0; i < 3; i++) { const a = i / 3 * 6.283 + 0.5; B.add('metal', UB, M4(x + Math.sin(a) * 0.31, y + h + 0.66, z + Math.cos(a) * 0.31, a, 0.022, 0.7, 0.022, 0.266, 0), IRON, 0.1); } // from the basket's rim out to the cap's
       }
       cyl('metal', IRON, x, y - 0.1, z, 0.035, 0.05, h + 0.1, 6);
       for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; B.add('metal', UB, M4(x + Math.sin(a) * 0.16, y + h + 0.17, z + Math.cos(a) * 0.16, a, 0.025, 0.4, 0.025, 0.32, 0), IRON, 0.1); }

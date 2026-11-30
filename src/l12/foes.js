@@ -101,7 +101,7 @@ class Dhanvin extends Enemy {
   update(dt) {
     const p = this.w.player, b = this.spawn.sight;
     const see = !p.dead && b && p.pos.x > b[0] && p.pos.x < b[1] && p.pos.z > b[2] && p.pos.z < b[3];
-    if (!this.dead) { if (see && this.state === 'idle' && !this.w.bossDead) this.alert(); if (!see) this.cd = Math.max(this.cd, 0.4); }
+    if (!this.dead) { if (see && this.state === 'idle' && !this.w.bossDead && !this.spawn.hold) this.alert(); if (!see) this.cd = Math.max(this.cd, 0.4); }
     super.update(dt);
   }
   _shoot() { super._shoot(9); }
