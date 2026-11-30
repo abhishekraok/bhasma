@@ -111,8 +111,9 @@ The owner's rulings of 2026-11-21 are rules 6 and 7; rule 6 was narrowed on 2026
 - Costumes are the game's own. The Yakshagana staging is a reference for look, and its cast was not confirmed.
 - Rows 8, 10, 12 and 13 were written from memory of the text and stand as they are.
 - Levels 4 to 13 each get a Kannada title beside the English one, as levels 1 to 3 have.
-- Level 13 is the city Śumbha took from Indra, not a bare summit (owner, 2026-11-29). In the text the kings take
-  Indra's rule over the three worlds; the city on the cloud is the game's picture of it.
+- Level 13 is the city Śumbha took from Indra, not a bare summit (owner, 2026-11-29), and it is named Amaravati
+  (owner, 2026-11-30). In the text the kings take Indra's rule over the three worlds; the city on the cloud is the
+  game's picture of it.
 
 ## Sources
 
