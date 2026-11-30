@@ -1,6 +1,7 @@
 // Śumbha, king of the three worlds, alone on the summit. First half: he goes through his weapons and each poise break
 // shatters what he holds; he takes up the next (bow → sword and shield → mace → bare hands). Second half: the summit
-// rises, and the broken weapons come back to him as fire; he fights with all of them at once.
+// rises, and the broken weapons come back to him as fire; he fights with all of them at once. He has six arms: the two
+// in front strike, and each of the four behind carries a weapon the front pair is not using (makeRig, `arms`).
 import * as THREE from 'three';
 import { Boss, EDEF, BOSSES } from '../enemies.js';
 import { Rig, KINDS, Ribbon, makeWeapon, makeShield, mergeJointMeshes } from '../rig.js';
@@ -9,7 +10,7 @@ import { EC, EB, clip, sample, R, P, stag } from '../anims.js';
 import { sat, smooth, angDiff, turnToward, yawOf, clamp } from '../util.js';
 
 const V3 = THREE.Vector3;
-const _a = new V3(), _b = new V3(), _d = new V3(), _q = new THREE.Quaternion(), _z = new V3(0, 0, 1);
+const _a = new V3(), _b = new V3(), _d = new V3(), _q = new THREE.Quaternion();
 const rand = (a, b) => a + Math.random() * (b - a);
 
 KINDS.shumbha = {
@@ -216,12 +217,31 @@ export class Shumbha extends Boss {
     { const g = makeWeapon('khanda', M); mk('sword', g, g.userData.len, g.userData.base); }
     { const g = new THREE.Group(), s = makeShield('dhal', M); s.scale.setScalar(0.85); g.add(s); mk('shield', g, 0, 0).contact = s; }
     { const g = makeWeapon('gada', M); mk('mace', g, g.userData.len, g.userData.base); }
-    // where each one is carried when it is not in his hands
-    const T = KINDS.shumbha.torso;
-    W.bow.hold = [rig.armL.hand, [0, 0, 0], [0, 0, 0]];
-    W.sword.hold = [rig.armR.hand, [0, 0, 0], [0, 0, 0]]; W.sword.stow = [rig.hips, [0.2 * T, 0.06, 0.1], [Math.PI / 2 + 0.55, 0, 0.18]];
-    W.shield.hold = [rig.armL.fo, [0, -rig.armF * 0.62, 0.09], [0, 0, 0]]; W.shield.stow = [rig.chest, [0, 0.2, -0.24], [0, Math.PI, 0]];
-    W.mace.hold = [rig.armR.hand, [0, 0, 0], [0, 0, 0]]; W.mace.stow = [rig.chest, [-0.06, 0.3, -0.34], [-Math.PI / 2 + 0.2, 0, -0.55]];
+    // Four more arms behind his own two (note fb-0019): an upper pair raised, a lower pair held out. Each carries the
+    // weapon the two in front are not using; an arm whose weapon is in front, or broken, shows an empty fist. They are
+    // for show: his blows are still struck with the front pair.
+    const X = this.arms = {}, L = KINDS.shumbha.limb, sh = rig.armL.up.position, fist = rig.armR.hand.children[0].geometry;
+    const limb = (len, r0, r1) => { const g = new THREE.CylinderGeometry(r0, r1, len, 10); g.translate(0, -len / 2, 0); return g; };
+    const mkArm = (key, sx, at, rest, bend) => { // sx: -1 his right, 1 his left; rest/bend: shoulder and elbow turns [x, z] for the right side
+      const up = new THREE.Group(); up.position.set(sx * sh.x * at[0], sh.y + at[1], at[2]); rig.chest.add(up);
+      up.add(new THREE.Mesh(new THREE.SphereGeometry(0.07 * L, 10, 8), M.skin), new THREE.Mesh(limb(rig.armU, 0.062 * L, 0.05 * L), M.skin));
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.066 * L, 0.012, 6, 16), M.gold); ring.position.y = -rig.armU * 0.36; ring.rotation.x = Math.PI / 2; up.add(ring);
+      const fo = new THREE.Group(); fo.position.y = -rig.armU; up.add(fo);
+      fo.add(new THREE.Mesh(new THREE.SphereGeometry(0.053 * L, 10, 8), M.skin), new THREE.Mesh(limb(rig.armF, 0.05 * L, 0.04 * L), M.skin));
+      const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.0435 * L, 0.038 * L, 0.058, 12), M.gold); cuff.position.y = -rig.armF + 0.075; fo.add(cuff);
+      const hand = new THREE.Group(); hand.position.y = -rig.armF; fo.add(hand); hand.add(new THREE.Mesh(fist, M.skin));
+      up.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+      X[key] = { up, fo, hand, sx, rest, bend, ph: Object.keys(X).length * 1.7 };
+    };
+    mkArm('ur', -1, [0.86, 0.0, -0.1], [-0.25, -2.0], [0, -0.85]);  // upper right: the mace, held high
+    mkArm('ul', 1, [0.86, 0.0, -0.1], [-0.25, -2.0], [0, -0.85]);   // upper left: the bow
+    mkArm('lr', -1, [0.8, -0.15, -0.07], [-0.3, -1.0], [-0.7, 0]);  // lower right: the sword, low and wide
+    mkArm('ll', 1, [0.8, -0.15, -0.07], [-0.3, -1.0], [-0.7, 0]);   // lower left: the shield
+    // where each one is: in the front hands (hold), or in the hand of its own arm (stow)
+    W.bow.hold = [rig.armL.hand, [0, 0, 0], [0, 0, 0]]; W.bow.stow = [X.ul.hand, [0, 0, 0], [0.5, 0, 0]];
+    W.sword.hold = [rig.armR.hand, [0, 0, 0], [0, 0, 0]]; W.sword.stow = [X.lr.hand, [0, 0, 0], [0.35, -0.45, 0]];
+    W.shield.hold = [rig.armL.fo, [0, -rig.armF * 0.62, 0.09], [0, 0, 0]]; W.shield.stow = [X.ll.fo, [0, -rig.armF * 0.62, 0.09], [0, 0, 0]];
+    W.mace.hold = [rig.armR.hand, [0, 0, 0], [0, 0, 0]]; W.mace.stow = [X.ur.hand, [0, 0, 0], [0.7, 0, 0]];
     // a quiver on his back for as long as he has a bow
     const qv = this.quiver = new THREE.Group(); qv.position.set(0.12, 0.22, -0.2); qv.rotation.set(0.25, 0, -0.35); rig.chest.add(qv);
     const qm = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.5, 8), M.leather); qv.add(qm);
@@ -244,10 +264,7 @@ export class Shumbha extends Boss {
     for (const k of ['bow', 'sword', 'shield', 'mace']) {
       if (R(k)) { this._hide(k); continue; }
       const inHand = (k === kind) || (k === 'shield' && kind === 'sword');
-      if (inHand) this._place(k, W[k].hold);
-      else if (spirit) this._place(k, [rig.chest, [0, 0.3, -0.5], [0, 0, 0]]); // set round him each frame (halo)
-      else if (W[k].stow) this._place(k, W[k].stow);
-      else this._hide(k);
+      this._place(k, inHand ? W[k].hold : W[k].stow); // in the front hands, or in its own arm's
       this._ghost(k, spirit);
     }
     const w = kind === 'sword' || kind === 'mace' ? W[kind] : null;
@@ -380,14 +397,18 @@ export class Shumbha extends Boss {
       if (A.arrow && A.arrow.glow && this.t > A.arrow.glow[0] && this.t < A.arrow.glow[1] && Math.random() < dt * 30) w.fx.glow(this.rig.handL, 0.9 + (this.t - A.arrow.glow[0]), 2.0, 1.3, 0.5, 0.15, 0.7);
     }
     if (this.dead && this.t < 3) this.yaw = turnToward(this.yaw, Math.PI, 0.9 * dt); // he dies facing the east
-    // spirit weapons wheel round him in the second half
+    // his other four arms: never still, spread wider while he strikes, hanging when he is stunned or dead
+    {
+      const st = this.state, k = this.dead || st === 'stun' || st === 'sit' ? 0.45 : st === 'attack' || st === 'roar' ? 1.12 : 1;
+      this.armK = this.armK == null ? k : this.armK + (k - this.armK) * (1 - Math.exp(-6 * dt));
+      for (const a of Object.values(this.arms)) {
+        const s = Math.sin(w.time * 0.9 + a.ph) * 0.06, c = Math.cos(w.time * 0.7 + a.ph) * 0.05;
+        a.up.rotation.set(a.rest[0] * this.armK + c, 0, -a.sx * (a.rest[1] * this.armK + s));
+        a.fo.rotation.set(a.bend[0] + c, 0, -a.sx * (a.bend[1] - s));
+      }
+    }
+    // in the second half the weapons in his hands burn
     if (this.phase > 1 && !this.dead && this.rig.root.visible) {
-      const ks = ['bow', 'sword', 'shield', 'mace'].filter((k) => !(k === this.held || (k === 'shield' && this.held === 'sword')));
-      ks.forEach((k, i) => {
-        const g = this.W[k].g, a = w.time * 0.9 + (i / ks.length) * 6.283;
-        g.position.set(Math.cos(a) * 0.62, 0.28 + Math.sin(a) * 0.62, -0.42);
-        _d.set(Math.cos(a), Math.sin(a), 0); g.quaternion.setFromUnitVectors(_z, _d);
-      });
       if (Math.random() < dt * 20) { _a.lerpVectors(this.rig.wBase, this.rig.wTip, Math.random()); w.fx.add.spawn({ x: _a.x, y: _a.y, z: _a.z, vy: 0.6, life: 0.4, s0: 0.14, s1: 0.03, r: 2.0, g: 1.3, b: 0.5 }); }
     }
     // broken pieces
