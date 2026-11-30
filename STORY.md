@@ -18,7 +18,7 @@ is the plan they were built to, and "As built" below lists where a level departs
 | 10 | Hampi: boulder hills on the Tungabhadra | Raktabīja | Every drop of his blood that reaches the ground grows another of him | the text |
 | 11 | A rock in the Nandini river, Kateel | Aruṇa | Nothing two-legged or four-legged can kill him. Bees do: you bring him to the hive rock | foretold in the text; Kateel legend |
 | 12 | A fort on the high ridge of the Ghats | Niśumbha | The younger king. Struck down, he rises and fights on | the text |
-| 13 | The summit above the clouds | Śumbha | The last duel leaves the ground and is fought in the sky | the text |
+| 13 | Amaravati, the city of the gods on the cloud | Śumbha | The last duel leaves the ground and is fought in the sky | the text |
 
 ## What the story is
 
@@ -98,8 +98,9 @@ Each level from 4 on is a pack in `src/l<N>/`. Where one departs from the table 
 - **11 Kateel:** the only level in rain. Your blows break his stance but never lower his bar; five hives ring the
   rock, each serves once, and the bees leave the last blow to you.
 - **12 The Fort:** two lives on one pool. The first body stays where it fell; the second steps out of its breast.
-- **13 The Summit:** the night lightens as you climb. He goes through bow, sword and shield, mace and bare hands;
-  at half the summit tears loose and rises; when he falls the sun comes up, the first daylight in the game.
+- **13 Amaravati:** marble on banks of cloud, and through the gaps the land you crossed, your fires burning on it.
+  The night lightens as you climb. He goes through bow, sword and shield, mace and bare hands; at half the court
+  tears loose and rises; when he falls the sun comes up, the first daylight in the game.
 
 ## Decided
 
@@ -110,6 +111,8 @@ The owner's rulings of 2026-11-21 are rules 6 and 7; rule 6 was narrowed on 2026
 - Costumes are the game's own. The Yakshagana staging is a reference for look, and its cast was not confirmed.
 - Rows 8, 10, 12 and 13 were written from memory of the text and stand as they are.
 - Levels 4 to 13 each get a Kannada title beside the English one, as levels 1 to 3 have.
+- Level 13 is the city Śumbha took from Indra, not a bare summit (owner, 2026-11-29). In the text the kings take
+  Indra's rule over the three worlds; the city on the cloud is the game's picture of it.
 
 ## Sources
 

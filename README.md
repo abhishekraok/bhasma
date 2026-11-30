@@ -1,7 +1,7 @@
 # Bhasma (ಭಸ್ಮ)
 
 A souls-like set in ancient Karnataka that runs in the browser. Thirteen levels in three acts: from the Tulunadu coast
-up the Ghats, across the Deccan, and to a summit above the clouds. About 10 minutes each on a first run; the start
+up the Ghats, across the Deccan, and to a city on the clouds. About 10 minutes each on a first run; the start
 menu lets you begin at any of them, and the browser remembers how far you have come. Everything in it is procedural
 (geometry, textures, animation, sound): there are no asset files. The story is in [STORY.md](STORY.md).
 
@@ -54,7 +54,7 @@ boss.
 10. **Hampi.** Boulder hills on the Tungabhadra; Raktabīja, whose every drop of blood on rock grows another of him.
 11. **Kateel.** A river in spate on the monsoon coast; Aruṇa, whom nothing on two legs or four can kill.
 12. **The Fort.** Gate inside gate under a storm; Niśumbha, the younger king, who is struck down and gets up.
-13. **The Summit.** A knife ridge above the cloud at first light; Śumbha, and the last duel.
+13. **Amaravati.** The city of the gods on the cloud at first light, the land far below; Śumbha, and the last duel.
 
 The first act's frame is the sthala purana of Shankaranarayana: the sage Kroda's penance while the demons Khara and
 Ratta held the land. Its bosses are of Khara's host; Khara and Ratta themselves are left for Shankara and Narayana.

@@ -1,5 +1,5 @@
-// Śumbha, king of the three worlds, alone on the summit. First half: he goes through his weapons and each poise break
-// shatters what he holds; he takes up the next (bow → sword and shield → mace → bare hands). Second half: the summit
+// Śumbha, king of the three worlds, alone in the city he took. First half: he goes through his weapons and each poise break
+// shatters what he holds; he takes up the next (bow → sword and shield → mace → bare hands). Second half: the court
 // rises, and the broken weapons come back to him as fire; he fights with all of them at once. He has six arms: the two
 // in front strike, and each of the four behind carries a weapon the front pair is not using (makeRig, `arms`).
 import * as THREE from 'three';

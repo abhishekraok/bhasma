@@ -591,7 +591,7 @@ export class Level12 extends Level {
     for (let y = 0.5; y < h; y += 0.62) { const g = bar.clone(); g.scale(w, 0.07, 0.1); g.translate(0, y, 0); parts.push(g); }
     return mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)), false);
   }
-  // far ridges of the Ghats standing out of the cloud; to the north the summit (the next level), lost in the storm
+  // far ridges of the Ghats standing out of the cloud; to the north one peak higher than the rest, lost in the storm
   _backdrop() {
     const g = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ color: 0x0b0e16, fog: false });
     for (const [R, hb, hk, col, k] of [[300, 10, 60, 0x0c0f18, 3.1], [520, 18, 110, 0x0a0d15, 4.3], [800, 30, 160, 0x090b12, 5.7]]) {
