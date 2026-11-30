@@ -194,12 +194,13 @@ class Aruna extends Boss {
     return best;
   }
   // His leap comes down just short of where you stood. With a comb by you he carries on and lands under it: chosen
-  // once as his aim locks, turned to before his feet leave the rock.
+  // once as his aim locks, turned to before his feet leave the rock. That comb falls when he lands, however coarse the
+  // frames (the blow is resolved a frame's travel short of the landing).
   aimLeap(A, dt) {
     if (this.t < A.track || this.evDone.aimed) return;
     if (this.leapTo === undefined) {
       this.leapTo = null;
-      const h = this.combBy(this.w.player.pos, COMB.near);
+      const h = this.leapComb = this.combBy(this.w.player.pos, COMB.near);
       if (h) {
         const ux = this.pos.x + Math.sin(this.yaw) * this.leapDist - h.x, uz = this.pos.z + Math.cos(this.yaw) * this.leapDist - h.z, ul = Math.hypot(ux, uz);
         if (ul > COMB.land) { this.leapTo = [h.x + ux / ul * COMB.land, h.z + uz / ul * COMB.land]; this.leapDist = Math.hypot(this.leapTo[0] - this.pos.x, this.leapTo[1] - this.pos.z); }
@@ -319,9 +320,9 @@ class Aruna extends Boss {
   }
   _aoe(o) {
     super._aoe(o);
-    if (this.cur && this.cur.leap && this.stungT <= 0) { const hv = this.nearHive(o.r + 0.9); if (hv) this.strikeHive(hv, 'leap'); }
+    if (this.cur && this.cur.leap && this.stungT <= 0) { const hv = this.leapComb && !this.leapComb.used ? this.leapComb : this.nearHive(o.r + 0.9); if (hv) this.strikeHive(hv, 'leap'); }
   }
-  startAttack(A, dist) { super.startAttack(A, dist); this._lx = this.pos.x; this._lz = this.pos.z; this.comb = undefined; this.leapTo = undefined; this.strides = 0; }
+  startAttack(A, dist) { super.startAttack(A, dist); this._lx = this.pos.x; this._lz = this.pos.z; this.comb = undefined; this.leapTo = undefined; this.leapComb = null; this.strides = 0; }
   updateExtra(dt, dist, toP) {
     if (this.state === 'stung') { // beating at them with his hands, staggering about the rock
       this.yaw += Math.sin(this.w.time * 2.3) * dt * 1.2;
