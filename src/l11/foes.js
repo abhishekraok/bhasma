@@ -221,7 +221,7 @@ class Aruna extends Boss {
     this.stungT = 9.5; this.ts = this.phase > 1 ? 0.95 : 0.85;
     if (L.hives.every((q) => q.used)) this.allSpent = true;
     this.shareFloor = this.allSpent ? 0 : Math.max(0, this.hp - this.def.hp * 0.26); // a share per hive: the swarm and your blade together take this much, then it goes home
-    this.beeHurt(this.def.hp * 0.13);
+    this.beeHurt(this.def.hp * 0.06);
     if (!this.dead) this.setState('stung', 0.1);
     this.stings = (this.stings || 0) + 1;
     if (this.stings === 1) w.cue('The bees are on him. Now your blade bites.', 4);
@@ -352,7 +352,7 @@ class Aruna extends Boss {
     else if (this.state !== 'attack') this.chained = false;
     if (this.stungT > 0 && !this.dead) {
       if (!this.allSpent) this.stungT -= dt; else this.stungT = Math.max(this.stungT, 1);
-      this.beeHurt(this.def.hp * 0.0125 * dt);
+      this.beeHurt(this.def.hp * 0.006 * dt);
       for (let i = 0, n = Math.floor(dt * 16 + Math.random()); i < n; i++) { const a = Math.random() * 6.283, d = 0.6 + Math.random() * 1.6; this.w.fx.alpha.spawn({ x: this.pos.x + Math.cos(a) * d, y: this.pos.y + 0.6 + Math.random() * 3.6, z: this.pos.z + Math.sin(a) * d, vx: -Math.sin(a) * 2, vy: (Math.random() - 0.5) * 0.6, vz: Math.cos(a) * 2, life: 0.9, s0: 0.5, s1: 1.4, r: 0.05, g: 0.035, b: 0.01, a: 0.28, drag: 1.5 }); } // the haze of the swarm round him
       if (this.stungT <= 0) {
         this.stungT = 0; this.ts = this.phase > 1 ? 1.14 : 1; this.swarm.recallAll();
