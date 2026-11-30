@@ -72,6 +72,7 @@ const SCENES = {
   9: { fire: 1, who: ['merchant'], lines: [
     ['merchant', `A hundred years without rain. I dug tanks once, for merit and for my name on the stone. The stone is what is left.`],
     ['merchant', `Durgama took the Vedas, so the rites stopped, and the rain is a rite. Even I can follow that sum.`],
+    ['merchant', `When she ends him, the sage says, she will take his name: Durgā. Some debts are paid in names.`],
     ['merchant', `Drink little here. Nothing in this country gives twice.`],
   ] },
   10: { fire: 1, who: ['sage'], lines: [
