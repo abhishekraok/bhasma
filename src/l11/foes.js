@@ -3,6 +3,8 @@
 // Bees have six legs. Round the rim of the rock hang the combs of the rock-bee; bring him against one (make his run end
 // in it, make his leap land under it, or break his stance beside it) and the swarm comes down on him. While the bees are
 // on him his bar falls on its own and your blows bite. Each hive rises once; when the last has risen, the bees stay.
+// "Against one" is generous: with a comb within COMB.near of the spot where his run passes you or his leap locks on
+// you, and not behind him, the run goes on into it and the leap comes down under it, wherever on the rock he started.
 import * as THREE from 'three';
 import { Enemy, Boss, EDEF, BOSSES } from '../enemies.js';
 import { arunaHead, arunaDress } from './sculpt.js';
@@ -14,6 +16,7 @@ import { sat, turnToward, yawOf, angDiff, clamp } from '../util.js';
 const V3 = THREE.Vector3;
 const _a = new V3(), _b = new V3(), _d = new V3();
 const rand = (a, b) => a + Math.random() * (b - a);
+const COMB = { near: 5.5, turn: 3.2, touch: 3.6, land: 3.4, stride: 0.21, strides: 6 };
 
 // ---------------- the body: a king of the asuras, dark red, in the gold of the Yakshagana stage ----------------
 KINDS.aruna = {
@@ -179,6 +182,33 @@ class Aruna extends Boss {
     for (const h of this.w.level.hives) { if (h.used) continue; const dd = Math.hypot(h.x - this.pos.x, h.z - this.pos.z); if (dd < bd) { bd = dd; best = h; } }
     return best;
   }
+  // the comb still hanging nearest to a spot, if it is within d of it and not behind him
+  combBy(at, d) {
+    if (this.stungT > 0) return null;
+    const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw); let best = null, bd = d;
+    for (const h of this.w.level.hives) {
+      if (h.used) continue;
+      const dd = Math.hypot(h.x - at.x, h.z - at.z);
+      if (dd < bd && (h.x - this.pos.x) * fx + (h.z - this.pos.z) * fz > 0) { bd = dd; best = h; }
+    }
+    return best;
+  }
+  // His leap comes down just short of where you stood. With a comb by you he carries on and lands under it: chosen
+  // once as his aim locks, turned to before his feet leave the rock.
+  aimLeap(A, dt) {
+    if (this.t < A.track || this.evDone.aimed) return;
+    if (this.leapTo === undefined) {
+      this.leapTo = null;
+      const h = this.combBy(this.w.player.pos, COMB.near);
+      if (h) {
+        const ux = this.pos.x + Math.sin(this.yaw) * this.leapDist - h.x, uz = this.pos.z + Math.cos(this.yaw) * this.leapDist - h.z, ul = Math.hypot(ux, uz);
+        if (ul > COMB.land) { this.leapTo = [h.x + ux / ul * COMB.land, h.z + uz / ul * COMB.land]; this.leapDist = Math.hypot(this.leapTo[0] - this.pos.x, this.leapTo[1] - this.pos.z); }
+      }
+    }
+    if (!this.leapTo) { this.evDone.aimed = true; return; }
+    const to = yawOf(this.leapTo[0] - this.pos.x, this.leapTo[1] - this.pos.z);
+    if (this.t < A.leap[0]) this.yaw = turnToward(this.yaw, to, 9 * dt); else { this.yaw = to; this.evDone.aimed = true; }
+  }
   strikeHive(h, how) {
     const w = this.w, L = w.level, idx = L.hives.indexOf(h);
     h.used = true; h.shake = 1;
@@ -244,15 +274,25 @@ class Aruna extends Boss {
   // his run: it turns him toward you while he paws the ground, then it can only lean; anything that does not give stops him
   _hits(dist, dy) {
     const A = this.cur;
-    if (!A.charge) { super._hits(dist, dy); return; }
+    if (!A.charge) { if (A.leap) this.aimLeap(A, this._dt || 1 / 60); super._hits(dist, dy); return; }
     const t = this.t, w = this.w, p = w.player, dt = this._dt || 1 / 60;
     const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), rx = p.pos.x - this.pos.x, rz = p.pos.z - this.pos.z, along = rx * fx + rz * fz, side = rx * fz - rz * fx;
     const c0 = A.charge[0], c1 = A.charge[1];
     if (t >= c0 && t < c1) {
       const moved = Math.hypot(this.pos.x - this._lx, this.pos.z - this._lz), want = A.charge[2] * this.ts * dt;
-      if (along > 1.2 * this.radius && !p.dead) this.yaw = turnToward(this.yaw, yawOf(rx, rz), A.steer * dt);
-      if (t > c0 + 0.15 && want > 1e-5 && moved < want * 0.4) { this._lx = this.pos.x; this._lz = this.pos.z; this.crash(); return; }
-      if (along < -(A.over || 3) || (p.dead && t > c0 + 0.5)) this.t = c1;
+      const ahead = along > 1.2 * this.radius && !p.dead;
+      // you are out of his way: a comb hanging by where you stood draws the rest of the run into it
+      if (this.comb === undefined && !ahead) this.comb = p.dead ? null : this.combBy(this.pos, COMB.near + 1.2 * this.radius); // he is that far short of you
+      if (this.comb) this.yaw = turnToward(this.yaw, yawOf(this.comb.x - this.pos.x, this.comb.z - this.pos.z), COMB.turn * dt);
+      else if (ahead) this.yaw = turnToward(this.yaw, yawOf(rx, rz), A.steer * dt);
+      // the rock stops him when he meets it square; under a comb any meeting will do
+      const AR = w.level.arena, ax = this.pos.x - AR.x, az = this.pos.z - AR.z, ad = Math.hypot(ax, az) || 1;
+      const brush = ad > AR.r - this.radius - 0.25 && fx * ax + fz * az > ad * 0.15 && this.stungT <= 0 && this.nearHive(COMB.touch);
+      const square = moved < want * 0.4 && !(this.comb && !this.comb.used); // drawn to a comb, he scrapes along the rock until he is under it
+      if (t > c0 + 0.15 && want > 1e-5 && (square || brush)) { this._lx = this.pos.x; this._lz = this.pos.z; this.crash(); return; }
+      if ((along < -(A.over || 3) && !this.comb) || (p.dead && t > c0 + 0.5)) this.t = c1;
+      // the run does not tire short of you: it ends past you or against the rock (two more strides at a time)
+      else if (t >= c1 - 0.09 && this.strides < COMB.strides) { this.t -= COMB.stride; this.strides++; }
       if (Math.random() < dt * 40) { const x = this.pos.x - fx * 1.2 + (Math.random() - 0.5), z = this.pos.z - fz * 1.2 + (Math.random() - 0.5); if (w.level.wet(x, z)) w.fx.splash(_a.set(x, this.pos.y + 0.1, z), 4); else w.fx.alpha.spawn({ x, y: this.pos.y + 0.1, z, vx: -fx * 1.5 + (Math.random() - 0.5), vy: 0.6 + Math.random(), vz: -fz * 1.5 + (Math.random() - 0.5), life: 0.8, s0: 0.4, s1: 1.6, r: 0.22, g: 0.16, b: 0.12, a: 0.18, drag: 1.2 }); }
       for (let i = 0; i < A.act.length; i++) {
         if (this.hitDone[i] || Math.abs(dy) > 2.4) continue;
@@ -272,7 +312,7 @@ class Aruna extends Boss {
     w.fx.sparks(_a, _b.set(-fx, 0.6, -fz), 30, 8, [1.4, 1.1, 0.7]);
     for (let i = 0; i < 24; i++) w.fx.alpha.spawn({ x: _a.x + (Math.random() - 0.5), y: _a.y + Math.random(), z: _a.z + (Math.random() - 0.5), vx: -fx * 2 + (Math.random() - 0.5) * 2, vy: 0.5 + Math.random(), vz: -fz * 2 + (Math.random() - 0.5) * 2, life: 1.2, s0: 0.3, s1: 1.8, r: 0.22, g: 0.18, b: 0.15, a: 0.25, drag: 1.5 });
     this.release(); this.airborne = false; this.knock.set(-fx * 3, 0, -fz * 3);
-    const hv = this.nearHive(3.6);
+    const hv = this.nearHive(COMB.touch);
     if (hv) { this.strikeHive(hv, 'rush'); return; }
     this.stunned = true; this.stunDur = 1.5; this.poise = this.def.poise; this.setState('stun', 0.08); w.audio.guardBreak(); w.onBossStun();
     if (!this.toldRock && !this.stings) { this.toldRock = true; w.cue('Bare rock only dazes him. Make his run end under a comb.', 4); }
@@ -281,7 +321,7 @@ class Aruna extends Boss {
     super._aoe(o);
     if (this.cur && this.cur.leap && this.stungT <= 0) { const hv = this.nearHive(o.r + 0.9); if (hv) this.strikeHive(hv, 'leap'); }
   }
-  startAttack(A, dist) { super.startAttack(A, dist); this._lx = this.pos.x; this._lz = this.pos.z; }
+  startAttack(A, dist) { super.startAttack(A, dist); this._lx = this.pos.x; this._lz = this.pos.z; this.comb = undefined; this.leapTo = undefined; this.strides = 0; }
   updateExtra(dt, dist, toP) {
     if (this.state === 'stung') { // beating at them with his hands, staggering about the rock
       this.yaw += Math.sin(this.w.time * 2.3) * dt * 1.2;

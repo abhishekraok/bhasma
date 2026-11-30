@@ -162,7 +162,8 @@ function replay(world, foe, setup, atk, parts, scenario) {
   try {
     foe.startAttack(atk, entryDistance);
     const sequence = foe.atkSeq;
-    for (let i = 1; i <= Math.ceil((atk.dur + 1) / dt); i++) {
+    // 1.5 s of slack: a run may go on past its length while its target stays ahead (Aruṇa: up to 1.26 s)
+    for (let i = 1; i <= Math.ceil((atk.dur + 1.5) / dt); i++) {
       world.time = i * dt;
       // A hit in an earlier window cannot mask the next hit via invulnerability or recoil.
       if (resetPlayer) {
