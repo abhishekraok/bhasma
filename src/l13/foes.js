@@ -234,11 +234,11 @@ export class Shumbha extends Boss {
       X[key] = { up, fo, hand, sx, rest, bend, ph: Object.keys(X).length * 1.7 };
     };
     mkArm('ur', -1, [0.86, 0.0, -0.1], [-0.25, -2.0], [0, -0.85]);  // upper right: the mace, held high
-    mkArm('ul', 1, [0.86, 0.0, -0.1], [-0.25, -2.0], [0, -0.85]);   // upper left: the bow
+    mkArm('ul', 1, [0.86, 0.0, -0.1], [-0.25, -2.0], [-0.6, 0.2]);  // upper left: the bow, its forearm level and forward as a bow arm is
     mkArm('lr', -1, [0.8, -0.15, -0.07], [-0.3, -1.0], [-0.7, 0]);  // lower right: the sword, low and wide
     mkArm('ll', 1, [0.8, -0.15, -0.07], [-0.3, -1.0], [-0.7, 0]);   // lower left: the shield
     // where each one is: in the front hands (hold), or in the hand of its own arm (stow)
-    W.bow.hold = [rig.armL.hand, [0, 0, 0], [0, 0, 0]]; W.bow.stow = [X.ul.hand, [0, 0, 0], [0.5, 0, 0]];
+    W.bow.hold = [rig.armL.hand, [0, 0, 0], [0, 0, 0]]; W.bow.stow = [X.ul.hand, [0, 0, 0.675], [Math.PI, 0, -Math.PI / 2]]; // the middle of the stave in the fist (the bow's own origin is at its string), upright, its belly out to his side so that it reads as a bow from in front
     W.sword.hold = [rig.armR.hand, [0, 0, 0], [0, 0, 0]]; W.sword.stow = [X.lr.hand, [0, 0, 0], [0.35, -0.45, 0]];
     W.shield.hold = [rig.armL.fo, [0, -rig.armF * 0.62, 0.09], [0, 0, 0]]; W.shield.stow = [X.ll.fo, [0, -rig.armF * 0.62, 0.09], [0, 0, 0]];
     W.mace.hold = [rig.armR.hand, [0, 0, 0], [0, 0, 0]]; W.mace.stow = [X.ur.hand, [0, 0, 0], [0.7, 0, 0]];
