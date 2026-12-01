@@ -69,6 +69,8 @@ rest of that file is helpers, and level 1's own `_build`, which you can skip).
   metal, cloth), `_outline` (the edge of the walkable ground, for lining it), `_grass`/`_scatterGrass`, `_decal`,
   `_veil`, `_reflector`, `_sky`, `_lights`, `_atmos` (fog and light per zone), `update`, `_ambient` (drifting particles).
 - `this.water`, `this.arenaDecal` and `this.veil` are optional. The rest is required.
+- A pack that builds its own `Reflector` calls `twinMirror(water, this.scene)` (`level.js`), as `src/l8/world.js`
+  does: without it each reflection makes three.js re-derive the scene's shader programs.
 
 Every level must have:
 
