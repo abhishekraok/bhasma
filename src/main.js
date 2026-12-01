@@ -18,12 +18,6 @@ import { Menu } from './menu.js';
 import { BEACON, COLLECTOR, countVisit } from './collector.js';
 
 
-const canvas = document.getElementById('c');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.25;
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(54, innerWidth / innerHeight, 0.12, 900);
 const params = new URLSearchParams(location.search);
 // ?seed=N (or world.seed(n) later): Math.random repeats run for run, so a bot run or a scripted fight replays exactly.
 function seedRandom(n) { // mulberry32
@@ -39,7 +33,15 @@ const KEEP = { get(k) { try { return JSON.parse(localStorage.getItem('bhasma.' +
 const OFFER = { hp: 12, stam: 5, dmg: 0.05 }; // what one offering at a fire gives
 // The settings menu's choices, kept like progress (test runs use the defaults). vol and cam run 0 to 10.
 const SET = { vol: 10, cam: 5, invert: false, rumble: true, gfx: 'high', share: true, ...(TESTING ? {} : KEEP.get('settings')) }; // share: the published game may send its gameplay log (record.js) and count the visit
-if (SET.share && !TESTING) countVisit(); // a test run reads no settings, so it cannot know the player said no
+// Counted before the renderer exists: a browser that cannot draw the game still came. A test run reads no settings,
+// so it cannot know the player said no.
+if (SET.share && !TESTING) countVisit();
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.25;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(54, innerWidth / innerHeight, 0.12, 900);
 const GFX = SET.gfx; // what this page was built with: a change waits for the next level load
 let prScale = 1; // lowered by the governor below when frames run long
 const PR = () => Math.min(devicePixelRatio || 1, +(params.get('pr') || 1.5)) * prScale;
@@ -230,8 +232,10 @@ const hintsScreen = (m) => {
   ] };
 };
 const REPO = 'github.com/abhishekraok/bhasma';
-const SHARES = COLLECTOR && BEACON ? 'Visits are counted and play is logged' : COLLECTOR ? 'Play is logged' : BEACON ? 'Visits are counted' : '';
-const aboutScreen = (m) => ({ title: 'About', body: () => '<p class="lore">Free and open source.<br>© 2026 Abhishek Rao</p>' + (SHARES ? `<p class="mnote">${SHARES} without your name. Settings turns it off.</p>` : ''), items: () => [
+// the count stops with the next page load: Cloudflare's script, once loaded, reports once more as the page closes
+const SHARES = COLLECTOR && BEACON ? 'Visits are counted and play is logged, without your name.<br>Settings turns both off, the count from your next visit.'
+  : COLLECTOR ? 'Play is logged without your name. Settings turns it off.' : BEACON ? 'Visits are counted, without your name. Settings turns it off from your next visit.' : '';
+const aboutScreen = (m) => ({ title: 'About', body: () => '<p class="lore">Free and open source.<br>© 2026 Abhishek Rao</p>' + (SHARES ? `<p class="mnote">${SHARES}</p>` : ''), items: () => [
   { label: 'Source', sub: REPO, act: () => window.open('https://' + REPO, '_blank', 'noopener') }, // a controller press cannot open a tab: the address is there to read
   backItem(m),
 ] });
