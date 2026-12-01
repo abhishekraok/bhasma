@@ -8,6 +8,20 @@ export function visualRandom(fn) {
   try { return fn(); } finally { Math.random = saved; }
 }
 
+// three.js keeps one compiled program per material and re-derives it whenever a material is next drawn on another kind
+// of mesh, or in another render (a mirror's), than last time. A twin gives one of those uses a material of its own
+// that reads and writes every property of the original (its id too, so it draws in the same order): whatever game
+// code sets on either is set on both. Object.create(original) would do the same, but V8 reads an object far more
+// slowly once it is a prototype, so the twins share one prototype per class, of accessors.
+const twinProtos = new Map(), LINKED = ['id', 'onBeforeCompile', 'customProgramCacheKey', 'onBeforeRender'];
+export function twinMaterial(m) {
+  m = m.twinOf || m;
+  const proto = Object.getPrototypeOf(m);
+  let tp = twinProtos.get(proto); if (!tp) twinProtos.set(proto, tp = Object.create(proto));
+  for (const k of [...Object.keys(m), ...LINKED]) if (k !== '_listeners' && !Object.prototype.hasOwnProperty.call(tp, k)) Object.defineProperty(tp, k, { get() { return this.twinOf[k]; }, set(v) { this.twinOf[k] = v; } });
+  const t = Object.create(tp); t.twinOf = m; t._listeners = undefined; return t;
+}
+
 export const DEG = Math.PI / 180;
 export const TAU = Math.PI * 2;
 export const clamp = (x, a, b) => Math.min(b, Math.max(a, x));

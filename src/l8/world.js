@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { Level, Batch, M4 } from '../level.js';
+import { Level, Batch, M4, twinMirror } from '../level.js';
 import { moonTexture } from '../tex.js';
 import { rng, fbm, noise2, lerp, sat, smooth, clamp } from '../util.js';
 import { buildTrap } from './boulder.js';
@@ -644,6 +644,7 @@ export class Level8 extends Level {
     const water = this.water = new Reflector(g, { shader, textureWidth: rw, textureHeight: rh, clipBias: 0.01, multisample: 0 });
     water.material.transparent = true; water.material.depthWrite = false;
     water.rotation.x = -Math.PI / 2; water.renderOrder = 3; water.position.set((LAKE.x0 + LAKE.x1) / 2, WATER, (LAKE.z0 + LAKE.z1) / 2); this.scene.add(water);
+    twinMirror(water, this.scene);
     // still water: the mirror is drawn again only every other frame, small, and without the grass (see _grass)
     const draw = water.onBeforeRender; let n = 0;
     water.onBeforeRender = function (...a) {

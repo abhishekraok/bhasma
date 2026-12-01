@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { stoneTextures, grainTexture, mandalaTexture, moonTexture } from './tex.js';
-import { rng, fbm, noise2, clamp, lerp, sat, smooth } from './util.js';
+import { rng, fbm, noise2, clamp, lerp, sat, smooth, twinMaterial } from './util.js';
 import { keepsakeMesh } from './keepsakes.js';
 import { COCONUT_FROND } from './palm-fronds.js';
 
@@ -79,6 +79,20 @@ function M4(x, y, z, ry = 0, sx = 1, sy = 1, sz = 1, rx = 0, rz = 0) {
 }
 
 export { Batch, M4, SKY_GLSL };
+
+// A mirror draws the scene in a nested render whose lights carry another state version than the main render's, so
+// three.js re-derived the program of every material in it twice a frame. In the mirror each mesh draws with a twin
+// (util.js) instead: only lit ones, which are those three.js checks the lights of. Shader hooks of a level's own may keep
+// state per compile, so materials with one keep their own.
+const lit = (m) => m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial || m.isShadowMaterial || (m.isShaderMaterial && m.lights);
+export function twinMirror(water, scene) {
+  const draw = water.onBeforeRender, plain = THREE.Material.prototype.onBeforeCompile, twins = new Map(), swapped = [];
+  const twin = (m) => { let t = twins.get(m); if (!t) twins.set(m, t = lit(m) && m.onBeforeCompile === plain ? twinMaterial(m) : m); return t; };
+  water.onBeforeRender = function (...a) {
+    scene.traverseVisible((o) => { if (o.material && o !== water) { swapped.push(o, o.material); o.material = Array.isArray(o.material) ? o.material.map(twin) : twin(o.material); } });
+    try { draw.apply(this, a); } finally { for (let i = 0; i < swapped.length; i += 2) swapped[i].material = swapped[i + 1]; swapped.length = 0; }
+  };
+}
 
 export class Level {
   constructor(scene, fx, renderer, quality = {}) {
@@ -936,7 +950,7 @@ export class Level {
     const rw = Math.min(1920, Math.max(640, Math.round(innerWidth * 0.75))), rh = Math.max(360, Math.round(rw * innerHeight / Math.max(1, innerWidth)));
     const water = new Reflector(g, { shader, textureWidth: rw, textureHeight: rh, clipBias: 0.01, multisample: 2 });
     water.material.transparent = true; water.material.depthWrite = false;
-    water.rotation.x = -Math.PI / 2; water.renderOrder = 3; this.scene.add(water);
+    water.rotation.x = -Math.PI / 2; water.renderOrder = 3; this.scene.add(water); twinMirror(water, this.scene);
     return water;
   }
   _water() { // a film of water on the sanctum floor that mirrors the fight

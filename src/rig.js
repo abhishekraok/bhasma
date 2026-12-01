@@ -2,7 +2,7 @@
 // Hands are placed on a sphere around the shoulder (azimuth/elevation/reach) so linear interpolation gives arcs,
 // and the blade direction is authored directly — what you key is what hits.
 import * as THREE from 'three';
-import { DEG, clamp, visualRandom } from './util.js';
+import { DEG, clamp, visualRandom, twinMaterial } from './util.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildBody, headGeometry, fistGeometry, footGeometry, pleatGeometry } from './body.js';
 import { dressDhumrakshaHead } from './dhumraksha-head.js';
@@ -10,6 +10,10 @@ import { dressDhumraksha } from './dhumraksha-costume.js';
 import { ArcherBow } from './archer-bow.js';
 import { roadLook } from './road-cast.js';
 import { dressTrishiraHead, dressTrishira } from './trishira-costume.js';
+
+// The skin shares its materials with the rigid parts, so it draws with twins (util.js). Its shadow likewise gets depth
+// materials of its own rather than the one every other caster uses.
+const SKIN_DEPTH = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), SKIN_DISTANCE = new THREE.MeshDistanceMaterial();
 
 // Every joint carries several small meshes (limb, joint ball, ornaments). Merging them per material
 // keeps the look and roughly halves draw calls, which is what the frame time is actually bound by.
@@ -434,8 +438,8 @@ export class Rig {
     // the skin: one mesh bound to the joints
     root.updateMatrixWorld(true);
     const bones = [hips, spine, chest, head, this.armR.up, this.armR.fo, this.armR.hand, this.armL.up, this.armL.fo, this.armL.hand, this.legR.th, this.legR.sh, this.legR.ft, this.legL.th, this.legL.sh, this.legL.ft];
-    const skin = this.skin = new THREE.SkinnedMesh(buildBody(kindName, K, { hipH: this.hipH, thighL, shinL, armU, armF, shW, shH, hipW }), [M.skin, M.cloth, M.cloth2, M.gold]);
-    skin.castShadow = true; skin.receiveShadow = true;
+    const skin = this.skin = new THREE.SkinnedMesh(buildBody(kindName, K, { hipH: this.hipH, thighL, shinL, armU, armF, shW, shH, hipW }), [M.skin, M.cloth, M.cloth2, M.gold].map(twinMaterial));
+    skin.castShadow = true; skin.receiveShadow = true; skin.customDepthMaterial = SKIN_DEPTH; skin.customDistanceMaterial = SKIN_DISTANCE;
     skin.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 2.3); // generous and fixed, so each pass can cull it without re-skinning on the CPU
     root.add(skin);
     skin.bind(new THREE.Skeleton(bones), new THREE.Matrix4());
