@@ -15,7 +15,7 @@ import { HUD } from './hud.js';
 import { yawOf, angDiff, sat, damp, visualRandom } from './util.js';
 import { N, BIG, fillGlyphs } from './data.js';
 import { Menu } from './menu.js';
-import { COLLECTOR } from './collector.js';
+import { BEACON, COLLECTOR, countVisit } from './collector.js';
 
 
 const canvas = document.getElementById('c');
@@ -38,7 +38,8 @@ const SIM_ONLY = params.has('skip') && params.has('bot') && params.has('sim'); /
 const KEEP = { get(k) { try { return JSON.parse(localStorage.getItem('bhasma.' + k)); } catch { return null; } }, set(k, v) { if (TESTING) return; try { localStorage.setItem('bhasma.' + k, JSON.stringify(v)); } catch { /* a private window */ } } };
 const OFFER = { hp: 12, stam: 5, dmg: 0.05 }; // what one offering at a fire gives
 // The settings menu's choices, kept like progress (test runs use the defaults). vol and cam run 0 to 10.
-const SET = { vol: 10, cam: 5, invert: false, rumble: true, gfx: 'high', share: true, ...(TESTING ? {} : KEEP.get('settings')) }; // share: the published game may send its gameplay log (record.js)
+const SET = { vol: 10, cam: 5, invert: false, rumble: true, gfx: 'high', share: true, ...(TESTING ? {} : KEEP.get('settings')) }; // share: the published game may send its gameplay log (record.js) and count the visit
+if (SET.share && !TESTING) countVisit(); // a test run reads no settings, so it cannot know the player said no
 const GFX = SET.gfx; // what this page was built with: a change waits for the next level load
 let prScale = 1; // lowered by the governor below when frames run long
 const PR = () => Math.min(devicePixelRatio || 1, +(params.get('pr') || 1.5)) * prScale;
@@ -209,7 +210,7 @@ function settingsScreen(m) {
       { label: 'Invert camera', value: () => SET.invert ? 'On' : 'Off', step: () => set('invert', !SET.invert) },
       { label: 'Controller rumble', value: () => SET.rumble ? 'On' : 'Off', step: () => set('rumble', !SET.rumble) },
       { label: 'Graphics', sub: SET.gfx !== GFX && !params.has('q') ? 'when a level next loads' : '', value: () => SET.gfx === 'low' ? 'Low' : 'High', step: () => set('gfx', SET.gfx === 'low' ? 'high' : 'low') },
-      { label: 'Share how you play', hidden: !COLLECTOR, sub: 'no name, no voice', value: () => SET.share ? 'On' : 'Off', step: () => set('share', !SET.share) },
+      { label: 'Share how you play', hidden: !COLLECTOR && !BEACON, sub: 'no name, no voice', value: () => SET.share ? 'On' : 'Off', step: () => set('share', !SET.share) },
       { label: 'Full screen', hidden: !document.fullscreenEnabled, sub: fsFail ? 'press F11, or choose this with a key or a click' : '', value: () => document.fullscreenElement ? 'On' : 'Off', step: toggleFull },
       backItem(m),
     ],
@@ -229,7 +230,8 @@ const hintsScreen = (m) => {
   ] };
 };
 const REPO = 'github.com/abhishekraok/bhasma';
-const aboutScreen = (m) => ({ title: 'About', body: () => '<p class="lore">Free and open source.<br>© 2026 Abhishek Rao</p>' + (COLLECTOR ? '<p class="mnote">Play is logged without your name. Settings turns it off.</p>' : ''), items: () => [
+const SHARES = COLLECTOR && BEACON ? 'Visits are counted and play is logged' : COLLECTOR ? 'Play is logged' : BEACON ? 'Visits are counted' : '';
+const aboutScreen = (m) => ({ title: 'About', body: () => '<p class="lore">Free and open source.<br>© 2026 Abhishek Rao</p>' + (SHARES ? `<p class="mnote">${SHARES} without your name. Settings turns it off.</p>` : ''), items: () => [
   { label: 'Source', sub: REPO, act: () => window.open('https://' + REPO, '_blank', 'noopener') }, // a controller press cannot open a tab: the address is there to read
   backItem(m),
 ] });

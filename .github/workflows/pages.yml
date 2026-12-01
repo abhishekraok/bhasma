@@ -30,6 +30,7 @@ jobs:
       - run: npm run build
         env:
           VITE_COLLECTOR: ${{ vars.COLLECTOR_URL }} # where the published game sends notes and logs; unset: nowhere
+          VITE_CF_BEACON: ${{ vars.CF_BEACON_TOKEN }} # the visit counter's site token (Cloudflare Web Analytics); unset: no counter
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist

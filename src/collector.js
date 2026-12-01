@@ -16,3 +16,17 @@ export function query() {
 export async function gzip(text) {
   return new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
 }
+
+// The visit counter is Cloudflare Web Analytics, switched on by a site token (VITE_CF_BEACON, which the Pages workflow
+// sets). Its script tells Cloudflare the page was opened: this page's address and the referring page's, both without
+// their query, and how long the load took. It keeps no cookie and stores nothing, so it counts visits, not people.
+// Without a token the script is never fetched. DEVELOPMENT.md, Published game.
+const TOKEN = String((import.meta.env && import.meta.env.VITE_CF_BEACON) || '').trim();
+export const BEACON = /^[A-Za-z0-9_-]{16,64}$/.test(TOKEN) ? TOKEN : '';
+export function countVisit() {
+  if (!BEACON || document.querySelector('script[data-cf-beacon]')) return;
+  const s = document.createElement('script');
+  s.type = 'module'; s.src = 'https://static.cloudflareinsights.com/beacon.min.js'; // as Cloudflare's own snippet loads it
+  s.dataset.cfBeacon = JSON.stringify({ token: BEACON, spa: false }); // spa: the game is one page and never navigates
+  document.head.appendChild(s);
+}
