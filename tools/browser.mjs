@@ -22,8 +22,7 @@ export async function open({ viewport = { width: 1280, height: 720 } } = {}) {
   const browsers = new Set();
   const start = async () => {
     const browser = await launch();
-    browsers.add(browser);
-    browser.on('disconnected', () => browsers.delete(browser));
+    browsers.add(browser); // kept after it disconnects: close() must still wait for its profile to be deleted
     return browser;
   };
   const load = async (browser, query) => {
@@ -95,9 +94,9 @@ async function windowsEdge(args) {
   // (scripts exit without awaiting a page's own browser, or crash), so kill it by its Windows pid on exit.
   const cdp = await browser.newBrowserCDPSession();
   const winPid = (await cdp.send('SystemInfo.getProcessInfo')).processInfo.find((p) => p.type === 'browser').id;
-  const cleanup = () => {
+  const cleanup = () => { // on exit, so it cannot wait asynchronously
     try { execFileSync('taskkill.exe', ['/PID', String(winPid), '/T', '/F'], { stdio: 'ignore' }); } catch {}
-    try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
+    for (let i = 0; i < 10 && fs.existsSync(dir); i++) try { fs.rmSync(dir, { recursive: true, force: true }); } catch { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 300); }
   };
   windowsBrowsers.add(cleanup);
   const disconnect = browser.close.bind(browser);
@@ -105,7 +104,6 @@ async function windowsEdge(args) {
   browser.close = async () => {
     closing ??= (async () => {
       try { await cdp.send('Browser.close'); } catch {}
-      windowsBrowsers.delete(cleanup);
       await disconnect().catch(() => {});
       // Edge keeps its profile open until it has quite gone, often seconds after being asked; each one left is tens of MB.
       if (edge.exitCode === null) await new Promise((r) => { edge.once('exit', r); setTimeout(r, 10000); });
@@ -113,6 +111,7 @@ async function windowsEdge(args) {
         if (i === 10) try { execFileSync('taskkill.exe', ['/PID', String(winPid), '/T', '/F'], { stdio: 'ignore' }); } catch {}
         await fs.promises.rm(dir, { recursive: true, force: true }).catch(() => new Promise((r) => setTimeout(r, 500)));
       }
+      windowsBrowsers.delete(cleanup); // only now: a script that exits halfway through closing still cleans up
     })();
     return closing;
   };
