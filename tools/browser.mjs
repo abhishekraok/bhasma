@@ -13,7 +13,9 @@ export async function open({ viewport = { width: 1280, height: 720 } } = {}) {
   // Its own port and no project config, so other dev servers are left alone. No file watching: a page must not
   // reload halfway through a ten-minute bot run because someone saved a file.
   // Its own dependency cache too: several of these run at once, and they must not fight the dev servers over one.
-  const server = await createServer({ root, configFile: false, logLevel: 'warn', cacheDir: path.join(root, 'node_modules/.vite-tools'), server: { port: 5200 + Math.floor(Math.random() * 700), strictPort: false, open: false, watch: null } }); // a random port: several of these start at once
+  // A random port, as several of these start at once, from 5360 up: Windows keeps 5357 and 5358 (network discovery).
+  // Under WSL a server cannot have 5357 and takes the next, 5358, where the Windows Edge is refused.
+  const server = await createServer({ root, configFile: false, logLevel: 'warn', cacheDir: path.join(root, 'node_modules/.vite-tools'), server: { port: 5360 + Math.floor(Math.random() * 540), strictPort: false, open: false, watch: null } });
   await server.listen();
   const url = server.resolvedUrls.local[0];
   const args = ['--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=d3d11',
