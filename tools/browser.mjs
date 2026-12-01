@@ -72,6 +72,7 @@ async function windowsEdge(args) {
   if (!windowsTemp) {
     const native = execFileSync('cmd.exe', ['/c', 'echo %TEMP%'], { cwd: '/mnt/c' }).toString().trim();
     windowsTemp = { native, wsl: execFileSync('wslpath', ['-u', native]).toString().trim() };
+    sweepProfiles(path.join(windowsTemp.wsl, 'bhasma-edge'));
   }
   // A profile of its own (so it never hands off to the Edge you have open) and a port Edge picks itself, read back from
   // that profile: a port we chose could already be another run's Edge, and we would drive and then kill that one.
@@ -106,11 +107,21 @@ async function windowsEdge(args) {
       try { await cdp.send('Browser.close'); } catch {}
       windowsBrowsers.delete(cleanup);
       await disconnect().catch(() => {});
-      await fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 300 }).catch(() => {});
+      // Edge keeps its profile open until it has quite gone, often seconds after being asked; each one left is tens of MB.
+      if (edge.exitCode === null) await new Promise((r) => { edge.once('exit', r); setTimeout(r, 10000); });
+      for (let i = 0; i < 20 && fs.existsSync(dir); i++) {
+        if (i === 10) try { execFileSync('taskkill.exe', ['/PID', String(winPid), '/T', '/F'], { stdio: 'ignore' }); } catch {}
+        await fs.promises.rm(dir, { recursive: true, force: true }).catch(() => new Promise((r) => setTimeout(r, 500)));
+      }
     })();
     return closing;
   };
   return browser;
+}
+
+// Runs that were killed leave their profiles behind: clear those older than any run lasts.
+function sweepProfiles(base) {
+  fs.promises.readdir(base).then((names) => { for (const n of names) { const d = path.join(base, n); fs.promises.stat(d).then((st) => Date.now() - st.mtimeMs > 6 * 3600e3 && fs.promises.rm(d, { recursive: true, force: true })).catch(() => {}); } }).catch(() => {});
 }
 
 const windowsBrowsers = new Set();
