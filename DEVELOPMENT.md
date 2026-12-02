@@ -110,9 +110,9 @@ node tools/review.mjs --level 4                # the check, a contact sheet of n
 Each page gets 2 minutes to load. With other heavy jobs on the machine a page can miss that and the run fails: rerun with fewer at once.
 
 A performance fix is judged by `--check`'s `frameMs`. On the author's desktop a frame is CPU-bound: three.js preparing
-500 to 1,100 draw calls, most of them the characters' rigs (about 400 of a level's 650 meshes). Time with nothing else
-using the GPU, alternating the two builds over several rounds. Grass and particles differ between two runs of one
-build, so judge a screenshot diff against such a pair.
+150 to 850 draw calls. Time with nothing else using the GPU, alternating the two builds over several rounds. Grass and
+particles differ between two runs of one build, and levels 9 and 13 sometimes load with another random state, so judge a
+screenshot diff against such a pair.
 
 `node tools/play.mjs --level 5 --bot owner --seed 7` plays the profile fitted to the author's controller logs.
 Its calibration and held-out predictions are in [the owner fit report](docs/owner-bot.md).

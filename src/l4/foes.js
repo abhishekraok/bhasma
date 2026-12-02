@@ -20,6 +20,7 @@ KINDS.kamha = {
   scale: 2.25, limb: 0.95, torso: 0.96, shoulder: 1.12, arm: 1.1, leg: 1.06, hunch: 3,
   skin: 0x30333c, cloth: 0x6a2c16, cloth2: 0x8a7e6a, gold: 0x5a4c34, steel: 0x4a4644, hair: 0x15110e, eye: 0xe6eeff,
   weapon: 'none', shield: null, dhoti: 0.48, ragged: true,
+  fades: true, // his body turns see-through in the cloud: its parts keep their own meshes, so each is sorted by its own depth
   look: { head: dressKamhaHead, costume: dressKamha },
 };
 

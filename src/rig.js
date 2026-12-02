@@ -14,9 +14,11 @@ import { dressTrishiraHead, dressTrishira } from './trishira-costume.js';
 // The skin shares its materials with the rigid parts, so it draws with twins (util.js). Its shadow likewise gets depth
 // materials of its own rather than the one every other caster uses.
 const SKIN_DEPTH = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), SKIN_DISTANCE = new THREE.MeshDistanceMaterial();
+const BODY_ATTRS = ['position', 'normal', 'skinIndex', 'skinWeight', 'color'], PART_ATTRS = ['position', 'normal', 'uv']; // what Rig._foldIntoSkin can carry over
 
 // Every joint carries several small meshes (limb, joint ball, ornaments). Merging them per material
-// keeps the look and roughly halves draw calls, which is what the frame time is actually bound by.
+// keeps the look and roughly halves draw calls, which is what the frame time is actually bound by. Merged
+// geometry stays indexed, so corners stay shared.
 export function mergeJointMeshes(root) {
   const stack = [root];
   while (stack.length) {
@@ -26,11 +28,12 @@ export function mergeJointMeshes(root) {
     const byMat = new Map();
     for (const m of meshes) {
       m.updateMatrix();
-      const geo = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+      const geo = m.geometry.index && !m.geometry.attributes.normal ? m.geometry.toNonIndexed() : new THREE.BufferGeometry().copy(m.geometry); // faceted if it has no normals
       geo.applyMatrix4(m.matrix);
       for (const k of Object.keys(geo.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') geo.deleteAttribute(k);
       if (!geo.attributes.uv) geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2));
       if (!geo.attributes.normal) geo.computeVertexNormals();
+      if (!geo.index) { const c = geo.attributes.position.count, I = new (c > 65535 ? Uint32Array : Uint16Array)(c); for (let i = 0; i < c; i++) I[i] = i; geo.setIndex(new THREE.BufferAttribute(I, 1)); }
       if (!byMat.has(m.material)) byMat.set(m.material, []);
       byMat.get(m.material).push(geo);
       g.remove(m); m.geometry.dispose();
@@ -440,7 +443,7 @@ export class Rig {
     const bones = [hips, spine, chest, head, this.armR.up, this.armR.fo, this.armR.hand, this.armL.up, this.armL.fo, this.armL.hand, this.legR.th, this.legR.sh, this.legR.ft, this.legL.th, this.legL.sh, this.legL.ft];
     const skin = this.skin = new THREE.SkinnedMesh(buildBody(kindName, K, { hipH: this.hipH, thighL, shinL, armU, armF, shW, shH, hipW }), [M.skin, M.cloth, M.cloth2, M.gold].map(twinMaterial));
     skin.castShadow = true; skin.receiveShadow = true; skin.customDepthMaterial = SKIN_DEPTH; skin.customDistanceMaterial = SKIN_DISTANCE;
-    skin.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 2.3); // generous and fixed, so each pass can cull it without re-skinning on the CPU
+    skin.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 2.3); // kept round the bones by _boundSkin, so each pass can cull it without re-skinning on the CPU
     root.add(skin);
     skin.bind(new THREE.Skeleton(bones), new THREE.Matrix4());
     root.scale.setScalar(S);
@@ -495,6 +498,9 @@ export class Rig {
     // Rigid parts only: the skin hangs off the root.
     if (K.look) visualRandom(() => mergeJointMeshes(body));
     else mergeJointMeshes(body);
+    this.fistGeo = this.armR.hand.children.find((c) => c.isMesh && c.material === M.skin)?.geometry; // for levels that copy the fist
+    if (!K.fades) visualRandom(() => this._foldIntoSkin(bones));
+    this._boundSkin();
     if (K.shield === 'bow') {
       this.archerBow = new ArcherBow(M);
       this.armL.hand.add(this.archerBow);
@@ -559,6 +565,90 @@ export class Rig {
       }
       const mane = add(new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.36, 6), M.hair)); mane.position.set(0, 0.03, -0.1); mane.rotation.x = Math.PI + 0.35;
     }
+  }
+
+  // The parts that ride a bone as they are join the skin, bound wholly to that bone, so a body draws once per material
+  // rather than once per joint and material. Groups (weapons, shields, extra heads) stay apart, since levels move, swap
+  // and hide them, and so do parts whose material or flags the skin cannot share.
+  _foldIntoSkin(bones) {
+    const skin = this.skin, body = skin.geometry, plain = THREE.Material.prototype.onBeforeCompile, noHook = THREE.Object3D.prototype.onBeforeRender;
+    const lit = (m) => m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial;
+    if (Object.keys(body.attributes).some((k) => !BODY_ATTRS.includes(k)) || Object.keys(body.morphAttributes).length) return;
+    const boneIndex = new Map(bones.map((b, i) => [b, i])), parts = [];
+    for (const b of bones) for (const o of b.children) {
+      const m = o.material, g = o.geometry;
+      if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh || Array.isArray(m) || !lit(m) || m.transparent || m.vertexColors || m.onBeforeCompile !== plain ||
+        !o.visible || !o.castShadow || !o.receiveShadow || o.renderOrder || !o.frustumCulled || o.layers.mask !== 1 || o.onBeforeRender !== noHook ||
+        !g.attributes.normal || Object.keys(g.attributes).some((k) => !PART_ATTRS.includes(k)) || Object.keys(g.morphAttributes).length || g.drawRange.count !== Infinity) continue;
+      parts.push(o);
+    }
+    if (!parts.length) return;
+
+    // material buckets: the body's own first, in order, then each new material as first met
+    const buckets = new Map(), bucket = (m) => { const k = m.twinOf || m; let b = buckets.get(k); if (!b) buckets.set(k, b = { mat: null, groups: [], geos: [] }); return b; };
+    for (const gr of body.groups) { const b = bucket(skin.material[gr.materialIndex]); b.mat ??= skin.material[gr.materialIndex]; b.groups.push(gr); }
+    let n = body.attributes.position.count;
+    for (const o of parts) {
+      o.updateMatrix();
+      const bone = boneIndex.get(o.parent), M = skin.skeleton.boneInverses[bone].clone().invert().multiply(o.matrix); // the part in the skin's rest space
+      const b = bucket(o.material); b.mat ??= twinMaterial(o.material);
+      b.geos.push({ g: o.geometry, M, bone, at: n }); n += o.geometry.attributes.position.count;
+      o.parent.remove(o);
+    }
+
+    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
+    const col = body.attributes.color ? new Float32Array(n * 3).fill(1) : null;
+    pos.set(body.attributes.position.array); nor.set(body.attributes.normal.array); si.set(body.attributes.skinIndex.array); sw.set(body.attributes.skinWeight.array);
+    if (col) col.set(body.attributes.color.array);
+    let ni = 0; for (const b of buckets.values()) { for (const gr of b.groups) ni += gr.count; for (const p of b.geos) ni += p.g.index ? p.g.index.count : p.g.attributes.position.count; }
+    const idx = n > 65535 ? new Uint32Array(ni) : new Uint16Array(ni), src = body.index.array, geo = new THREE.BufferGeometry(), mats = [], v = new THREE.Vector3(), N = new THREE.Matrix3();
+    let at = 0;
+    for (const b of buckets.values()) {
+      const start = at;
+      for (const gr of b.groups) { idx.set(src.subarray(gr.start, gr.start + gr.count), at); at += gr.count; }
+      for (const { g, M, bone, at: v0 } of b.geos) { // each part moved into rest space as it is copied, its corners still shared
+        const P = g.attributes.position, Nm = g.attributes.normal, U = g.attributes.uv, c = P.count, I = g.index?.array, flip = M.determinant() < 0;
+        N.getNormalMatrix(M);
+        for (let i = 0; i < c; i++) {
+          v.fromBufferAttribute(P, i).applyMatrix4(M).toArray(pos, (v0 + i) * 3);
+          v.fromBufferAttribute(Nm, i).applyNormalMatrix(N).toArray(nor, (v0 + i) * 3);
+          if (U) { uv[(v0 + i) * 2] = U.getX(i); uv[(v0 + i) * 2 + 1] = U.getY(i); }
+          si[(v0 + i) * 4] = bone; sw[(v0 + i) * 4] = 1;
+        }
+        for (let k = 0, e = I ? I.length : c; k < e; k += 3) { // a mirrored part turns its triangles round, as three.js would at draw time
+          const i0 = I ? I[k] : k, i1 = I ? I[k + 1] : k + 1, i2 = I ? I[k + 2] : k + 2;
+          idx[at++] = v0 + i0; idx[at++] = v0 + (flip ? i2 : i1); idx[at++] = v0 + (flip ? i1 : i2);
+        }
+        if (g !== this.fistGeo) g.dispose();
+      }
+      geo.addGroup(start, at - start, mats.length); mats.push(b.mat);
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    geo.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
+    if (col) geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    geo.setIndex(new THREE.BufferAttribute(idx, 1)); geo.boundingSphere = body.boundingSphere.clone();
+    skin.geometry = geo; skin.material = mats; body.dispose();
+  }
+
+  // Poses carry the skin (and what has joined it) far from the rest pose, so its culling sphere is rebuilt from the
+  // bones whenever its matrices are: round every bone, wide enough for the farthest vertex that bone moves.
+  _boundSkin() {
+    const skin = this.skin, bones = skin.skeleton.bones, g = skin.geometry, pos = g.attributes.position, si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
+    const rest = skin.skeleton.boneInverses.map((m) => new THREE.Vector3().setFromMatrixPosition(m.clone().invert()));
+    const R = new Float32Array(bones.length), p = new THREE.Vector3();
+    for (let i = 0; i < pos.count; i++) {
+      p.fromBufferAttribute(pos, i);
+      for (let j = 0; j < 4; j++) if (sw.getComponent(i, j) > 0) { const b = si.getComponent(i, j); R[b] = Math.max(R[b], p.distanceTo(rest[b])); }
+    }
+    const S = skin.boundingSphere, at = bones.map(() => new THREE.Vector3()), box = new THREE.Box3();
+    skin.updateMatrixWorld = function (force) {
+      THREE.SkinnedMesh.prototype.updateMatrixWorld.call(this, force); // the bones, earlier children of the root, are already up to date
+      box.makeEmpty();
+      for (let b = 0; b < bones.length; b++) box.expandByPoint(at[b].setFromMatrixPosition(bones[b].matrixWorld).applyMatrix4(this.bindMatrixInverse));
+      box.getCenter(S.center);
+      let r = 0; for (let b = 0; b < bones.length; b++) r = Math.max(r, at[b].distanceTo(S.center) + R[b]);
+      S.radius = r;
+    };
   }
 
   setEyeGlow(k) { if (this.eyeMat) this.eyeMat.color.copy(this.eyeColor).multiplyScalar(k); }

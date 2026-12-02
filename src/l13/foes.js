@@ -220,7 +220,7 @@ export class Shumbha extends Boss {
     // Four more arms behind his own two (note fb-0019): an upper pair raised, a lower pair held out. Each carries the
     // weapon the two in front are not using; an arm whose weapon is in front, or broken, shows an empty fist. They are
     // for show: his blows are still struck with the front pair.
-    const X = this.arms = {}, L = KINDS.shumbha.limb, sh = rig.armL.up.position, fist = rig.armR.hand.children[0].geometry;
+    const X = this.arms = {}, L = KINDS.shumbha.limb, sh = rig.armL.up.position, fist = rig.fistGeo;
     const limb = (len, r0, r1) => { const g = new THREE.CylinderGeometry(r0, r1, len, 10); g.translate(0, -len / 2, 0); return g; };
     const mkArm = (key, sx, at, rest, bend) => { // sx: -1 his right, 1 his left; rest/bend: shoulder and elbow turns [x, z] for the right side
       const up = new THREE.Group(); up.position.set(sx * sh.x * at[0], sh.y + at[1], at[2]); rig.chest.add(up);

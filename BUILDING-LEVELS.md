@@ -110,6 +110,8 @@ EDEF.dustling = { … }; KLASS.dustling = class extends Enemy { … };   // an o
   (`src/anims.js`, keyed by attack id, plus `stag`, `death`, and for a boss `sit`, `rise`, `roar`, `stun`). Triśiras
   is the model. Weapon, shield and head come from fixed lists in `rig.js`; for anything else, override `makeRig()`
   and dress the rig yourself with the exported helpers (`limb`, `ball`, `box`, `at`, `std`, `bladeGeo`, `makeWeapon`).
+  What a look's `head` and `costume` put straight on a joint becomes part of the body's one mesh, so a piece the level
+  later moves, hides or gives another material goes in a group of its own; a body that fades sets `fades: true`.
 - **Any other body** (four legs, a rider, a swarm) brings its own rig class. `src/boar.js` is the model: a rig with
   its own pose keys and a per-frame pose function, mixed into `Enemy`/`Boss` by overriding `makeRig`, `_animate`,
   `_hits`. Copy it into your folder and change the copy.
