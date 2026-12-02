@@ -34,7 +34,14 @@ function summarise(rows) {
     switch (r.e) {
       case 'zone': zone = r.z; break;
       case 'swing': if (swing && swing.hit) S.landed++; swing = { hit: false }; S.swung++; inc(S.swings, r.a); break;
-      case 'hit': if (r.by) break; if (swing) swing.hit = true; // by: something else struck the foe (level 8's boulder) if (r.res !== 'blocked') { S.hitsDealt++; S.dmgDealt += r.dmg; } break;
+      case 'hit':
+        if (r.by) break; // A hazard struck the foe, e.g. Badami's boulder.
+        if (swing) swing.hit = true;
+        if (r.res !== 'blocked') {
+          S.hitsDealt++;
+          S.dmgDealt += r.dmg;
+        }
+        break;
       case 'roll': S.rolls++; break;
       case 'dodged': S.dodged++; break;
       case 'device': S.devices.push(r.d); break;
