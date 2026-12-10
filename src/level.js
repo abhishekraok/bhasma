@@ -551,6 +551,7 @@ export class Level {
     // ================= C. Forecourt =================
     box('stone', C.granD, -2.5, -0.6, -58, 39.5, 0.6, 25.6, 0, 0, 0, 0.05);
     box('stone', 0x2e2b27, -2.5, -0.35, -58, 66, 0.3, 26, 0, 0, 0, 0.05);
+    const courtFloor = B.boxes.at(-1);
     for (let i = 0; i < 46; i++) { const x = -14 + r() * 28, z = -69 + r() * 22; box('stone', r() < 0.5 ? C.gran : C.granD, x, -0.02, z, 1.4 + r() * 1.6, 0.04, 1.2 + r() * 1.4, 0, 0, 0, 0.2); }
     wallRun(-16.2, -4.3, -46, -44.8); wallRun(4.3, 16.2, -46, -44.8);
     wallRun(15, 16.2, -71.2, -46); wallRun(-16.2, -15, -57.4, -46); wallRun(-16.2, -15, -71.2, -61.6);
@@ -670,7 +671,7 @@ export class Level {
     this.partBoxes = B.boxes;
     this.meshes = B.build(scene, mats);
     this._grass(r, this.q.grass);
-    this._decals(); this._water(); this._sea(); this._sky(renderer); this._lights();
+    this._decals(); this._water(courtFloor); this._sea(); this._sky(renderer); this._lights();
   }
 
   // ---------------- grass: instanced tufts that sway and part around the player ----------------
@@ -953,9 +954,44 @@ export class Level {
     water.rotation.x = -Math.PI / 2; water.renderOrder = 3; this.scene.add(water); twinMirror(water, this.scene);
     return water;
   }
-  _water() { // a film of water on the sanctum floor that mirrors the fight
-    this.water = this._reflector(new THREE.CircleGeometry(15.2, 48));
-    this.water.position.set(ARENA.x, ARENA.y + 0.045, ARENA.z);
+  _water(courtFloor) { // a film of water on the sanctum floor that mirrors the fight
+    const radius = 15.2, water = this.water = this._reflector(new THREE.CircleGeometry(radius, 48));
+    const center = water.position.set(ARENA.x, ARENA.y + 0.045, ARENA.z);
+    const eye = new V3(), draw = water.onBeforeRender;
+    const [courtX0, , courtZ0, courtX1, courtY, courtZ1] = courtFloor;
+    // The whole water disk must project inside the opaque surface, with room for rounding at the edges.
+    const covered = (y, x0, x1, z0, z1, near) => {
+      if (eye.y - y <= near) return false;
+      const t = (eye.y - y) / (eye.y - center.y), r = radius * t + 0.01;
+      const x = lerp(eye.x, center.x, t), z = lerp(eye.z, center.z, t);
+      return x - r > x0 && x + r < x1 && z - r > z0 && z + r < z1;
+    };
+    const groundHidesWater = (near) => {
+      // East of the beach the terrain stays above y = -0.1 and ends flat at z = -48.
+      const groundY = -0.12, z0 = -48, z1 = 34;
+      const joinsCourt = courtZ0 < z0 && courtZ1 > z0 && courtY > groundY && courtY <= 0;
+      // At the overlap, a ray still above the terrain is also above the court slab.
+      const x0 = joinsCourt ? Math.max(-12, courtX0) : -12;
+      const x1 = joinsCourt ? Math.min(52, courtX1) : 52;
+      if (!covered(groundY, x0, x1, joinsCourt ? courtZ0 : z0, z1, near)) return false;
+      const a = Math.floor(eye.x - near), b = Math.ceil(eye.x + near);
+      const c = Math.floor(eye.z - near), d = Math.ceil(eye.z + near);
+      if (a < x0 || b > x1 || c < z0 || d > z1) return false;
+      // The terrain is a one-metre grid. The whole near plane must start above the nearby triangles.
+      for (let x = a; x <= b; x++) for (let z = c; z <= d; z++) {
+        if (this.terrain(x, z) >= eye.y - near - 0.01) return false;
+      }
+      return true;
+    };
+    water.onBeforeRender = function (...args) {
+      const camera = args[2], p = camera.projectionMatrix.elements;
+      if (camera.isPerspectiveCamera && !camera.view?.enabled && !camera.filmOffset) {
+        eye.setFromMatrixPosition(camera.matrixWorld);
+        const near = camera.near * Math.hypot(1, 1 / p[0], 1 / p[5]);
+        if (covered(courtY, courtX0, courtX1, courtZ0, courtZ1, near) || groundHidesWater(near)) return;
+      }
+      draw.apply(this, args);
+    };
   }
   _sea() { // the Arabian Sea, west of the burning ground: a mirror for the afterglow
     const g = new THREE.PlaneGeometry(1200, 1600); g.rotateX(-Math.PI / 2);
