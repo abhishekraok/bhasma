@@ -1,11 +1,13 @@
 // npm test: every check that passes or fails by itself. Runs them all, prints one line each, and exits 1 if any failed.
 //   npm test                    everything, about a minute (the level and scripted checks need Edge)
-//   npm test -- --no-browser    the build and the melee check alone: what runs on a machine without Edge
+//   npm test -- --no-browser    the build and Node checks: what runs on a machine without Edge
 //   npm test -- --parallel 2    fewer at once (default 4), for a machine that is busy with something else
 //
 // What it runs:
 //   build     vite build, into a folder of its own: dist/ (what `npm start` serves) is left alone
 //   melee     tools/melee-check.mjs: every melee attack replayed against a standing player
+//   collector  tools/collector-check.mjs: local sharing and inbox checks
+//   recording  tools/record-check.mjs: gameplay events and the run summary
 //   level N   tools/play.mjs --level N --check, for levels 1 to 3 and every pack src/l<N>/: the level loads without a
 //             page error and nothing floats above the ground
 //   <name>    every checks/<name>.js, run by the command on its first line (// node tools/play.mjs ...)
@@ -22,6 +24,7 @@ const jobs = [
   { name: 'build', args: ['node_modules/vite/bin/vite.js', 'build', '--outDir', buildDir, '--emptyOutDir', '--logLevel', 'warn'] },
   { name: 'melee', args: ['tools/melee-check.mjs'] },
   { name: 'collector', args: ['tools/collector-check.mjs'] },
+  { name: 'recording', args: ['tools/record-check.mjs'] },
 ];
 if (!flag('--no-browser')) {
   const packs = fs.readdirSync(path.join(root, 'src')).map((d) => /^l(\d+)$/.exec(d)).filter((m) => m && fs.existsSync(path.join(root, 'src', m[0], 'index.js'))).map((m) => +m[1]);

@@ -324,7 +324,7 @@ export class Enemy {
         if (A.bolts) for (let i = 0; i < A.bolts.length; i++) if (!this.evDone['b' + i] && t >= A.bolts[i]) { this.evDone['b' + i] = true; this._bolt(i); }
         mvx = Math.sin(this.yaw) * sp; mvz = Math.cos(this.yaw) * sp;
         if (A.shootAt && !this.evDone.shoot && t >= A.shootAt) { this.evDone.shoot = true; this._shoot(); }
-        if (A.wave && !this.evDone.wave && t >= A.wave) { this.evDone.wave = true; w.proj.wave(this.rig.wTip, this.yaw, this.pos.y); w.audio.fireWave(); }
+        if (A.wave && !this.evDone.wave && t >= A.wave) { this.evDone.wave = true; w.proj.wave(this.rig.wTip, this.yaw, this.pos.y, this); w.audio.fireWave(); }
         if (A.aoe && !this.evDone.aoe && t >= A.aoe.t) { this.evDone.aoe = true; this._aoe(A.aoe); }
         if (A.act.length && !this.evDone.wh && t >= A.act[0][0] - 0.04) { this.evDone.wh = true; w.audio.whoosh(d.heavy ? 1.9 : 1.2, true); }
         if (A.act.length > 1 && !this.evDone.wh2 && t >= A.act[1][0] - 0.04) { this.evDone.wh2 = true; w.audio.whoosh(d.heavy ? 1.9 : 1.2, true); }
@@ -539,7 +539,7 @@ export class Boss extends Enemy {
       if (!this.evRoar && this.t > 0.7) {
         this.evRoar = true; w.audio.roar(); w.shake(1); w.fx.ring(this.pos, 7, 80); this.ts = 1.14;
         const p = w.player, dd = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z);
-        if (dd < 6.5) { _d.set(p.pos.x - this.pos.x, 0, p.pos.z - this.pos.z).normalize(); p.takeHit({ dmg: 6, stam: 30, dir: _d, kb: 11, from: this }); }
+        if (dd < 6.5) { _d.set(p.pos.x - this.pos.x, 0, p.pos.z - this.pos.z).normalize(); p.takeHit({ dmg: 6, stam: 30, dir: _d, kb: 11, from: this, attackId: 'roar' }); }
       }
       if (this.t >= 2.5) { this.dmgTaken = 1; this.cd = 0.2; this.setState('fight', 0.2); }
     } else if (this.state === 'stun') {
@@ -587,7 +587,7 @@ export class Trishira extends Boss {
     let x = p.pos.x + p.vel.x * 0.22, z = p.pos.z + p.vel.z * 0.22;
     const dx = x - AR.x, dz = z - AR.z, d = Math.hypot(dx, dz);
     if (d > AR.r - 0.5) { x = AR.x + dx / d * (AR.r - 0.5); z = AR.z + dz / d * (AR.r - 0.5); }
-    w.proj.bolt(x, w.level.height(x, z), z, 0.95, 2.3, 29);
+    w.proj.bolt(x, w.level.height(x, z), z, 0.95, 2.3, 29, this);
     if (i === 0) w.audio.charge();
   }
 }
@@ -601,14 +601,15 @@ export class Projectiles {
     this.geo = new THREE.CylinderGeometry(0.012, 0.012, 0.85, 4); this.geo.rotateX(Math.PI / 2);
     this.mat = new THREE.MeshStandardMaterial({ color: 0x2a1c12, roughness: 1, emissive: 0x331105 });
   }
-  arrow(from, dir, speed, dmg, owner) {
+  // A projectile can hit after its owner has started another move. Keep the launch attack for the recorder.
+  arrow(from, dir, speed, dmg, owner, attackId = owner?.cur?.id) {
     const m = new THREE.Mesh(this.geo, this.mat); m.position.copy(from); m.lookAt(_g.copy(from).add(dir)); this.w.scene.add(m);
-    this.list.push({ kind: 'arrow', pos: from.clone(), prev: from.clone(), vel: dir.clone().multiplyScalar(speed), life: 2.2, dmg, mesh: m, owner });
+    this.list.push({ kind: 'arrow', pos: from.clone(), prev: from.clone(), vel: dir.clone().multiplyScalar(speed), life: 2.2, dmg, mesh: m, owner, attackId });
   }
-  wave(from, yaw, y) {
-    this.list.push({ kind: 'wave', pos: new V3(from.x, y, from.z), dir: new V3(Math.sin(yaw), 0, Math.cos(yaw)), life: 1.25, hit: false });
+  wave(from, yaw, y, owner) {
+    this.list.push({ kind: 'wave', owner, attackId: 'wave', pos: new V3(from.x, y, from.z), dir: new V3(Math.sin(yaw), 0, Math.cos(yaw)), life: 1.25, hit: false });
   }
-  bolt(x, y, z, delay, r, dmg) { this.list.push({ kind: 'bolt', pos: new V3(x, y, z), life: delay, r, dmg }); }
+  bolt(x, y, z, delay, r, dmg, owner) { this.list.push({ kind: 'bolt', owner, attackId: 'bolts', pos: new V3(x, y, z), life: delay, r, dmg }); }
   clear() { for (const p of this.list) { if (p.mesh) this.w.scene.remove(p.mesh); if (p.light) this.w.fx.removeLight(p.light); } this.list.length = 0; }
   update(dt) {
     const w = this.w, pl = w.player, L = this.list;
@@ -623,7 +624,7 @@ export class Projectiles {
         _p0.copy(pl.pos); _p0.y += 0.15; _p1.copy(pl.pos); _p1.y += pl.state === 'roll' ? 0.9 : pl.height;
         if (!dead && segSegDist(p.prev, p.pos, _p0, _p1, _hit) < pl.radius + 0.08) {
           _d.copy(p.vel); _d.y = 0; _d.normalize();
-          const res = pl.takeHit({ dmg: p.dmg, stam: 16, dir: _d, kb: 2.2, from: p.owner });
+          const res = pl.takeHit({ dmg: p.dmg, stam: 16, dir: _d, kb: 2.2, from: p.owner, attackId: p.attackId });
           if (res !== 'dodged') dead = true;
         }
         if (!dead && (cover != null || p.pos.y < w.level.height(p.pos.x, p.pos.z) + 0.03 || w.level.walkSd(p.pos.x, p.pos.z) > 0.9 || w.level.arrowStop(p.pos.x, p.pos.y, p.pos.z))) { dead = true; w.fx.sparks(p.pos, _d.set(0, 1, 0), 4, 2, [1.4, 0.8, 0.4]); }
@@ -643,7 +644,7 @@ export class Projectiles {
           const dd = Math.hypot(pl.pos.x - p.pos.x, pl.pos.z - p.pos.z);
           if (dd < p.r + pl.radius * 0.5 && Math.abs(pl.pos.y - p.pos.y) < 1.6) {
             _d.set(pl.pos.x - p.pos.x, 0, pl.pos.z - p.pos.z); if (_d.lengthSq() < 1e-4) _d.set(1, 0, 0); _d.normalize();
-            pl.takeHit({ dmg: p.dmg, stam: 40, dir: _d, kb: 5, from: null });
+            pl.takeHit({ dmg: p.dmg, stam: 40, dir: _d, kb: 5, from: p.owner, attackId: p.attackId });
           }
         }
       } else {
@@ -654,7 +655,7 @@ export class Projectiles {
         p.light.pos.set(p.pos.x, p.pos.y + 1, p.pos.z);
         const rx = pl.pos.x - p.pos.x, rz = pl.pos.z - p.pos.z, along = rx * p.dir.x + rz * p.dir.z, side = Math.abs(rx * sx + rz * sz);
         if (!p.hit && Math.abs(along) < 0.9 && side < 1.7 && Math.abs(pl.pos.y - p.pos.y) < 1.6) {
-          const res = pl.takeHit({ dmg: 22, stam: 46, dir: p.dir, kb: 6, from: null });
+          const res = pl.takeHit({ dmg: 22, stam: 46, dir: p.dir, kb: 6, from: p.owner, attackId: p.attackId });
           if (res !== 'dodged') p.hit = true;
         }
         if (Math.hypot(p.pos.x - w.level.arena.x, p.pos.z - w.level.arena.z) > w.level.arena.r + 1.5) dead = true;

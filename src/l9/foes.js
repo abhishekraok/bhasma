@@ -415,7 +415,7 @@ class Durgama extends Boss {
       if (Math.random() < dt * 20 * fade) w.fx.add.spawn({ x: q.pos.x + (Math.random() - 0.5) * 1.2, y: q.pos.y + Math.random() * 3, z: q.pos.z + (Math.random() - 0.5) * 1.2, vx: (Math.random() - 0.5) * 3, vy: 1 + Math.random(), vz: (Math.random() - 0.5) * 3, life: 0.5, s0: 0.06, s1: 0.03, r: 1.0, g: 0.7, b: 0.35, a: 0.7 }); // grit catching his fires
       if (!q.hit && !p.dead && fade > 0.5 && d < q.r + p.radius && Math.abs(p.pos.y - q.pos.y) < 2) {
         if (d > 1e-3) _d.set(rx / d, 0, rz / d); else _d.copy(q.dir);
-        const res = p.takeHit({ dmg: WHIRL.dmg, stam: WHIRL.stam, dir: _d, kb: WHIRL.kb, unblockable: true, from: this });
+        const res = p.takeHit({ dmg: WHIRL.dmg, stam: WHIRL.stam, dir: _d, kb: WHIRL.kb, unblockable: true, from: this, attackId: 'whirl' });
         if (res !== 'dodged') { q.hit = true; q.life = Math.min(q.life, 0.6); }
       }
       if (q.life <= 0) this.whirls.splice(i, 1);

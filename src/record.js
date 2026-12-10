@@ -7,7 +7,8 @@
 //
 // Lines (t is seconds since the page loaded, the game's own clock):
 //   {k:'start', ...}  once: level, the commit the game was built from ("+changes" if the tree was not clean; set by
-//        vite.config.js), enemy list (index = `i` everywhere else), shrines, player stats
+//        vite.config.js), initial enemies (index = `i` everywhere else), shrines, player stats
+//   {k:'e', t, e:'spawn', i, kind, x, z, hp}   a summoned enemy joins the list; its slot may be reused after a rest
 //   {k:'s', t, p:[x,y,z,yaw], st, hp, sm, c:[camYaw,camPitch], f, lk, e:[[i,x,y,z,yaw,state,hp],...]}   a sample
 //        st: player state ('attack:light2'), sm: stamina, f: 1 sprinting | 2 guarding | 4 dead, lk: locked enemy or -1,
 //        e: enemies within 26 m that changed since their last sample (an idle one is written once)
@@ -50,20 +51,34 @@ export class Recorder {
     const sp = p.startRiposte.bind(p); p.startRiposte = (e) => { sp(e); ev('swing', { a: 'riposte', sm: Math.round(p.stam) }); };
     const sr = p.startRoll.bind(p); p.startRoll = (mx, mz) => { sr(mx, mz); ev('roll', { back: !!p.backstep, sm: Math.round(p.stam) }); };
     const sh = p.startHeal.bind(p); p.startHeal = () => { const had = p.soma; sh(); ev(had > 0 ? 'heal' : 'healEmpty', { hp: Math.round(p.hp), left: Math.max(0, had - 1) }); };
+    // A fatal blow calls onPlayerDeath inside takeHit, before the struck event can be written.
+    let incoming;
     const th = p.takeHit.bind(p); p.takeHit = (h) => {
-      const hp0 = p.hp, st = p.state, r = th(h);
+      const hp0 = p.hp, st = p.state;
+      const by = h.from ? { by: h.from.kind, atk: h.attackId ?? h.from.cur?.id ?? null, i: E.indexOf(h.from) } : { by: 'other' };
+      incoming = by;
+      let r;
+      try { r = th(h); } finally { incoming = null; }
       if (r === 'none') return r;
-      const by = h.from ? { by: h.from.kind, atk: h.from.cur ? h.from.cur.id : null, i: E.indexOf(h.from) } : { by: 'other' };
-      this.lastBy = by; ev('struck', Object.assign({ res: r, dmg: Math.round(hp0 - p.hp), hp: Math.round(p.hp), was: st }, by));
+      ev('struck', Object.assign({ res: r, dmg: Math.round(hp0 - p.hp), hp: Math.round(p.hp), was: st }, by));
       return r;
     };
-    E.forEach((e, i) => {
+    const watchEnemy = (e, i) => {
       const et = e.takeHit.bind(e); e.takeHit = (h) => { const hp0 = e.hp, r = et(h); if (r !== 'none') ev('hit', Object.assign({ i, res: r, dmg: Math.round(hp0 - e.hp), hp: Math.round(e.hp) }, h.by ? { by: h.by } : { a: p.atkName })); return r; };
       const es = e.startAttack.bind(e); e.startAttack = (A, dist) => { es(A, dist); ev('foe', { i, atk: A.id, d: r1(dist) }); };
-    });
+    };
+    E.forEach(watchEnemy);
+    const spawn = w.spawn.bind(w);
+    w.spawn = (...args) => {
+      const enemy = spawn(...args), i = E.indexOf(enemy);
+      this.last.delete(i);
+      watchEnemy(enemy, i);
+      ev('spawn', { i, kind: enemy.kind, x: r1(enemy.spawn.x), z: r1(enemy.spawn.z), hp: enemy.def.hp });
+      return enemy;
+    };
     const wrap = (name, fn) => { if (w[name]) { const o = w[name].bind(w); w[name] = (...a) => { fn(...a); return o(...a); }; } };
     wrap('onEnemyDeath', (e) => ev('kill', { i: E.indexOf(e), kind: e.kind }));
-    wrap('onPlayerDeath', () => ev('death', Object.assign({ x: r1(p.pos.x), z: r1(p.pos.z) }, this.lastBy)));
+    wrap('onPlayerDeath', () => ev('death', Object.assign({ x: r1(p.pos.x), z: r1(p.pos.z) }, incoming)));
     wrap('onBossPhase', () => ev('bossPhase', {}));
     wrap('onDodge', () => ev('dodged', {}));
   }
