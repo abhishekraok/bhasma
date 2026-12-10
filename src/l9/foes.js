@@ -201,7 +201,11 @@ const WARD_K = [0.72, 0.8, 0.88, 0.94, 1.0]; // what of a blow reaches him with 
 
 // ================= the dust-wraith =================
 class Dhuli extends Enemy {
-  constructor(world, kind, spawn) { super(world, kind, spawn); }
+  constructor(world, kind, spawn) {
+    super(world, kind, spawn);
+    // Called up in haste, thinner than the forest's. Set this before the recorder sees the new arrival.
+    if (spawn.summoned) { this.hp *= 0.6; this.dmgK *= 0.85; }
+  }
   _idlePose() { // a placed one waits half sunk in the dust it is made of
     if (this.spawn.idle === 'kneel' && !this.aggro) { this._sunk ??= P(Object.assign({}, this.clips.kneel, { bodyY: -0.5 })); return this._sunk; }
     return this.base;
@@ -427,8 +431,8 @@ class Durgama extends Boss {
       const a = base + side * (1.5 + Math.random() * 0.5), d = 3.8 + Math.random() * 1.6;
       let x = p.pos.x + Math.sin(a) * d, z = p.pos.z + Math.cos(a) * d;
       const ax = x - AR.x, az = z - AR.z, ad = Math.hypot(ax, az); if (ad > AR.r - 2) { x = AR.x + ax / ad * (AR.r - 2); z = AR.z + az / ad * (AR.r - 2); }
-      const e = w.spawn('dhuli', x, z, { yaw: yawOf(p.pos.x - x, p.pos.z - z), idle: 'kneel', aggroR: 99, leash: 99 });
-      e.hp *= 0.6; e.dmgK *= 0.85; e.emerge(); e.cd = 0.6; // called up in haste: thinner than the forest's
+      const e = w.spawn('dhuli', x, z, { yaw: yawOf(p.pos.x - x, p.pos.z - z), idle: 'kneel', summoned: true, aggroR: 99, leash: 99 });
+      e.emerge(); e.cd = 0.6;
 
     }
     this.sinceSummon = 0;

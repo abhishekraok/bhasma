@@ -96,6 +96,7 @@ const event = (t, e, data) => ({ k: 'e', t, e, ...data });
 const rows = [
   { k: 'start', t: 0, level: 1 }, event(0, 'bossWake'), ...log,
   ...events(),
+  event(2.5, 'hit', { res: 'blocked', dmg: 7 }),
   event(3, 'hit', { by: 'spikes', dmg: 42 }), event(4, 'death', { by: 'fall' }),
   event(5, 'bossWake'), event(64.8, 'game'),
 ];
@@ -108,6 +109,6 @@ try {
   assert.match(summary, /by archer\/shot\n.*by fall/);
   assert.match(summary, /attempt 1 0:01 died .*attempt 2 1:00 in progress when recording ended/);
   assert.match(summary, /guard\/rush +hit +1 \(10\) +blocked 0 +dodged 1/);
-  assert.match(summary, /swings 1, landed 1 \(100%\), 23 damage dealt/);
+  assert.match(summary, /swings 1, landed 1 \(100%\), 30 damage dealt/);
   assert.match(summary, /rolls 1 \(1 dodged a blow\)/);
 } finally { rmSync(dir, { recursive: true }); }

@@ -73,7 +73,7 @@ export class Recorder {
       const enemy = spawn(...args), i = E.indexOf(enemy);
       this.last.delete(i);
       watchEnemy(enemy, i);
-      ev('spawn', { i, kind: enemy.kind, x: r1(enemy.spawn.x), z: r1(enemy.spawn.z), hp: enemy.def.hp });
+      ev('spawn', { i, kind: enemy.kind, x: r1(enemy.spawn.x), z: r1(enemy.spawn.z), hp: enemy.hp });
       return enemy;
     };
     const wrap = (name, fn) => { if (w[name]) { const o = w[name].bind(w); w[name] = (...a) => { fn(...a); return o(...a); }; } };

@@ -40,10 +40,8 @@ function summarise(rows) {
       case 'hit':
         if (r.by) break; // A hazard struck the foe, e.g. Badami's boulder.
         if (swing) swing.hit = true;
-        if (r.res !== 'blocked') {
-          S.hitsDealt++;
-          S.dmgDealt += r.dmg;
-        }
+        if (r.res !== 'blocked') S.hitsDealt++;
+        S.dmgDealt += r.dmg; // a shield can turn the blow and still let a little damage through
         break;
       case 'roll': S.rolls++; break;
       case 'dodged': S.dodged++; dodgeAt = r.t; break;
