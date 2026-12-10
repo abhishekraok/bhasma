@@ -52,7 +52,7 @@ export class Rain {
       const mesh = this.pool.find((m) => !m.visible); if (!mesh) break;
       const y = lv.height(x, z);
       mesh.visible = true; mesh.position.set(x, y + 0.06, z); mesh.scale.setScalar(r);
-      const mk = { x, z, y, r, life: delay, delay, dmg: o.dmg ?? 44, mesh, fell: 0, from: o.from || null, done: false };
+      const mk = { x, z, y, r, life: delay, delay, dmg: o.dmg ?? 44, mesh, fell: 0, from: o.from || null, attackId: o.from?.cur?.id ?? 'volley', done: false };
       this.marks.push(mk); out.push(mk);
     }
     return out;
@@ -85,7 +85,7 @@ export class Rain {
         const dd = Math.hypot(p.pos.x - mk.x, p.pos.z - mk.z);
         if (!p.dead && dd < mk.r + p.radius * 0.4 && Math.abs(p.pos.y - mk.y) < 2) {
           _d.set(p.pos.x - mk.x, 0, p.pos.z - mk.z); if (_d.lengthSq() < 1e-4) _d.set(1, 0, 0); _d.normalize();
-          const res = p.takeHit({ dmg: mk.dmg, stam: 34, dir: _d, kb: 2.5, from: mk.from });
+          const res = p.takeHit({ dmg: mk.dmg, stam: 34, dir: _d, kb: 2.5, from: mk.from, attackId: mk.attackId });
           if ((res === 'hit' || res === 'dead') && mk.from) w.onPlayerHit(mk.from, { id: 'volley' });
         }
       }

@@ -465,7 +465,7 @@ export class Camara extends Boss {
       this.javT -= dt;
       if (this.rThrow == null && this.javT <= 0 && d > 4.5 && !p.dead && !(this.state === 'attack' && this.cur.jav)) { this.rThrow = 0; this.javT = this.phase > 1 ? rand(6, 8.5) : rand(9, 13); }
     }
-    if (this.rThrow != null) { const was = this.rThrow; this.rThrow += dt; if (was < 0.6 && this.rThrow >= 0.6 && !this.dead) this._javelin(); if (this.rThrow > 1.05 || this.dead) this.rThrow = null; }
+    if (this.rThrow != null) { const was = this.rThrow; this.rThrow += dt; if (was < 0.6 && this.rThrow >= 0.6 && !this.dead) this._javelin('javelin'); if (this.rThrow > 1.05 || this.dead) this.rThrow = null; }
     // in the second half, a run that missed is often followed at once by another
     if (was === 'attack' && this.state === 'fight' && this.cur.charge && this.phase > 1 && !this.chained && !this.w.player.dead && Math.random() < 0.55) { this.chained = true; this.startAttack(this.def.again, 10); }
     else if (this.state !== 'attack') this.chained = false;
@@ -512,11 +512,11 @@ export class Camara extends Boss {
     this.release(); this.airborne = false; this.knock.set(-fx * 3, 0, -fz * 3);
     this.stunned = true; this.stunDur = 2.4; this.poise = this.def.poise; this.setState('stun', 0.08); w.audio.guardBreak(); w.onBossStun();
   }
-  _javelin() {
+  _javelin(attackId) {
     const w = this.w, p = w.player, from = _a.copy(this.rig.rider.handR); from.y += 0.1;
     const tof = from.distanceTo(p.pos) / 28;
     _b.copy(p.pos); _b.y += 1.0; _b.x += p.vel.x * tof * 0.6; _b.z += p.vel.z * tof * 0.6; _b.sub(from).normalize();
-    w.proj.arrow(from, _b, 28, 36, this);
+    w.proj.arrow(from, _b, 28, 36, this, attackId);
     const pr = w.proj.list[w.proj.list.length - 1]; pr.mesh.geometry = javGeo(); pr.mesh.material = this.rig.rider.M.dark; pr.life = 2.6;
     w.audio.whoosh(1.6, true);
   }

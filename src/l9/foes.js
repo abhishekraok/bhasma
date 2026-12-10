@@ -201,7 +201,11 @@ const WARD_K = [0.72, 0.8, 0.88, 0.94, 1.0]; // what of a blow reaches him with 
 
 // ================= the dust-wraith =================
 class Dhuli extends Enemy {
-  constructor(world, kind, spawn) { super(world, kind, spawn); }
+  constructor(world, kind, spawn) {
+    super(world, kind, spawn);
+    // Called up in haste, thinner than the forest's. Set this before the recorder sees the new arrival.
+    if (spawn.summoned) { this.hp *= 0.6; this.dmgK *= 0.85; }
+  }
   _idlePose() { // a placed one waits half sunk in the dust it is made of
     if (this.spawn.idle === 'kneel' && !this.aggro) { this._sunk ??= P(Object.assign({}, this.clips.kneel, { bodyY: -0.5 })); return this._sunk; }
     return this.base;
@@ -415,7 +419,7 @@ class Durgama extends Boss {
       if (Math.random() < dt * 20 * fade) w.fx.add.spawn({ x: q.pos.x + (Math.random() - 0.5) * 1.2, y: q.pos.y + Math.random() * 3, z: q.pos.z + (Math.random() - 0.5) * 1.2, vx: (Math.random() - 0.5) * 3, vy: 1 + Math.random(), vz: (Math.random() - 0.5) * 3, life: 0.5, s0: 0.06, s1: 0.03, r: 1.0, g: 0.7, b: 0.35, a: 0.7 }); // grit catching his fires
       if (!q.hit && !p.dead && fade > 0.5 && d < q.r + p.radius && Math.abs(p.pos.y - q.pos.y) < 2) {
         if (d > 1e-3) _d.set(rx / d, 0, rz / d); else _d.copy(q.dir);
-        const res = p.takeHit({ dmg: WHIRL.dmg, stam: WHIRL.stam, dir: _d, kb: WHIRL.kb, unblockable: true, from: this });
+        const res = p.takeHit({ dmg: WHIRL.dmg, stam: WHIRL.stam, dir: _d, kb: WHIRL.kb, unblockable: true, from: this, attackId: 'whirl' });
         if (res !== 'dodged') { q.hit = true; q.life = Math.min(q.life, 0.6); }
       }
       if (q.life <= 0) this.whirls.splice(i, 1);
@@ -427,8 +431,8 @@ class Durgama extends Boss {
       const a = base + side * (1.5 + Math.random() * 0.5), d = 3.8 + Math.random() * 1.6;
       let x = p.pos.x + Math.sin(a) * d, z = p.pos.z + Math.cos(a) * d;
       const ax = x - AR.x, az = z - AR.z, ad = Math.hypot(ax, az); if (ad > AR.r - 2) { x = AR.x + ax / ad * (AR.r - 2); z = AR.z + az / ad * (AR.r - 2); }
-      const e = w.spawn('dhuli', x, z, { yaw: yawOf(p.pos.x - x, p.pos.z - z), idle: 'kneel', aggroR: 99, leash: 99 });
-      e.hp *= 0.6; e.dmgK *= 0.85; e.emerge(); e.cd = 0.6; // called up in haste: thinner than the forest's
+      const e = w.spawn('dhuli', x, z, { yaw: yawOf(p.pos.x - x, p.pos.z - z), idle: 'kneel', summoned: true, aggroR: 99, leash: 99 });
+      e.emerge(); e.cd = 0.6;
 
     }
     this.sinceSummon = 0;

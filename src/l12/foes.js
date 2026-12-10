@@ -440,7 +440,7 @@ class Nishumbha extends Boss {
         _p0.copy(p.pos); _p0.y += 0.15; _p1.copy(p.pos); _p1.y += p.state === 'roll' ? 0.9 : p.height;
         if (segSegDist(q.prev, q.pos, _p0, _p1, _h) < D.r + p.radius) {
           _d.set(p.pos.x - q.prev.x, 0, p.pos.z - q.prev.z); if (_d.lengthSq() < 1e-4) _d.set(1, 0, 0); _d.normalize();
-          const res = p.takeHit({ dmg: q.dmg * this.dmgK, stam: q.A.stam ?? 40, dir: _d, kb: q.A.kb, from: this });
+          const res = p.takeHit({ dmg: q.dmg * this.dmgK, stam: q.A.stam ?? 40, dir: _d, kb: q.A.kb, from: this, attackId: q.A.id });
           (this.discLog ||= {})[res] = (this.discLog[res] || 0) + 1; // (read by the test scripts)
           if (res !== 'dodged') q.hit[k] = true;
           if (res === 'hit' || res === 'dead') w.onPlayerHit(this, q.A);
