@@ -79,7 +79,7 @@ level machinery and level 1) · `level2.js` · `level3.js` · `data.js` (level 1
 rig, its poses, and the two boars) · `organic.js` (the animals' skins: one mesh swept
 through a row of ovals, for torsos, legs, horns and trunks) ·
 `fx.js` (particles, post) · `camera.js` · `input.js` · `audio.js` · `hud.js` · `menu.js` (the start, pause and end menus' list widget; main.js builds the screens) · `feedback.js` (the note box, a plug-in;
-its inbox API is in `vite.config.js`) · `collector.js` (where the published game sends notes and logs: `collector/`, `tools/pull.mjs`) · `people.js` (the three people who sit at the fires and what they say, another plug-in) · `record.js` (the gameplay log, another plug-in; read with `tools/run-summary.mjs`) · `bot.js` (dev-only playtest bot and
+its inbox API is in `vite.config.js`) · `collector.js` (where the published game sends notes and logs: `collector/`, `tools/pull.mjs`) · `people.js` (the three people who sit at the fires, another plug-in; what they say and their voices are `people-lines.js`, see Voices) · `record.js` (the gameplay log, another plug-in; read with `tools/run-summary.mjs`) · `bot.js` (dev-only playtest bot and
 animation contact sheets, loaded with `?bot`).
 
 Levels 4 and up are **packs**: one folder each, `src/l4/` to `src/l13/`, loaded only when that level is played.
@@ -106,6 +106,23 @@ node tools/play.mjs --level 5 --bot owner --query 'skip&bot&sim&hard=1.2' --seed
 
 The bot never changes how it plays, so it overstates Hard: aim for a handful of deaths a level, not none. At the
 weights set on 2026-12-10 it died 0 to 6 times a level (medians of three seeds), against 0 to 6 on Normal.
+
+## Voices
+
+The king, the merchant and the sage at the fires speak their lines aloud. Nothing else is voiced: cards, hints and
+cues are read. The lines, each speaker's voice and the direction given for it are in `src/people-lines.js`; the clips
+are `public/voice/<key>.mp3` (44 of them, 2 MB), listed in the generated `src/people-voices.js` with a hash of the
+words each one speaks. The game plays a clip only while that hash matches the line shown, so a reworded line is shown
+without a voice until it is recorded again.
+
+```bash
+OPENAI_API_KEY=... python3 tools/voices.py
+```
+
+That records only what has changed (a line, a voice, a direction); `--force` records everything, `--who sage` or
+`--only l4,l7` a part, and `--check` says, without the network, whether every line has its clip. Each take is heard
+back by a transcription model and taken again when its words stray, and clips are levelled to -20 LUFS. All 44 lines
+are about six minutes of speech and cost well under a dollar. `checks/fire-voices.js` holds the game to it.
 
 ## Playtest bot
 

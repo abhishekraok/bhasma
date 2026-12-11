@@ -62,7 +62,7 @@ kingdom back, the merchant nothing to hold. After Shumbha falls they speak once 
 3. A boss comes from the text or from the place's own legend. Anything invented is labelled invented, as Bhūdāra is.
 4. Kings are great and tragic, never grotesque. Mahisha above all: some groups in Mysuru honour him as a just king.
 5. The story is told on the cards that already exist (level intro and ending), in hints, and by the people at the
-   fires. No cutscenes.
+   fires. No cutscenes. Only the people are voiced: cards, hints and cues are read, not heard.
 6. The game is in English script. Kannada appears only on the title screen and on each level's two cards (its card
    in the level list and its ending), always beside the English, so a player who cannot read Kannada misses nothing.
    Banners, area names, boss bars and menus are English only. Proper nouns are Kannada and Sanskrit names written in

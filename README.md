@@ -27,7 +27,8 @@ change: [CONTRIBUTING.md](CONTRIBUTING.md).
 - Nowhere is closed off by an invisible wall alone: where you cannot go there is a fence, a rail, rock or brush.
 - Three homa fires per level (checkpoints). Resting refills tirtha and respawns enemies. Tejas from kills is dropped on death and can be
   reclaimed; offer it at a lit homa fire to grow stronger.
-- Everything is procedural: geometry, textures, animation (pose keys + IK) and audio (WebAudio synthesis). No asset files.
+- Everything is procedural: geometry, textures, animation (pose keys + IK) and audio (WebAudio synthesis). The only
+  asset files are the recorded voices of the people at the fires.
 - Rendering (WebGL2): about 120k instanced grass tufts that sway and part around you, ray-marched volumetric moonlight
   through the shadow map plus glow around fires, ground-truth ambient occlusion, a planar-reflective water film in the
   sanctum, a 4096 moon shadow map and cube shadows from the nearest fire. Add `?q=low` to the URL to switch the heavy
@@ -65,7 +66,7 @@ the boar is that spirit's animal. The keeper there is the game's own invention, 
 The whole game follows the Devi Mahatmya, the Goddess's war on the asura kings: Khara holds the coast for those
 kings, and you are one of her troops. She is never shown. Levels 4, 5, 9 and 11 take their demons from legends of
 the places themselves. Three people from the text's own frame (a king who lost his kingdom, a merchant cast out by
-his family, and the sage who tells them the tale) sit at a fire in each level and speak when you come to them.
+his family, and the sage who tells them the tale) sit at a fire in each level and speak, aloud, when you come to them.
 
 ## Licence
 

@@ -1,10 +1,25 @@
 // All sound is synthesised with WebAudio: combat foley, ambience, a tanpura-like drone and a 7-beat boss drum cycle.
 const SA = 146.83; // tonic (D3)
 const BHAIRAV = [1, 16 / 15, 5 / 4, 4 / 3, 3 / 2, 8 / 5, 15 / 8, 2];
+const MUS = 0.55, AMB = 0.6; // the music's and the ambience's level, which a spoken line dips (voice)
 
 export class GameAudio {
   constructor() { this.ctx = null; this.thr = {}; this.zone = 0; this.fireNear = 0; this.boss = 0; this.t = 0; this.muted = false; this.vol = 1; }
-  setVolume(v) { this.vol = v; if (this.master) this.master.gain.value = 0.85 * v; } // the settings menu's volume, 0 to 1
+  setVolume(v) { this.vol = v; if (this.master) this.master.gain.value = 0.85 * v; if (this._voice) this._voice.volume = Math.min(1, v); } // the settings menu's volume, 0 to 1
+  // A recorded line (public/voice/, made by tools/voices.py): the only sound that is not synthesised. It plays over
+  // everything at the menu's volume, with the music and the ambience dipped while it lasts; the next line, or
+  // stopVoice(), ends it. False when there is no sound to play it on, so the caller shows the words alone.
+  voice(url) {
+    this.stopVoice();
+    if (!this.ctx || this.muted || this.ctx.state !== 'running' || !this.vol) return false;
+    const el = this._voice = new Audio(url), end = () => { if (this._voice === el) this.stopVoice(); };
+    el.volume = Math.min(1, this.vol); el.onended = el.onerror = end;
+    const playing = el.play(); if (playing) playing.catch(end);
+    this._dip(0.4);
+    return true;
+  }
+  stopVoice() { const el = this._voice; if (!el) return; this._voice = null; el.onended = el.onerror = null; el.pause(); this._dip(1); }
+  _dip(k) { const t = this.ctx.currentTime; this.mus.gain.setTargetAtTime(MUS * k, t, 0.25); this.amb.gain.setTargetAtTime(AMB * k, t, 0.25); }
   init() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
@@ -13,8 +28,8 @@ export class GameAudio {
     const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5; comp.attack.value = 0.004; comp.release.value = 0.2;
     this.master.connect(comp); comp.connect(c.destination);
     this.sfx = c.createGain(); this.sfx.gain.value = 0.9; this.sfx.connect(this.master);
-    this.mus = c.createGain(); this.mus.gain.value = 0.55; this.mus.connect(this.master);
-    this.amb = c.createGain(); this.amb.gain.value = 0.6; this.amb.connect(this.master);
+    this.mus = c.createGain(); this.mus.gain.value = MUS; this.mus.connect(this.master);
+    this.amb = c.createGain(); this.amb.gain.value = AMB; this.amb.connect(this.master);
     // reverb
     const len = c.sampleRate * 2.6, ir = c.createBuffer(2, len, c.sampleRate);
     for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6); }
