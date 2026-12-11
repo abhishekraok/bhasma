@@ -108,7 +108,8 @@ class People {
     if (this._set !== lines) { this._set = lines; this.said = 0; }
     const i = this.said % lines.length, [who, text] = lines[i]; this.said++;
     const key = lineKey(w.LV.id, after, i), clip = CLIPS[key]; // its recording, while the line still reads as it did then
-    const heard = !!clip && clip.h === fnv(text) && w.audio.voice(`voice/${key}.mp3`);
+    w.audio.stopVoice(); // the line before stops here, whether or not this one has a voice
+    const heard = !!clip && clip.h === fnv(text) && w.audio.voice(`voice/${key}.mp3?${clip.c}`); // ?c: the clip's own fingerprint, so a cached older take is never played for it
     this.speaker = heard ? this.list.find((o) => o.who === who) : null;
     w.hud.hint(`<span class="who">${WHO[who].name}</span>${text}`, Math.max(7, 3.5 + text.length * 0.055, heard ? clip.s + 1.5 : 0));
   }

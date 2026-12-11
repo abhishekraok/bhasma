@@ -292,11 +292,11 @@ const endRoot = { items: () => [
 ] };
 const byeRoot = { items: () => [{ label: 'Back to the start menu', act: toTitle }] };
 function openPause() {
-  world.state = 'pause'; input.menu = true; hud.pauseEl.classList.remove('hidden'); pauseMenu.root(pauseRoot); audio.ui();
+  world.state = 'pause'; input.menu = true; hud.pauseEl.classList.remove('hidden'); pauseMenu.root(pauseRoot); audio.ui(); audio.holdVoice(true); // a spoken line waits with its card
   if (document.pointerLockElement) document.exitPointerLock();
 }
 function resume() {
-  world.state = 'play'; input.menu = false; hud.pauseEl.classList.add('hidden'); audio.ui();
+  world.state = 'play'; input.menu = false; hud.pauseEl.classList.add('hidden'); audio.ui(); audio.holdVoice(false);
   if (input.device === 'kbm' && input.wantLock) { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch { /* the next click on the game takes the mouse */ } }
 }
 

@@ -5,20 +5,29 @@ const MUS = 0.55, AMB = 0.6; // the music's and the ambience's level, which a sp
 
 export class GameAudio {
   constructor() { this.ctx = null; this.thr = {}; this.zone = 0; this.fireNear = 0; this.boss = 0; this.t = 0; this.muted = false; this.vol = 1; }
-  setVolume(v) { this.vol = v; if (this.master) this.master.gain.value = 0.85 * v; if (this._voice) this._voice.volume = Math.min(1, v); } // the settings menu's volume, 0 to 1
-  // A recorded line (public/voice/, made by tools/voices.py): the only sound that is not synthesised. It plays over
-  // everything at the menu's volume, with the music and the ambience dipped while it lasts; the next line, or
-  // stopVoice(), ends it. False when there is no sound to play it on, so the caller shows the words alone.
+  setVolume(v) { this.vol = v; if (this.master) this.master.gain.value = 0.85 * v; } // the settings menu's volume, 0 to 1
+  // A recorded line (public/voice/, made by tools/voices.py): the only sound that is not synthesised. It goes through
+  // the master like the rest, so the menu's volume sets it and the note box's silence takes it too (feedback.js), with
+  // the music and the ambience dipped while it lasts. The next line, or stopVoice(), ends it; the pause menu holds it
+  // where it is (holdVoice). False when there is no sound to play it on, so the caller shows the words alone.
   voice(url) {
     this.stopVoice();
     if (!this.ctx || this.muted || this.ctx.state !== 'running' || !this.vol) return false;
     const el = this._voice = new Audio(url), end = () => { if (this._voice === el) this.stopVoice(); };
-    el.volume = Math.min(1, this.vol); el.onended = el.onerror = end;
+    el.onended = el.onerror = end;
+    if (!this.vox) { this.vox = this.ctx.createGain(); this.vox.gain.value = 1.15; this.vox.connect(this.master); }
+    this._voiceSrc = this.ctx.createMediaElementSource(el); this._voiceSrc.connect(this.vox);
     const playing = el.play(); if (playing) playing.catch(end);
     this._dip(0.4);
     return true;
   }
-  stopVoice() { const el = this._voice; if (!el) return; this._voice = null; el.onended = el.onerror = null; el.pause(); this._dip(1); }
+  stopVoice() {
+    const el = this._voice; if (!el) return;
+    this._voice = null; el.onended = el.onerror = null; el.pause();
+    if (this._voiceSrc) { this._voiceSrc.disconnect(); this._voiceSrc = null; }
+    this._dip(1);
+  }
+  holdVoice(on) { const el = this._voice; if (!el) return; if (on) el.pause(); else { const playing = el.play(); if (playing) playing.catch(() => this.stopVoice()); } }
   _dip(k) { const t = this.ctx.currentTime; this.mus.gain.setTargetAtTime(MUS * k, t, 0.25); this.amb.gain.setTargetAtTime(AMB * k, t, 0.25); }
   init() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }

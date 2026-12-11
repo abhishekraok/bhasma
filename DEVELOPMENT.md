@@ -121,8 +121,13 @@ OPENAI_API_KEY=... python3 tools/voices.py
 
 That records only what has changed (a line, a voice, a direction); `--force` records everything, `--who sage` or
 `--only l4,l7` a part, and `--check` says, without the network, whether every line has its clip. Each take is heard
-back by a transcription model and taken again when its words stray, and clips are levelled to -20 LUFS. All 44 lines
-are about six minutes of speech and cost well under a dollar. `checks/fire-voices.js` holds the game to it.
+back by a transcription model and taken again when its words stray or a name in it goes unsaid (`--verify` hears the
+kept clips again), and clips are levelled to -20 LUFS. The game asks for each clip by a fingerprint of the file, so a
+browser's cached older take is never played for a new one. All 44 lines are about six minutes of speech and cost
+well under a dollar. `checks/fire-voices.js` holds the game to it.
+
+A spoken line goes through the master volume, waits while the game is paused, and stops when the next line is
+asked for or you walk away.
 
 ## Playtest bot
 
