@@ -87,6 +87,24 @@ Levels 4 and up are **packs**: one folder each, `src/l4/` to `src/l13/`, loaded 
 Outside `src/`: `tools/` (the headless scripts below) · `checks/` (committed bot reports) · `docs/` (reports on
 the bot).
 
+## Difficulty
+
+The start menu's Difficulty row switches Hard on, for someone going through a second time. On Hard a blow that lands
+takes more and the kamandalu holds one mouthful less. Foes, their health and what a blocked blow costs stay as they
+are. The choice is kept in the browser with the other settings, and a gameplay log's first line says `hard`.
+
+How much more a blow takes is set per level (`hardWeight` in `src/levels.js`), because one number does not fit: at 1.6
+everywhere the owner bot died 1 to 3 times a level on levels 1, 3 and 4, and 30 to 70 times on levels 5, 6, 8, 12 and
+13. `?hard` in the URL forces Hard at the level's own weight for one page, and `?hard=1.2` tries another weight. To
+re-tune a level, compare the owner bot's deaths on Normal and at a trial weight, over a few seeds:
+
+```bash
+node tools/play.mjs --level 5 --bot owner --query 'skip&bot&sim&hard=1.2' --seed 11
+```
+
+The bot never changes how it plays, so it overstates Hard: aim for a handful of deaths a level, not none. At the
+weights set on 2026-12-10 it died 0 to 6 times a level (medians of three seeds), against 0 to 6 on Normal.
+
 ## Playtest bot
 
 `http://localhost:5190/?bot` (add `&level=N` for another level), then in the console:

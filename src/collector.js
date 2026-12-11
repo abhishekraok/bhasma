@@ -10,7 +10,7 @@ export function query() {
   const lv = parseInt(q.get('level'), 10); if (lv > 0 && lv < 100) keep.push('level=' + lv);
   if (q.has('demo')) keep.push(['novice', 'average', 'good', 'owner'].includes(q.get('demo')) ? 'demo=' + q.get('demo') : 'demo');
   if (['low', 'high'].includes(q.get('q'))) keep.push('q=' + q.get('q'));
-  for (const k of ['go', 'skip', 'bot', 'record', 'sim']) if (q.has(k)) keep.push(k);
+  for (const k of ['go', 'skip', 'bot', 'record', 'sim', 'hard']) if (q.has(k)) keep.push(k);
   return keep.length ? '?' + keep.join('&') : '';
 }
 export async function gzip(text) {

@@ -2,8 +2,9 @@
 
 A souls-like set in ancient Karnataka that runs in the browser. Thirteen levels in three acts: from the Tulunadu coast
 up the Ghats, across the Deccan, and to a city on the clouds. About 10 minutes each on a first run; the start
-menu lets you begin at any of them, and the browser remembers how far you have come. Everything in it is procedural
-(geometry, textures, animation, sound): there are no asset files. The story is in [STORY.md](STORY.md).
+menu lets you begin at any of them and has a Hard setting for a second run, and the browser remembers how far you
+have come. Everything in it is procedural (geometry, textures, animation, sound): there are no asset files. The story
+is in [STORY.md](STORY.md).
 
 **Play it in the browser: https://abhishekraok.github.io/bhasma/** (desktop Chrome or Edge, with keyboard and mouse
 or an Xbox controller; add `?q=low` on a weak GPU).

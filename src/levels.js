@@ -137,6 +137,11 @@ export const arriveAt = (n) => (p) => {
   p.somaMax = Math.min(3 + k, 6);
   p.hp = p.maxHp; p.stam = p.maxStam; p.soma = p.somaMax;
 };
+// On Hard, how much more a blow that lands takes at level n: most where Normal leaves the most room, least where it is
+// already near the edge. Set level by level from owner-bot runs (DEVELOPMENT.md, Difficulty); a new level takes 1.3
+// until it has been through the same.
+const HARD_WEIGHT = [1.5, 1.25, 1.5, 1.5, 1.15, 1.15, 1.35, 1.15, 1.3, 1.4, 1.35, 1.1, 1.05];
+export const hardWeight = (n) => HARD_WEIGHT[n - 1] ?? 1.3;
 // How much tougher ordinary foes are at level n (bosses carry their own numbers), and how much more tejas they leave,
 // so that about two offerings a level stay within reach as an offering's price climbs.
 export const tierAt = (n) => ({ hp: +(1.3 + 0.17 * (n - 3)).toFixed(2), dmg: +(1.24 + 0.15 * (n - 3)).toFixed(2), tejas: +((300 * n - 100) / 800).toFixed(2) });

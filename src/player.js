@@ -193,8 +193,9 @@ export class Player {
       this.state = 'blockhit'; this.t = 0;
       return 'blocked';
     }
-    this.hp -= h.dmg; this.stats.hitsTaken++;
-    w.fx.hurt = Math.min(1, 0.55 + h.dmg / 80); w.shake(h.heavy ? 0.6 : 0.4); w.hitstop(h.heavy ? 0.13 : 0.09);
+    const dmg = h.dmg * (w.hurtMul || 1); // Hard: the same blow takes more (main.js, setHard)
+    this.hp -= dmg; this.stats.hitsTaken++;
+    w.fx.hurt = Math.min(1, 0.55 + dmg / 80); w.shake(h.heavy ? 0.6 : 0.4); w.hitstop(h.heavy ? 0.13 : 0.09);
     w.fx.aberr = 1; w.audio.hurt(h.heavy); w.input.rumble(0.9, 0.9, h.heavy ? 260 : 170);
     this.rig.flash = 0.7;
     _hit.copy(this.rig.chestPos); w.fx.sparks(_hit, h.dir, 8, 4, [1.6, 0.25, 0.15]);
