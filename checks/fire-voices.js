@@ -26,8 +26,8 @@ const url = (k) => `voice/${k}.mp3?${CLIPS[k].c}`, want = [0, 1, 2].map((i) => u
 if (played.join() !== want.join()) fails.push(`three presses played ${played.join(', ') || 'nothing'}`);
 if (!(hints[3][1] >= CLIPS['l13-2'].s + 1.5)) fails.push(`the third line stayed up ${hints[3][1]} s for a clip of ${CLIPS['l13-2'].s} s`);
 if (!P.speaker) fails.push('the one speaking was not kept');
-const start = g.LV.start; g.tp(start.x, start.z); g.step(1 / 60, 3); // and walk off: the fire is far from where you came in
-if (!stops || P.speaker) fails.push('walking off did not cut the line short');
+const before = stops, start = g.LV.start; g.tp(start.x, start.z); g.step(1 / 60, 3); // and walk off: the fire is far from where you came in
+if (stops <= before || P.speaker) fails.push('walking off did not cut the line short');
 g.bossDead = true; P.say();
 if (played[3] !== url('l13-a0')) fails.push(`after the boss, the first press played ${played[3]}`);
 const stopped = stops; P.scene.after[1][1] += ' And more.'; P.say();
@@ -47,6 +47,11 @@ else {
   A.holdVoice(false); await wait(500);
   if (el.paused || !(el.currentTime > at)) fails.push('the clip did not go on after the pause');
   A.stopVoice(); if (A._voice || !el.paused) fails.push('the clip did not stop');
+  A.voice(url('l13-1') + '&fresh'); const el2 = A._voice; A.holdVoice(true); await wait(600); // paused before it has loaded: it waits, and is not thrown away
+  if (A._voice !== el2) fails.push('a pause while the clip was loading threw the line away');
+  A.holdVoice(false); await wait(700);
+  if (A._voice !== el2 || el2.paused || !(el2.currentTime > 0.1)) fails.push('a clip paused while loading did not play after the pause');
+  A.stopVoice();
 }
 A.muted = true;
 if (fails.length) throw Error(fails.join('; '));

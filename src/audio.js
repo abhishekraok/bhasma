@@ -17,17 +17,20 @@ export class GameAudio {
     el.onended = el.onerror = end;
     if (!this.vox) { this.vox = this.ctx.createGain(); this.vox.gain.value = 1.15; this.vox.connect(this.master); }
     this._voiceSrc = this.ctx.createMediaElementSource(el); this._voiceSrc.connect(this.vox);
-    const playing = el.play(); if (playing) playing.catch(end);
+    this._held = false; this._play(el);
     this._dip(0.4);
     return true;
   }
+  // start or go on with a clip. A play() that fails ends that clip alone, and not at all while the pause menu holds it:
+  // pausing a clip that is still loading rejects its play(), and resume asks again.
+  _play(el) { const playing = el.play(); if (playing) playing.catch(() => { if (this._voice === el && !this._held) this.stopVoice(); }); }
   stopVoice() {
     const el = this._voice; if (!el) return;
     this._voice = null; el.onended = el.onerror = null; el.pause();
     if (this._voiceSrc) { this._voiceSrc.disconnect(); this._voiceSrc = null; }
     this._dip(1);
   }
-  holdVoice(on) { const el = this._voice; if (!el) return; if (on) el.pause(); else { const playing = el.play(); if (playing) playing.catch(() => this.stopVoice()); } }
+  holdVoice(on) { const el = this._voice; if (!el) return; this._held = !!on; if (on) el.pause(); else this._play(el); }
   _dip(k) { const t = this.ctx.currentTime; this.mus.gain.setTargetAtTime(MUS * k, t, 0.25); this.amb.gain.setTargetAtTime(AMB * k, t, 0.25); }
   init() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }

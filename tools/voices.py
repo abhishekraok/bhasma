@@ -180,25 +180,34 @@ def words(s):
     return [w for w in re.split(r'[^a-z0-9]+', s) if w]
 
 
-def wer(ref, hyp, names):  # the word error rate. A name counts as said if what was heard is near it: a listener may spell it any way
+def heard_as(a, b, names):  # is the heard word b the script's word a? A name may be spelled any way, but is never another name
+    return a == b or (a in names and b not in names and difflib.SequenceMatcher(None, a, b).ratio() >= 0.6)
+
+
+def strays(ref, hyp, names):  # why a take is not kept, or '' when it is: too many words wrong, or a name that went unsaid
     r, h = words(ref), words(hyp)
-    same = lambda a, b: a == b or (a in names and difflib.SequenceMatcher(None, a, b).ratio() >= 0.6)
-    d = list(range(len(h) + 1))
+    d = [[0] * (len(h) + 1) for _ in range(len(r) + 1)]  # edit distances, kept whole so the pairing can be read back
+    for i in range(1, len(r) + 1):
+        d[i][0] = i
+    for j in range(1, len(h) + 1):
+        d[0][j] = j
     for i, a in enumerate(r, 1):
-        prev, d[0] = d[0], i
         for j, b in enumerate(h, 1):
-            prev, d[j] = d[j], min(d[j] + 1, d[j - 1] + 1, prev + (not same(a, b)))
-    return d[len(h)] / max(1, len(r))
-
-
-def unsaid(ref, hyp, names):  # the names in the line that nothing heard comes near: a take that drops or swaps one is no take
-    h = words(hyp)
-    return [a for a in words(ref) if a in names and not any(difflib.SequenceMatcher(None, a, b).ratio() >= 0.6 for b in h)]
-
-
-def strays(ref, hyp, names):  # why a take is not kept, or '' when it is
-    err, lost = wer(ref, hyp, names), unsaid(ref, hyp, names)
-    return (f'{err:.0%} of its words wrong' if err > MAX_WER else '') or (f'no {", ".join(lost)} in it' if lost else '')
+            d[i][j] = min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (not heard_as(a, b, names)))
+    lost, i, j = [], len(r), len(h)  # walk back: each word of the script pairs with at most one heard word
+    while i > 0:
+        if j > 0 and d[i][j] == d[i - 1][j - 1] + (not heard_as(r[i - 1], h[j - 1], names)):
+            if r[i - 1] in names and not heard_as(r[i - 1], h[j - 1], names):
+                lost.append(r[i - 1])
+            i, j = i - 1, j - 1
+        elif j > 0 and d[i][j] == d[i][j - 1] + 1:
+            j -= 1
+        else:
+            if r[i - 1] in names:
+                lost.append(r[i - 1])
+            i -= 1
+    err = d[len(r)][len(h)] / max(1, len(r))
+    return (f'{err:.0%} of its words wrong' if err > MAX_WER else '') or (f'no {", ".join(reversed(lost))} in it' if lost else '')
 
 
 def fingerprint(path):
@@ -266,7 +275,8 @@ def main():
         if only and line['key'].split('-')[0] not in only or who and line['who'] not in who:
             continue
         e = man.get(line['key'])
-        if a.force or not e or e.get('h') != line['h'] or e.get('v') != line['v'] or not (OUT / f"{line['key']}.mp3").exists():
+        f = OUT / f"{line['key']}.mp3"
+        if a.force or not e or e.get('h') != line['h'] or e.get('v') != line['v'] or not f.exists() or ('c' in e and e['c'] != fingerprint(f)):  # the last: a clip that is not the one listed
             jobs.append(line)
     print(f"{len(jobs)} of {len(data['lines'])} lines to record with {MODEL}")
 
@@ -275,12 +285,12 @@ def main():
         for take in range(3):
             pcm = trim(speak(v['id'], direction(v), line['say']))
             said = heard(pcm, told)
-            why, err = strays(line['say'], said, names), wer(line['say'], said, names)
-            if best is None or (not why, -err) > (not best[0], -best[1]):
-                best = (why, err, pcm, said)
+            why = strays(line['say'], said, names)
+            if best is None or not why:
+                best = (why, pcm, said)
             if not why:
                 break
-        why, err, pcm, said = best
+        why, pcm, said = best
         if why:
             return line, None, f'heard "{said}" ({why})'
         mp3(pcm, OUT / f"{line['key']}.mp3")
@@ -302,7 +312,7 @@ def main():
     keys = {line['key'] for line in data['lines']}
     for k in [k for k in man if k not in keys]:  # a line that is no longer in the script
         del man[k]; (OUT / f'{k}.mp3').unlink(missing_ok=True)
-    for k, e in man.items():  # a list made before clips had fingerprints
+    for k, e in man.items():  # an entry from before clips had fingerprints (a mismatch is recorded again, above)
         if 'c' not in e and (OUT / f'{k}.mp3').exists():
             e['c'] = fingerprint(OUT / f'{k}.mp3')
     write_manifest(man)
