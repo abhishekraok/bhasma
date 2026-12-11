@@ -35,8 +35,9 @@ Nothing is merged on trust.
      there were uncommitted changes. `npm run runs -- <file>` prints the summary we will read.
 4. **A Before → After video**, when the change affects what players see, hear, or do. Attach a short clip per
    distinct scene, or link a review page with the clips. Show the original gameplay first, then the proposed
-   gameplay from the same starting point with the same inputs. Label both halves, show the controls as you use
-   them, and point out what to watch or listen for. For a new level, show the approach or comparable base state
+   gameplay from the same starting point. Use the same `tools/play.mjs` script or repeat the moves as closely as
+   you can by hand. Label both halves, show the controls as you use them, and point out what to watch or listen
+   for. For a new level, show the approach or comparable base state
    before showing the new level. Include the build revisions and any setup differences, and check that a reviewer
    can open and seek through the clip. Keep the video out of the Git diff.
 
