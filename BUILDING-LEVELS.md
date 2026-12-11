@@ -33,7 +33,7 @@ export default {
   lore: `Two or three sentences.<br>One line said to the player.`,   // Choose a level shows only the line after <br>
   Level: Level9,
   spawns: [ { k: 'preta', x, z, yaw, group: 1, aggroR: 7, leash: 12, idle: 'kneel' }, …, { k: 'boss', x, z, yaw } ],
-                                          // aggroR: how near you come before it wakes; one looking straight at you sees 1.25 times as far
+                                          // aggroR: how near you come before it wakes; on Hard, one looking straight at you sees 1.25 times as far
   hints: [ { x, z, r, t: `Text with {dodge} glyphs.` } ],   // {interact} {light} {heavy} {dodge} {block} {sprint} {lock} {heal} {offer}
                                                             // in route order. Never shown in play: the menus' Hints page lists them up to the furthest one the player has come within r of
   areas: ['Zone 0 name', 'Zone 1', 'Zone 2'],   // shown once on entering each zone

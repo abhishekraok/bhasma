@@ -1,6 +1,7 @@
 // node tools/play.mjs --level 4 --script checks/enemy-sight.js
-// What an idle foe notices (note fb-0020). One looking straight at you sees you past its waking distance; one looking
-// aside, knelt, or lying in the grass does not; and inside the waking distance nothing has changed.
+// What an idle foe notices (note fb-0020). On Hard, one looking straight at you sees you past its waking distance; one
+// looking aside, knelt, or lying in the grass does not; and inside the waking distance nothing has changed. On Normal
+// none sees past its waking distance.
 g.audio.muted = true;
 const p = g.player, fails = [];
 const pick = (kind, test = () => true) => { const e = g.enemies.find((x) => x.kind === kind && test(x)); if (!e) throw Error(`level 4 has no ${kind} to test with`); return e; };
@@ -20,6 +21,11 @@ function noticed(e, far, turn) {
 }
 const guard = pick('sentinel'), knelt = pick('preta', (e) => e.spawn.idle === 'kneel'), lying = pick('trinapishacha');
 const want = (got, should, what) => { if (got !== should) fails.push(`${what}: ${got ? 'noticed' : 'did not notice'}`); };
+g.setHard(false);
+want(noticed(guard, 1.15, 0), false, 'on Normal, a sentinel looking at you from 1.15 waking distances');
+want(noticed(guard, 0.9, 0), true, 'on Normal, a sentinel looking at you from inside its waking distance');
+g.setHard(true);
+if (!g.hard) throw Error('the check could not switch Hard on');
 want(noticed(guard, 1.15, 0), true, 'a sentinel looking at you from 1.15 waking distances');
 want(noticed(guard, 1.4, 0), false, 'a sentinel looking at you from 1.4 waking distances');
 want(noticed(guard, 1.15, 1.4), false, 'a sentinel looking aside, from 1.15 waking distances');
@@ -40,4 +46,4 @@ for (const f of g.level.shrines) for (let i = 0; i < 8; i++) {
   if (woke.length) fails.push(`standing 2.5 m from the ${f.id} fire: ${woke.join(', ')} noticed`);
 }
 if (fails.length) throw Error(fails.join('; '));
-return 'A sentinel looking at you notices from 1.15 waking distances and not from 1.4; looking aside, knelt or lying in the grass, a foe notices only inside its own; and none notices you 2.5 m from a fire.';
+return 'On Hard a sentinel looking at you notices from 1.15 waking distances and not from 1.4, and on Normal not from 1.15; looking aside, knelt or lying in the grass, a foe notices only inside its own; and none notices you 2.5 m from a fire.';

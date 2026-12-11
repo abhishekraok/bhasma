@@ -91,8 +91,9 @@ the bot).
 ## Difficulty
 
 The start menu's Difficulty row switches Hard on, for someone going through a second time. On Hard a blow that lands
-takes more and the kamandalu holds one mouthful less. Foes, their health and what a blocked blow costs stay as they
-are. The choice is kept in the browser with the other settings, and a gameplay log's first line says `hard`.
+takes more, the kamandalu holds one mouthful less, and a foe looking straight at you notices you from 1.25 times its
+waking distance (not the big ones, not archers, and never while you stand by a fire). Foes, their health and what a
+blocked blow costs stay as they are. The choice is kept in the browser with the other settings, and a gameplay log's first line says `hard`.
 
 How much more a blow takes is set per level (`hardWeight` in `src/levels.js`), because one number does not fit: at 1.6
 everywhere the owner bot died 1 to 3 times a level on levels 1, 3 and 4, and 30 to 70 times on levels 5, 6, 8, 12 and

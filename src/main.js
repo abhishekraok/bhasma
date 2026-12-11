@@ -126,8 +126,8 @@ world.emit('init');
 if (LV.id !== 1) { player.pos.set(START.x, level.height(START.x, START.z), START.z); player.yaw = START.yaw; }
 if (LV.arrive) LV.arrive(player);
 // Hard is for a second time through: a blow that lands takes more (by how much depends on the level: levels.js,
-// hardWeight) and the kamandalu holds one mouthful less. The foes are the same, and a blow the shield takes costs what
-// it always did. The start menu sets it; ?hard forces it for one page (the bot, a check) and ?hard=1.4 tries another
+// hardWeight), the kamandalu holds one mouthful less, and a foe looking your way sees you from further (enemies.js,
+// SIGHT). The foes are otherwise the same, and a blow the shield takes costs what it always did. The start menu sets it; ?hard forces it for one page (the bot, a check) and ?hard=1.4 tries another
 // weight of blow.
 const HARD_DMG = +params.get('hard') > 1 ? Math.min(+params.get('hard'), 5) : hardWeight(LV.id);
 const SOMA0 = player.soma; // what the level starts you with, which is not always a full kamandalu (Banashankari)
@@ -259,7 +259,7 @@ $('tsub').textContent = LV.name; $('psub').textContent = `${LV.num} · ${LV.name
 titleMenu.root({ items: () => [
   { label: LV.id > 1 ? 'Continue' : 'Begin', act: () => enterLevel(LV) },
   { label: 'Choose a level', act: () => titleMenu.open(levelsScreen(titleMenu, enterLevel)) },
-  { label: 'Difficulty', sub: world.hard ? 'harder blows, one mouthful less' : '', value: () => world.hard ? 'Hard' : 'Normal', step: () => { if (world.state !== 'title') return; setHard(!world.hard); SET.hard = world.hard; KEEP.set('settings', SET); } }, // not once play has begun: the menu still takes a click while it fades
+  { label: 'Difficulty', sub: world.hard ? 'harder blows, sharper eyes, one mouthful less' : '', value: () => world.hard ? 'Hard' : 'Normal', step: () => { if (world.state !== 'title') return; setHard(!world.hard); SET.hard = world.hard; KEEP.set('settings', SET); } }, // not once play has begun: the menu still takes a click while it fades
   { label: 'Settings', act: () => titleMenu.open(settingsScreen(titleMenu)) },
   { label: 'Controls', act: () => titleMenu.open(controlsScreen(titleMenu)) },
   { label: 'Hints', hidden: !hintsNow().length, act: () => titleMenu.open(hintsScreen(titleMenu)) },

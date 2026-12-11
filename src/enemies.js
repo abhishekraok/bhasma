@@ -9,11 +9,12 @@ const V3 = THREE.Vector3;
 const _a = new V3(), _b = new V3(), _d = new V3(), _hit = new V3(), _p0 = new V3(), _p1 = new V3(), _g = new V3();
 const rand = (a, b) => a + Math.random() * (b - a);
 
-// A foe looking straight at you, with nothing between, notices you from a quarter as far again as its waking distance
-// (note fb-0020). One knelt or lying in wait (def.sight: 1) is not looking, an archer's distance is its sight already,
-// and the big ones (def.heavy: a brute is placed to be met on its own) keep to their waking distance.
+// On Hard, a foe looking straight at you, with nothing between, notices you from a quarter as far again as its waking
+// distance (note fb-0020). One knelt or lying in wait (def.sight: 1) is not looking, an archer's distance is its sight
+// already, and the big ones (def.heavy: a brute is placed to be met on its own) keep to their waking distance.
 // Within FIRE_CLEAR of a fire you are noticed only inside the waking distance, which keepFromFires has kept off it.
-// At 1.5 the owner bot died twice as often over the 13 levels (level 12: 37 times in three runs for 5): more see you, so more come at once.
+// Hard only (decided 2026-12-10): the levels are laid out to the waking distances, with the nearest foe 12 m from most
+// fires, and on Normal the owner bot died 110 times for 69 over 39 runs with it. At 1.5 it died twice as often.
 const SIGHT = 1.25, SIGHT_CONE = 1.0, FIRE_CLEAR = 6, _eye = new V3(), _seen = new V3();
 const byFire = (lv, pos) => (lv.shrines || []).some((f) => Math.hypot(pos.x - f.pos.x, pos.z - f.pos.z) < FIRE_CLEAR);
 
@@ -277,7 +278,7 @@ export class Enemy {
         if (this.spawn.hold) { this.alertSoon = null; break; } // a pack keeps this one out of the fight for now (level 12's captain is fought alone)
         if (this.alertSoon != null) { this.alertSoon -= dt; if (this.alertSoon <= 0) { this.alertSoon = null; this.alert(true); } }
         const R = this.spawn.aggroR ?? d.aggro, off = Math.abs(angDiff(this.yaw, toP));
-        const far = d.stationary || d.heavy || this.spawn.idle === 'kneel' ? R : R * (d.sight ?? SIGHT);
+        const far = !w.hard || d.stationary || d.heavy || this.spawn.idle === 'kneel' ? R : R * (d.sight ?? SIGHT);
         const sees = dist >= R && dist < far && off < SIGHT_CONE && !byFire(lv, p.pos) && lv.sightClear(_eye.copy(this.pos).setY(this.pos.y + 1.4), _seen.copy(p.pos).setY(p.pos.y + 1.3));
         if (!p.dead && Math.abs(dy) < 2.7 && (sees || dist < R && (off < 1.9 || dist < R * 0.45 || p.sprinting))) this.alert();
         break;
