@@ -13,6 +13,7 @@
 //        st: player state ('attack:light2'), sm: stamina, f: 1 sprinting | 2 guarding | 4 dead, lk: locked enemy or -1,
 //        e: enemies within 26 m that changed since their last sample (an idle one is written once)
 //   {k:'e', t, e:'swing'|'roll'|'heal'|'struck'|'hit'|'foe'|'kill'|'death'|... , ...}   an event
+//   {k:'e', t, e:'charge', c, a}   a held heavy let go, c of the way to full; a: what the swing then is ('heavy' or 'charged')
 // Bot runs (?bot, ?demo, ?skip, ?export) are not recorded unless ?record is given; ?norecord switches it off.
 import { COLLECTOR, gzip, query } from './collector.js';
 const HZ = 10, FLUSH_S = 4, NEAR = 26;
@@ -48,7 +49,7 @@ export class Recorder {
   _hook() {
     const w = this.w, p = w.player, E = w.enemies, ev = (e, o) => this.ev(e, o);
     const sa = p.startAttack.bind(p); p.startAttack = (k, mx, mz) => { sa(k, mx, mz); ev('swing', { a: p.atkName, sm: Math.round(p.stam) }); };
-    const lo = p.loose.bind(p); p.loose = (c) => { lo(c); if (c > 0) ev('charge', { c: r2(c), sm: Math.round(p.stam) }); };
+    const lo = p.loose.bind(p); p.loose = (c) => { lo(c); if (c > 0) ev('charge', { c: r2(c), a: p.atkName, sm: Math.round(p.stam) }); };
     const sp = p.startRiposte.bind(p); p.startRiposte = (e) => { sp(e); ev('swing', { a: 'riposte', sm: Math.round(p.stam) }); };
     const sr = p.startRoll.bind(p); p.startRoll = (mx, mz) => { sr(mx, mz); ev('roll', { back: !!p.backstep, sm: Math.round(p.stam) }); };
     const sh = p.startHeal.bind(p); p.startHeal = () => { const had = p.soma; sh(); ev(had > 0 ? 'heal' : 'healEmpty', { hp: Math.round(p.hp), left: Math.max(0, had - 1) }); };

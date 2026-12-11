@@ -15,6 +15,7 @@ const { Recorder } = await import('../src/record.js');
 const player = {
   pos: new Vector3(), state: 'move', height: 1.7, radius: 0.35, hp: 30, stam: 80,
   startAttack() { this.atkName = 'light1'; }, startRoll() {}, startRiposte() {}, startHeal() {},
+  loose(c) { if (c >= 0.5) this.atkName = 'charged'; },
   stats: { dodged: 0 }, isInvulnerable() { return true; },
   takeHit(h) {
     if (this.state === 'roll' || this.state === 'stagger') return Player.prototype.takeHit.call(this, h);
@@ -93,6 +94,10 @@ assert.deepEqual(events().map((r) => r.e), ['roll', 'dodged', 'struck', 'struck'
 
 // Old recordings name the previous hit on death. Only a simultaneous fatal hit can correct that.
 const event = (t, e, data) => ({ k: 'e', t, e, ...data });
+player.atkName = 'heavy'; player.loose(0); // a tap logs nothing
+assert.notEqual(events().at(-1).e, 'charge');
+player.loose(0.75);
+assert.deepEqual([events().at(-1).e, events().at(-1).c, events().at(-1).a], ['charge', 0.75, 'charged']);
 const rows = [
   { k: 'start', t: 0, level: 1 }, event(0, 'bossWake'), ...log,
   ...events(),

@@ -37,7 +37,7 @@ function summarise(rows) {
     switch (r.e) {
       case 'zone': zone = r.z; break;
       case 'swing': if (swing && swing.hit) S.landed++; swing = { hit: false }; S.swung++; inc(S.swings, r.a); break;
-      case 'charge': if (r.c >= 0.5 && S.swings.heavy) { S.swings.heavy--; if (!S.swings.heavy) delete S.swings.heavy; inc(S.swings, 'charged'); } break; // a heavy held at least half way
+      case 'charge': if (r.a === 'charged' && S.swings.heavy) { S.swings.heavy--; if (!S.swings.heavy) delete S.swings.heavy; inc(S.swings, 'charged'); } break; // the heavy just counted was held at least half way
       case 'hit':
         if (r.by) break; // A hazard struck the foe, e.g. Badami's boulder.
         if (swing) swing.hit = true;

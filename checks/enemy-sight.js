@@ -20,14 +20,24 @@ function noticed(e, far, turn) {
 }
 const guard = pick('sentinel'), knelt = pick('preta', (e) => e.spawn.idle === 'kneel'), lying = pick('trinapishacha');
 const want = (got, should, what) => { if (got !== should) fails.push(`${what}: ${got ? 'noticed' : 'did not notice'}`); };
-want(noticed(guard, 1.3, 0), true, 'a sentinel looking at you from 1.3 waking distances');
-want(noticed(guard, 1.6, 0), false, 'a sentinel looking at you from 1.6 waking distances');
-want(noticed(guard, 1.3, 1.4), false, 'a sentinel looking aside, from 1.3 waking distances');
+want(noticed(guard, 1.15, 0), true, 'a sentinel looking at you from 1.15 waking distances');
+want(noticed(guard, 1.4, 0), false, 'a sentinel looking at you from 1.4 waking distances');
+want(noticed(guard, 1.15, 1.4), false, 'a sentinel looking aside, from 1.15 waking distances');
 want(noticed(guard, 0.9, 1.4), true, 'a sentinel looking aside, from inside its waking distance');
 want(noticed(guard, 0.9, 2.6), false, 'a sentinel with its back to you, from 0.9 waking distances');
 want(noticed(guard, 0.4, 2.6), true, 'a sentinel with its back to you, from 0.4 waking distances');
-want(noticed(knelt, 1.3, 0), false, 'a knelt preta, from 1.3 waking distances');
-want(noticed(lying, 1.3, 0), false, 'a piśāca lying in the grass, from 1.3 waking distances');
+want(noticed(knelt, 1.15, 0), false, 'a knelt preta, from 1.15 waking distances');
+want(noticed(lying, 1.15, 0), false, 'a piśāca lying in the grass, from 1.15 waking distances');
 want(noticed(lying, 0.9, 0), true, 'a piśāca lying in the grass, from inside its waking distance');
+// and none notices you at a fire, wherever round it you stand: the longer sight must not undo keepFromFires (enemies.js)
+for (const x of g.enemies) x.spawn = Object.assign({}, x.spawn, { hold: false });
+for (const f of g.level.shrines) for (let i = 0; i < 8; i++) {
+  const a = i * Math.PI / 4, x = f.pos.x + Math.sin(a) * 2.5, z = f.pos.z + Math.cos(a) * 2.5;
+  if (!g.level.inside(x, z, 0.5)) continue;
+  for (const e of g.enemies) e.reset();
+  g.tp(x, z); p.invuln = 9; p.sprinting = false; g.step(1 / 60, 6);
+  const woke = g.enemies.filter((e) => e.aggro).map((e) => `a ${e.kind} from ${Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z).toFixed(1)} m`);
+  if (woke.length) fails.push(`standing 2.5 m from the ${f.id} fire: ${woke.join(', ')} noticed`);
+}
 if (fails.length) throw Error(fails.join('; '));
-return 'A sentinel looking at you notices from 1.3 waking distances and not from 1.6; looking aside, knelt or lying in the grass, a foe notices only inside its own.';
+return 'A sentinel looking at you notices from 1.15 waking distances and not from 1.4; looking aside, knelt or lying in the grass, a foe notices only inside its own; and none notices you 2.5 m from a fire.';

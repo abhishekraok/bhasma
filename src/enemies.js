@@ -9,9 +9,12 @@ const V3 = THREE.Vector3;
 const _a = new V3(), _b = new V3(), _d = new V3(), _hit = new V3(), _p0 = new V3(), _p1 = new V3(), _g = new V3();
 const rand = (a, b) => a + Math.random() * (b - a);
 
-// A foe looking straight at you, with nothing between, notices you from half as far again as its waking distance
+// A foe looking straight at you, with nothing between, notices you from a quarter as far again as its waking distance
 // (note fb-0020). One knelt or lying in wait (def.sight: 1) is not looking, and an archer's distance is its sight already.
-const SIGHT = 1.5, SIGHT_CONE = 1.0, _eye = new V3(), _seen = new V3();
+// Within FIRE_CLEAR of a fire you are noticed only inside the waking distance, which keepFromFires has kept off it.
+// At 1.5 the owner bot died twice as often over the 13 levels (level 12: 37 times in three runs for 5): more see you, so more come at once.
+const SIGHT = 1.25, SIGHT_CONE = 1.0, FIRE_CLEAR = 6, _eye = new V3(), _seen = new V3();
+const byFire = (lv, pos) => (lv.shrines || []).some((f) => Math.hypot(pos.x - f.pos.x, pos.z - f.pos.z) < FIRE_CLEAR);
 
 function sweptContact(fromA, toA, fromB, toB, u, radius) {
   _a.lerpVectors(fromA, toA, u); _b.lerpVectors(fromB, toB, u);
@@ -274,7 +277,7 @@ export class Enemy {
         if (this.alertSoon != null) { this.alertSoon -= dt; if (this.alertSoon <= 0) { this.alertSoon = null; this.alert(true); } }
         const R = this.spawn.aggroR ?? d.aggro, off = Math.abs(angDiff(this.yaw, toP));
         const far = d.stationary || this.spawn.idle === 'kneel' ? R : R * (d.sight ?? SIGHT);
-        const sees = dist >= R && dist < far && off < SIGHT_CONE && lv.sightClear(_eye.copy(this.pos).setY(this.pos.y + 1.4), _seen.copy(p.pos).setY(p.pos.y + 1.3));
+        const sees = dist >= R && dist < far && off < SIGHT_CONE && !byFire(lv, p.pos) && lv.sightClear(_eye.copy(this.pos).setY(this.pos.y + 1.4), _seen.copy(p.pos).setY(p.pos.y + 1.3));
         if (!p.dead && Math.abs(dy) < 2.7 && (sees || dist < R && (off < 1.9 || dist < R * 0.45 || p.sprinting))) this.alert();
         break;
       }

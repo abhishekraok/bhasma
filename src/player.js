@@ -22,7 +22,8 @@ export const ATTACKS = {
 };
 // Charge: keep the heavy button down and a plain heavy waits at the top of its wind-up (`at`, in the clip) for up to
 // `max` seconds. Let go and it comes down: after `full` seconds as ATTACKS.charged, sooner as something between that
-// and a plain heavy, for up to `stam` more stamina. A roll gets you out. Only the heavy you start from rest charges.
+// and a plain heavy, for up to `stam` more stamina, and no further than the stamina left will pay for. A roll gets
+// you out. The finisher, the quick heavy out of a first or second light, does not wait.
 export const CHARGE = { at: 0.45, full: 0.8, max: 2.2, stam: 17 };
 ATTACKS.charged = { ...ATTACKS.heavy, dmg: 97, poise: 130, lunge: [0.46, 0.67, 3.5], kb: 8, hitstop: 0.2 };
 export const ROLL = { dur: 0.64, iframe: [0.02, 0.42], cancel: 0.5, stam: 17, dist: 4.5 };
@@ -107,10 +108,11 @@ export class Player {
     this._aim(mx, mz);
     this.spend(A.stam);
     this.hitSet.clear(); this.hadPrev = false; this.whooshed = false;
-    this.charge = name === 'heavy' ? 0 : -1; // -1: not one that charges, or already let go
+    this.charge = name === 'heavy' ? 0 : -1; this.chargeCue = false; // -1: not one that charges, or its button has come up
     this.setState('attack', name === 'light1' || name === 'run' ? 0.09 : 0.07);
     this.buf = null;
   }
+  _charged() { return Math.max(0, Math.min(1, this.charge / CHARGE.full, this.stam / CHARGE.stam)); } // how far charged, 0..1
   loose(c) { // let a held heavy go, c of the way (0..1) to a full charge
     this.charge = -1;
     if (!(c > 0)) return;
@@ -297,14 +299,15 @@ export class Player {
         break;
       }
       case 'attack': {
-        if (this.charge >= 0 && this.t >= CHARGE.at) { // a plain heavy, at the top of its wind-up
-          if (inp.heavyHeld && this.charge < CHARGE.max) {
+        if (this.charge >= 0) { // a plain heavy whose button has not come up since the press that began it
+          if (!inp.heavyHeld || this.charge >= CHARGE.max) this.loose(this._charged()); // before the top of the wind-up that is a tap
+          else if (this.t >= CHARGE.at) {
             if (this.buf === 'dodge' && act()) break;
-            const was = this.charge; this.charge += dt; this.t = CHARGE.at;
-            const c = Math.min(1, this.charge / CHARGE.full);
-            if (Math.random() < dt * 30) w.fx.glow(this.rig.wTip, 0.08 + 0.14 * c, 2.2, 1.3 + 0.5 * c, 0.5, 0.12, 0.3 + 0.3 * c);
-            if (was < CHARGE.full && c >= 1) { w.audio.crit(); w.fx.sparks(this.rig.wTip, _d.set(0, 1, 0), 10, 3, [2.2, 1.7, 0.6]); w.input.rumble(0.4, 0.9, 140); }
-          } else this.loose(Math.min(1, this.charge / CHARGE.full));
+            this.charge += dt; this.t = CHARGE.at;
+            const c = this._charged();
+            if (c > 0 && Math.random() < dt * 30) w.fx.glow(this.rig.wTip, 0.08 + 0.14 * c, 2.2, 1.3 + 0.5 * c, 0.5, 0.12, 0.3 + 0.3 * c);
+            if (c >= 1 && !this.chargeCue) { this.chargeCue = true; w.audio.crit(); w.fx.sparks(this.rig.wTip, _d.set(0, 1, 0), 10, 3, [2.2, 1.7, 0.6]); w.input.rumble(0.4, 0.9, 140); }
+          }
         }
         const A = this.atk, t = this.t;
         // slight steering during the wind-up, none once the blade is live
@@ -386,7 +389,11 @@ export class Player {
 
     // integrate + collide
     const px = this.pos.x, pz = this.pos.z;
-    this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt;
+    // a long step (a lunge at a low frame rate) is taken in parts shorter than the player is wide, so it cannot step over a wall
+    for (let n = Math.max(1, Math.ceil(Math.hypot(this.vel.x, this.vel.z) * dt / 0.3)), i = 0; i < n; i++) {
+      this.pos.x += this.vel.x * dt / n; this.pos.z += this.vel.z * dt / n;
+      if (i < n - 1) lv.resolve(this.pos, this.radius);
+    }
     for (const e of w.enemies) {
       if (e.dead || !e.active || e.airborne) continue;
       const dx = this.pos.x - e.pos.x, dz = this.pos.z - e.pos.z, m = this.radius + e.radius, d2 = dx * dx + dz * dz;
