@@ -14,19 +14,24 @@ function stand(bearing, dist) { // bearing: radians round from its nose (0 in fr
   p.revive(x, z, bearing + Math.PI); g.tp(x, z); p.invuln = 0; g.lock = null;
 }
 function blow(bearing, dist, force) { // what it does to one standing there: its own choice, or the attack given
-  stand(bearing, dist); const hp = p.hp; let id = null, down = false;
+  stand(bearing, dist); const hp = p.hp; let id = null, down = false, legs = null;
   if (force) k.startAttack(force, dist);
   for (let i = 0; i < 240; i++) {
     tick(); p.invuln = Math.min(p.invuln, 0);
     if (k.state === 'attack') id = k.cur.id; else if (id) break;
+    if (p.hp < hp && legs == null) legs = k.rig.P.bl; // how far back the hind legs are when the blow lands
     if (p.state === 'kd') down = true;
   }
-  return { id, lost: Math.round(hp - p.hp), down };
+  return { id, lost: Math.round(hp - p.hp), down, legs };
 }
 const behind = blow(Math.PI, 2.2), front = blow(0, 2.9), flankKick = blow(Math.PI / 2, 2.0, D.rear);
+const aside = blow(125 * Math.PI / 180, 2.2), run = blow(0, 7, D.attacks.find((a) => a.id === 'charge')); // behind but wide of the hooves; and its run from near the far end of where it is chosen
 if (behind.id !== 'kick' || !(behind.lost > 0) || !behind.down) fails.push(`behind it: ${behind.id}, lost ${behind.lost}, knocked down ${behind.down}`);
+if (behind.id === 'kick' && !(behind.legs < -40)) fails.push(`the kick landed with the hind legs at ${Math.round(behind.legs)} degrees, not yet thrown back`);
 if (front.id !== 'horns' || !(front.lost > 0)) fails.push(`in front of it: ${front.id}, lost ${front.lost}`);
 if (flankKick.lost) fails.push(`at its flank the kick took ${flankKick.lost}`);
+if (aside.id === 'kick' && !aside.lost) fails.push('it kicked at one its hooves could not reach, 125 degrees round at 2.2 m');
+if (run.id !== 'charge' || !(run.lost > 0)) fails.push(`from 7 m in front: ${run.id}, lost ${run.lost}`);
 g.input.virtual = null;
 if (fails.length) throw Error(fails.join('; '));
 return `The kona stands ${k.height.toFixed(2)} m, walks at ${D.speed} m/s; behind it you are kicked down (${behind.lost}), in front its horns take ${front.lost}, and the kick does not reach the flank.`;

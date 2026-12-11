@@ -301,7 +301,10 @@ export class Enemy {
         const ferr = Math.abs(angDiff(this.yaw, toP));
         this.strafeT -= dt; if (this.strafeT <= 0) { this.strafe *= -1; this.strafeT = rand(1.4, 3.4); }
         if (ready) {
-          if (d.rear && ferr > 2.1 && dist <= d.rear.range && Math.abs(dy) < 1.8) { this.startAttack(d.rear, dist); break; } // def.rear: the blow kept for one standing behind it
+          if (d.rear && ferr > 1.6 && Math.abs(dy) < 1.8) { // def.rear: the blow kept for one standing behind it, thrown only where its patch (cone) will reach
+            const c = d.rear.cone, fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
+            if (Math.hypot(p.pos.x - this.pos.x - fx * c.off, p.pos.z - this.pos.z - fz * c.off) < c.r + p.radius - 0.2) { this.startAttack(d.rear, dist); break; }
+          }
           if (dist <= A.range && ferr < 0.55 && Math.abs(dy) < 1.8) { this.startAttack(A, dist); break; }
           this.yaw = turnToward(this.yaw, toP, d.turn * dt);
           if (dist > A.range * 0.9) { const sp = d.speed * (this.ts > 1 ? 1.12 : 1); mvx = Math.sin(this.yaw) * sp; mvz = Math.cos(this.yaw) * sp; }

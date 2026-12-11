@@ -306,10 +306,10 @@ const POSE = {
   },
   // Both hind hooves thrown back together: the weight goes onto the forelegs, the hind end comes up, and the legs shoot out.
   kick(e, T, A, t) {
-    const a = A.act[0];
-    if (t < a[0]) { const u = up(t, 0, a[0]); T.hp = 8 + 24 * u; T.tip = 9 * u; T.bl = T.br = 30 * u; T.blb = T.brb = 64 * u; T.z = 0.06 * u; T.tail = 30 + 40 * u; }
-    else if (t <= a[1]) { const v = (t - a[0]) / (a[1] - a[0]); T.hp = 32; T.tip = 9 + 14 * Math.sin(v * Math.PI); T.bl = T.br = lerp(30, -66, v); T.blb = T.brb = lerp(64, 4, v); T.z = 0.06; T.tail = 70; }
-    else { const u = up(t, a[1], a[1] + 0.45); T.hp = lerp(32, 8, u); T.tip = 0; T.bl = T.br = -66 * (1 - u); T.blb = T.brb = 4 * (1 - u); T.z = 0.06 * (1 - u); T.tail = 70 - 40 * u; }
+    const a = A.act[0], out = a[0] - 0.12; // the legs are out by the time the blow is live (a[0]), and stay out while it is
+    if (t < out) { const u = up(t, 0, out); T.hp = 8 + 24 * u; T.tip = 9 * u; T.bl = T.br = 30 * u; T.blb = T.brb = 64 * u; T.z = 0.06 * u; T.tail = 30 + 40 * u; }
+    else if (t <= a[1]) { const v = sat((t - out) / (a[0] - out)); T.hp = 32; T.tip = 9 + 14 * v; T.bl = T.br = lerp(30, -66, v); T.blb = T.brb = lerp(64, 4, v); T.z = 0.06; T.tail = 70; }
+    else { const u = up(t, a[1], a[1] + 0.45); T.hp = lerp(32, 8, u); T.tip = 23 * (1 - u); T.bl = T.br = -66 * (1 - u); T.blb = T.brb = 4 * (1 - u); T.z = 0.06 * (1 - u); T.tail = 70 - 40 * u; }
   },
   // A lion opens one shoulder wide of the mane before bringing the extended paw across its face.
   swipe(e, T, A, t) {

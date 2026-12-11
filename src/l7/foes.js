@@ -16,15 +16,15 @@ const rand = (a, b) => a + Math.random() * (b - a);
 // ---------------- the kona: a buffalo of the herds ----------------
 // The size of a real one: about 1.6 m at the shoulder and 2.4 m long (QLOOKS.kona.scale in quad.js). It is not the
 // forest's boar. It walks at you and is slow to turn; it sweeps its horns wide at what stands before it, throws both
-// hind hooves at what stands behind (def.rear), and only now and then puts its head down and runs, and not far.
+// hind hooves at what stands behind (def.rear), and only now and then puts its head down and runs, and not far (0.7 s at 9 m/s, 6.3 m, chosen inside 7.5).
 // So: its flank is the place to stand, and never its tail.
 EDEF.kona = {
   rig: 'kona', quad: true, name: 'Kōṇa', hp: 130, speed: 2.8, walk: 1.2, turn: 2.2, radius: 0.95, aggro: 11, poise: 90, tejas: 110, circle: [3.6, 5.0], hitR: 0.2, bounce: true, voice: [70, false],
   attacks: [
     { id: 'horns', dur: 1.6, act: [[0.72, 0.92]], cone: { off: 1.35, r: 1.5 }, dmg: 26, stam: 34, range: 3.4, track: 0.6, lunge: [[0.62, 0.86, 1.0]], cd: [0.8, 1.5], w: 3, kb: 7 },
-    { id: 'charge', dur: 2.9, act: [[1.25, 1.85]], body: [1.9, 1.0], dmg: 30, stam: 40, range: 10, min: 5.0, track: 1.1, charge: [1.25, 1.85, 6.5], steer: 0.5, over: 2.0, cd: [1.6, 2.6], w: 1, kb: 7, unblockable: true },
+    { id: 'charge', dur: 3.0, act: [[1.25, 1.95]], body: [1.9, 1.0], dmg: 30, stam: 40, range: 7.5, min: 4.5, track: 1.1, charge: [1.25, 1.95, 9.0], steer: 0.5, over: 2.0, cd: [1.6, 2.6], w: 1, kb: 7, unblockable: true },
   ],
-  rear: { id: 'kick', dur: 1.1, act: [[0.36, 0.5]], cone: { off: -1.5, r: 1.25 }, dmg: 30, stam: 44, range: 2.9, track: 0, cd: [0.5, 1.0], kb: 9, heavyHit: true },
+  rear: { id: 'kick', dur: 1.2, act: [[0.48, 0.6]], cone: { off: -1.5, r: 1.25 }, dmg: 30, stam: 44, range: 3.1, track: 0, cd: [0.5, 1.0], kb: 9, heavyHit: true },
 };
 KLASS.kona = class Kona extends Quad(Enemy) {};
 

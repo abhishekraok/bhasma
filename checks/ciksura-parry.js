@@ -6,15 +6,15 @@ g.audio.muted = true;
 if (!b || !b.setMode) throw Error('level 6 has no Cikṣura: ' + [...new Set(g.enemies.map((e) => e.kind))].join(' '));
 for (const e of g.enemies) if (e !== b) e.dead = e.gone = true;
 const tick = (n = 1) => g.step(1 / 60, n), press = (a) => { g.input.virtual = { press: [a] }; };
-function face(id) { // sword drawn, three paces off, starting the named attack
+function face(id, gap = 2.8) { // sword drawn, three paces off (or `gap`), starting the named attack
   b.reset(); b.setMode('sword'); b.aggro = true; b.invulnerable = false; b.setState('fight', 0); b.yaw = 0;
-  p.revive(b.pos.x, b.pos.z + 2.8, Math.PI); g.tp(b.pos.x, b.pos.z + 2.8); p.invuln = 0; g.lock = b;
+  p.revive(b.pos.x, b.pos.z + gap, Math.PI); g.tp(b.pos.x, b.pos.z + gap); p.invuln = 0; g.lock = b;
   g.input.virtual = { press: [] }; tick();
   const A = b.def.attacks.find((a) => a.id === id); if (!A) throw Error(`Cikṣura has no ${id}`);
-  b.startAttack(A, 2.8); return A;
+  b.startAttack(A, gap); return A;
 }
-function meet(id, early = 0) { // flick the shield so the blow lands inside the parry window (or `early` seconds too soon)
-  const A = face(id), hp = p.hp;
+function meet(id, early = 0, gap) { // flick the shield so the blow lands inside the parry window (or `early` seconds too soon)
+  const A = face(id, gap), hp = p.hp;
   for (let i = 0; i < 200 && b.state === 'attack' && b.t < A.act[0][0] - 0.1 - early; i++) tick();
   press('parry');
   for (let i = 0; i < 60 && b.state === 'attack' && p.hp === hp; i++) tick();
@@ -31,9 +31,9 @@ for (const id of ['cut', 'cuts']) {
   for (let i = 0; i < 300 && b.state === 'parried'; i++) tick();
   if (b.state === 'parried' || b.dead) fails.push(`after the riposte he is ${b.dead ? 'dead' : 'still open'}`);
 }
-const early = meet('cuts', 0.4), bash = meet('bash');
+const early = meet('cuts', 0.4), bash = meet('bash', 0, 1.9);
 if (early.state === 'parried' || !(early.hurt > 0)) fails.push(`a parry 0.4 s early: he is ${early.state}, you lost ${early.hurt}`);
-if (bash.state === 'parried') fails.push('his shield bash was parried');
+if (bash.state === 'parried' || !(bash.hurt > 0)) fails.push(`a parry of his shield bash: he is ${bash.state}, you lost ${bash.hurt}`);
 g.input.virtual = null;
 if (fails.length) throw Error(fails.join('; '));
 return 'Cikṣura: a parry turns his cut and his two cuts and the riposte lands; thrown early it takes the blow, and the shield bash cannot be turned.';
