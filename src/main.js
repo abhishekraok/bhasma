@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { Input, GLYPH } from './input.js';
 import { GameAudio } from './audio.js';
 import { FX } from './fx.js';
-import { LEVELS, loadLevel } from './levels.js';
+import { LEVELS, hardWeight, loadLevel } from './levels.js';
 import { Player } from './player.js';
 import { makeAshMarker } from './rig.js';
 import { Enemy, BOSSES, KLASS, Projectiles } from './enemies.js';
@@ -32,7 +32,7 @@ const SIM_ONLY = params.has('skip') && params.has('bot') && params.has('sim'); /
 const KEEP = { get(k) { try { return JSON.parse(localStorage.getItem('bhasma.' + k)); } catch { return null; } }, set(k, v) { if (TESTING) return; try { localStorage.setItem('bhasma.' + k, JSON.stringify(v)); } catch { /* a private window */ } } };
 const OFFER = { hp: 12, stam: 5, dmg: 0.05 }; // what one offering at a fire gives
 // The settings menu's choices, kept like progress (test runs use the defaults). vol and cam run 0 to 10.
-const SET = { vol: 10, cam: 5, invert: false, rumble: true, gfx: 'high', share: true, ...(TESTING ? {} : KEEP.get('settings')) }; // share: the published game may send its gameplay log (record.js) and count the visit
+const SET = { vol: 10, cam: 5, invert: false, rumble: true, gfx: 'high', share: true, hard: false, ...(TESTING ? {} : KEEP.get('settings')) }; // share: the published game may send its gameplay log (record.js) and count the visit
 // Counted before the renderer exists: a browser that cannot draw the game still came. A test run reads no settings,
 // so it cannot know the player said no.
 if (SET.share && !TESTING) countVisit();
@@ -125,6 +125,19 @@ world.emit('init');
 // ---------------- flow ----------------
 if (LV.id !== 1) { player.pos.set(START.x, level.height(START.x, START.z), START.z); player.yaw = START.yaw; }
 if (LV.arrive) LV.arrive(player);
+// Hard is for a second time through: a blow that lands takes more (by how much depends on the level: levels.js,
+// hardWeight) and the kamandalu holds one mouthful less. The foes are the same, and a blow the shield takes costs what
+// it always did. The start menu sets it; ?hard forces it for one page (the bot, a check) and ?hard=1.4 tries another
+// weight of blow.
+const HARD_DMG = +params.get('hard') > 1 ? Math.min(+params.get('hard'), 5) : hardWeight(LV.id);
+const SOMA0 = player.soma; // what the level starts you with, which is not always a full kamandalu (Banashankari)
+function setHard(on) {
+  if (!!on === !!world.hard) return;
+  world.hard = !!on; world.hurtMul = on ? HARD_DMG : 1;
+  player.somaMax += on ? -1 : 1; player.soma = Math.min(SOMA0, player.somaMax);
+}
+world.setHard = setHard;
+setHard(params.has('hard') || SET.hard);
 { // arriving on foot from the level before: offerings made beyond the table come with you, and your tejas
   const kept = TESTING ? null : KEEP.get('carry');
   if (kept && kept.to === LV.id && params.has('go')) {
@@ -163,7 +176,7 @@ const G = () => GLYPH[input.device];
 // ---- levels: another level is another page load (?level=N&go skips the start menu). replace(), not a new history
 // entry: a tab that has only ever held the game is one the game is allowed to close (Quit to desktop) ----
 const NEXT = LEVELS[LEVELS.indexOf(LV) + 1] || null;
-function leave(q) { world.state = 'leaving'; fx.fade = 1; world.fadeT = 1; location.replace('?' + q); }
+function leave(q) { q.delete('hard'); world.state = 'leaving'; fx.fade = 1; world.fadeT = 1; location.replace('?' + q); } // ?hard is for the page it was given to: the next one goes by the start menu's choice
 function gotoLevel(L) { const q = new URLSearchParams(location.search); q.set('level', L.id); q.set('go', '1'); leave(q); }
 function toTitle() { const q = new URLSearchParams(location.search); q.delete('level'); q.delete('go'); leave(q); } // opens on the furthest level reached
 function enterLevel(L) { if (L === LV && (SET.gfx === GFX || params.has('q'))) startGame(); else gotoLevel(L); }
@@ -246,6 +259,7 @@ $('tsub').textContent = LV.name; $('psub').textContent = `${LV.num} · ${LV.name
 titleMenu.root({ items: () => [
   { label: LV.id > 1 ? 'Continue' : 'Begin', act: () => enterLevel(LV) },
   { label: 'Choose a level', act: () => titleMenu.open(levelsScreen(titleMenu, enterLevel)) },
+  { label: 'Difficulty', sub: world.hard ? 'harder blows, one mouthful less' : '', value: () => world.hard ? 'Hard' : 'Normal', step: () => { if (world.state !== 'title') return; setHard(!world.hard); SET.hard = world.hard; KEEP.set('settings', SET); } }, // not once play has begun: the menu still takes a click while it fades
   { label: 'Settings', act: () => titleMenu.open(settingsScreen(titleMenu)) },
   { label: 'Controls', act: () => titleMenu.open(controlsScreen(titleMenu)) },
   { label: 'Hints', hidden: !hintsNow().length, act: () => titleMenu.open(hintsScreen(titleMenu)) },

@@ -80,10 +80,10 @@ function summarise(rows) {
   return S;
 }
 const pct = (f) => `${Math.round(100 * f)}%`;
-function oneLine(id, S) { return `${id}  level ${S.head.level ?? '?'}  played ${mmss(S.play)}  deaths ${S.deaths.length}  boss tries ${S.boss.length}  low point of the win ${S.winMin == null ? '-' : pct(S.winMin)}  close calls ${S.close}  fun ${S.fun || '-'}  ${S.won ? 'boss beaten' : 'not finished'}`; }
+function oneLine(id, S) { return `${id}  level ${S.head.level ?? '?'}${S.head.hard ? ' hard' : ''}  played ${mmss(S.play)}  deaths ${S.deaths.length}  boss tries ${S.boss.length}  low point of the win ${S.winMin == null ? '-' : pct(S.winMin)}  close calls ${S.close}  fun ${S.fun || '-'}  ${S.won ? 'boss beaten' : 'not finished'}`; }
 function report(id, S) {
   const h = S.head, out = [];
-  out.push(`${id}  ${h.name || ''} (level ${h.level ?? '?'})  started ${h.at ? new Date(h.at).toLocaleString() : '?'}  ${[h.device, ...S.devices].filter((d, i, a) => d && d !== a[i - 1]).join(' → ')}${h.bot ? '  [bot]' : ''}${h.commit ? '  commit ' + h.commit : ''}`);
+  out.push(`${id}  ${h.name || ''} (level ${h.level ?? '?'})  started ${h.at ? new Date(h.at).toLocaleString() : '?'}  ${[h.device, ...S.devices].filter((d, i, a) => d && d !== a[i - 1]).join(' → ')}${h.bot ? '  [bot]' : ''}${h.hard ? `  [hard ×${h.hard}]` : ''}${h.commit ? '  commit ' + h.commit : ''}`);
   out.push(`played ${mmss(S.play)}  ·  deaths ${S.deaths.length}  ·  kills ${S.kills}  ·  offerings ${S.offers}  ·  ${S.won ? 'boss beaten' : 'not finished'}`);
   out.push('time by area: ' + Object.entries(S.byZone).map(([z, n]) => `${S.zoneNames[z] || 'zone ' + z} ${mmss(n / (h.hz || 10))}`).join('  ·  '));
   if (S.deaths.length) out.push('deaths:\n' + S.deaths.map((d) => `  ${mmss(d.t - (h.t || 0))}  ${S.zoneNames[d.zone] || 'zone ' + d.zone} at (${d.x}, ${d.z})  by ${d.by}`).join('\n'));
