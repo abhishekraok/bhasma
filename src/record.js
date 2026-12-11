@@ -7,7 +7,7 @@
 //
 // Lines (t is seconds since the page loaded, the game's own clock):
 //   {k:'start', ...}  once: level, the commit the game was built from ("+changes" if the tree was not clean; set by
-//        vite.config.js), initial enemies (index = `i` everywhere else), shrines, player stats, hard (the difficulty)
+//        vite.config.js), initial enemies (index = `i` everywhere else), shrines, player stats, hard (on Hard, how much more a blow takes; else false)
 //   {k:'e', t, e:'spawn', i, kind, x, z, hp}   a summoned enemy joins the list; its slot may be reused after a rest
 //   {k:'s', t, p:[x,y,z,yaw], st, hp, sm, c:[camYaw,camPitch], f, lk, e:[[i,x,y,z,yaw,state,hp],...]}   a sample
 //        st: player state ('attack:light2'), sm: stamina, f: 1 sprinting | 2 guarding | 4 dead, lk: locked enemy or -1,
@@ -114,7 +114,7 @@ export class Recorder {
     this.lines.push(JSON.stringify({
       k: 'start', v: 1, id: this.id, at: new Date().toISOString(), t: r2(w.real), level: w.LV ? w.LV.id : 1, name: w.LV ? w.LV.name : '', zones: w.LV ? w.LV.zones : null, zone: w.level.zone(p.pos.z),
       commit: typeof __COMMIT__ === 'string' ? __COMMIT__ : '', url: this.far ? query() : location.search, device: w.input.device, view: [innerWidth, innerHeight], hz: HZ, bot: !!w.input.virtual,
-      player: { hp: p.maxHp, stamina: p.maxStam, level: p.level, tirtha: p.somaMax }, hard: !!w.hard,
+      player: { hp: p.maxHp, stamina: p.maxStam, level: p.level, tirtha: p.somaMax }, hard: w.hard ? w.hurtMul : false,
       enemies: w.enemies.map((e) => [e.kind, r1(e.spawn.x), r1(e.spawn.z), e.def.hp]),
       shrines: w.level.shrines.map((s) => [s.id, r1(s.pos.x), r1(s.pos.z)]),
     }));
