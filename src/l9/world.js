@@ -252,18 +252,50 @@ export class Level9 extends Level {
     smolder(3.4, -94.8, 0.9);
 
     // ================= C. The dry tank =================
-    { // a square ring of stone between half-sizes ci and co, from y0 up to y1
-      const ring = (ci, co, y1, y0, col) => {
-        const h = y1 - y0, m = (ci + co) / 2, w = co - ci;
-        box('stone', col, TX, y0, TZ - m, co * 2, h, w, 0, 0, 0, 0.05); box('stone', col, TX, y0, TZ + m, co * 2, h, w, 0, 0, 0, 0.05);
-        box('stone', col, TX - m, y0, TZ, w, h, ci * 2, 0, 0, 0, 0.05); box('stone', col, TX + m, y0, TZ, w, h, ci * 2, 0, 0, 0, 0.05);
+    {
+      const highWater = 0.82, saltBand = 0.12;
+      const bleached = [0xb0a18b, 0xb8ab94], salt = 0xd2c7ad, worn = 0x947c63;
+      const face = new THREE.PlaneGeometry(1, 1), steps = [];
+      const plane = (col, x, y, z, w, h, yaw = 0, pitch = 0) => B.add('stone', face, M4(TX + x, y, TZ + z, yaw, w, h, 1, pitch), col, 0.05);
+      const panels = (span, track, col, rubbed, draw) => {
+        if (!track) { draw(-span, span, col); return; }
+        const [left, right] = track;
+        draw(-span, left, col); draw(left, right, rubbed); draw(right, span, col);
       };
       for (const [cO, yO, cI, yI] of [[13, 3.0, 11, 1.5], [9.5, 1.5, 7.5, 0], [6.5, 0, 5.5, -1.0]]) {
         const n = Math.round((yO - yI) / 0.25), run = (cO - cI) / n;
-        for (let k = 0; k < n; k++) { const co = cO - k * run; ring(co - run, co, yO - (k + 0.5) * (yO - yI) / n + 0.03, -1.6, k % 2 ? LAT : LATD); }
+        for (let k = 0; k < n; k++) {
+          const co = cO - k * run;
+          steps.push({ ci: co - run, co, y: yO - (k + 0.5) * (yO - yI) / n + 0.03, red: k % 2 ? LAT : LATD });
+        }
+        if (cI === 11) steps.push({ ci: 9.5, co: 11, y: 1.53, red: SANDD });
+        if (cI === 7.5) steps.push({ ci: 6.5, co: 7.5, y: 0.03, red: SANDD });
       }
-      ring(9.5, 11, 1.53, -1.6, SANDD); ring(6.5, 7.5, 0.03, -1.6, SANDD); // landings
-      ring(13, 13.6, 3.1, 1.0, SANDD);                                      // the coping
+      for (const [i, { ci, co, y, red }] of steps.entries()) {
+        // The old water left a pale skin. Only the two routes through the gates have worn it away.
+        const pale = bleached[i % bleached.length], col = y < highWater ? pale : red;
+        const m = (ci + co) / 2, depth = co - ci, base = steps[i + 1]?.y ?? -1.6;
+        for (const side of [-1, 1]) {
+          const drift = 0.38 * Math.sin(i * 0.72 + side), width = 1.65 + 0.42 * Math.cos(i * 0.55 + side);
+          const track = [drift - width, drift + width];
+          plane(col, side * m, y, 0, depth, 2 * ci, 0, -Math.PI / 2);
+          panels(co, y < highWater && track, col, worn, (x0, x1, tint) => plane(tint, (x0 + x1) / 2, y, side * m, x1 - x0, depth, 0, -Math.PI / 2));
+          const risers = (lo, hi, tint, rubbed) => {
+            const mid = (lo + hi) / 2, h = hi - lo;
+            plane(tint, side * ci, mid, 0, 2 * ci, h, -side * Math.PI / 2);
+            panels(ci, rubbed && track, tint, worn, (x0, x1, color) => plane(color, (x0 + x1) / 2, mid, side * ci, x1 - x0, h, side > 0 ? Math.PI : 0));
+          };
+          if (base < highWater && y > highWater) {
+            risers(highWater, y, red, false);
+            risers(highWater - saltBand, highWater, salt, true);
+            risers(base, highWater - saltBand, pale, true);
+          } else risers(base, y, col, y < highWater);
+        }
+      }
+      for (const side of [-1, 1]) { // coping outside the steps
+        box('stone', SANDD, TX, 1, TZ + side * 13.3, 27.2, 2.1, 0.6, 0, 0, 0, 0.05);
+        box('stone', SANDD, TX + side * 13.3, 1, TZ, 0.6, 2.1, 26, 0, 0, 0, 0.05);
+      }
       // the parapet, open to the north and the south where the way goes through
       const par = (x0, x1, z0, z1) => { box('stone', LATD, (x0 + x1) / 2, 3.0, (z0 + z1) / 2, Math.abs(x1 - x0), 0.72, Math.abs(z1 - z0), 0, 0, 0, 0.06); box('stone', SAND, (x0 + x1) / 2, 3.72, (z0 + z1) / 2, Math.abs(x1 - x0) + 0.1, 0.1, Math.abs(z1 - z0) + 0.1); };
       for (const sz of [-1, 1]) { par(TX - 13.5, TX - 2.6, TZ + sz * 13.25 - 0.25, TZ + sz * 13.25 + 0.25); par(TX + 2.6, TX + 13.5, TZ + sz * 13.25 - 0.25, TZ + sz * 13.25 + 0.25); }
@@ -283,8 +315,17 @@ export class Level9 extends Level {
       }
       // a lamp pillar standing in the middle of the floor, its lamps long dry
       { const x = TX, z = TZ + 0.4, y = T(x, z);
-        box('stone', SANDD, x, y - 0.2, z, 1.4, 0.55, 1.4); cyl('stone', SAND, x, y + 0.35, z, 0.22, 0.4, 4.4, 8);
-        for (let t = 0; t < 4; t++) cyl('stone', SANDD, x, y + 1.4 + t * 0.9, z, 0.62 - t * 0.09, 0.36 - t * 0.05, 0.1, 8);
+        const bottom = y + 0.35, top = bottom + 4.4;
+        const radius = (h) => lerp(0.4, 0.22, (h - bottom) / (top - bottom));
+        for (const [lo, hi, col] of [[bottom, highWater - saltBand, bleached[0]], [highWater - saltBand, highWater, salt], [highWater, top, LAT]]) {
+          const shaft = new THREE.CylinderGeometry(radius(hi), radius(lo), hi - lo, 8, 1, hi < top);
+          B.add('stone', shaft, M4(x, (lo + hi) / 2, z), col, 0.05);
+        }
+        box('stone', bleached[0], x, y - 0.2, z, 1.4, 0.55, 1.4);
+        for (let t = 0; t < 4; t++) {
+          const h = y + 1.4 + t * 0.9;
+          cyl('stone', h < highWater ? bleached[1] : LATD, x, h, z, 0.62 - t * 0.09, 0.36 - t * 0.05, 0.1, 8);
+        }
         blob('stone', SAND, x, y + 5.0, z, 0.3, 0.9, 1); circle(x, z, 0.6, y + 5); }
       // its well, in the floor's corner: mud, and a rope that reaches nothing
       { const x = -3.9, z = -118.3, y = T(x, z);

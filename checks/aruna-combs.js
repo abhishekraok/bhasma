@@ -15,7 +15,7 @@ const ring = (a, r) => [A.x + Math.sin(a) * r, A.z + Math.cos(a) * r];
 // The player rolls out of the way at the last moment.
 function comes(kind, standoff, from, rate = 60) {
   hz = 60;
-  for (const h of L.hives) { h.used = false; h.shake = 0; }
+  for (const h of L.hives) L.setHiveSpent(h, false);
   Object.assign(boss, { stungT: 0, allSpent: false, shareFloor: 0, ts: 1, phase: 1, hp: boss.def.hp, poise: boss.def.poise, stunned: false, airborne: false });
   boss.knock.set(0, 0, 0); boss.vel.set(0, 0, 0); boss.swarm.reset(); g.stopT = 0; // no hit-stop left over from the last case
   const [px, pz] = ring(hive.a, 13.4 - standoff), [bx, bz] = ring(hive.a + from[0], from[1]);

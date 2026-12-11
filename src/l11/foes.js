@@ -86,25 +86,31 @@ EDEF.aruna = {
 const PER = 190;
 class Swarm {
   constructor(w, hives) {
-    this.w = w; this.hives = hives; const n = this.n = hives.length * PER;
-    this.p = new Float32Array(n * 3); this.home = new Float32Array(n * 3); this.st = new Uint8Array(n); this.ph = new Float32Array(n); this.k = new Float32Array(n);
+    this.w = w; const n = hives.length * PER;
+    this.p = new Float32Array(n * 3); this.intact = new Float32Array(n * 3); this.torn = new Float32Array(n * 3);
+    this.st = new Uint8Array(n); this.ph = new Float32Array(n); this.k = new Float32Array(n); this.flying = new Set();
     const seed = new Float32Array(n);
     for (let h = 0; h < hives.length; h++) {
       const c = hives[h].comb; c.updateMatrixWorld(true);
       for (let i = 0; i < PER; i++) {
-        const j = h * PER + i, u = Math.random() * 2 - 1, v = Math.random(), wd = 0.85 * Math.sqrt(Math.max(0, 1 - Math.pow(v * 2 - 1, 2) * 0.6));
-        _a.set(u * wd, -0.2 - v * 2.5, 0.18 + Math.random() * 0.12); c.localToWorld(_a);
-        this.home.set([_a.x, _a.y, _a.z], j * 3); this.p.set([_a.x, _a.y, _a.z], j * 3);
+        const j = h * PER + i, u = Math.random() * 2 - 1, v = Math.random(), z = 0.2 + Math.random() * 0.12;
+        const width = (0.77 + 0.2 * Math.sin(v * Math.PI)) * (1 - 0.47 * v * v);
+        _a.set(u * width, -0.22 - v * 2.3, z).applyMatrix4(c.matrixWorld).toArray(this.intact, j * 3);
+        _a.set(u * (0.76 - v * 0.1), -0.19 - v * 0.43, z).applyMatrix4(c.matrixWorld).toArray(this.torn, j * 3);
         this.ph[j] = Math.random() * 6.283; this.k[j] = Math.random(); seed[j] = Math.random();
       }
     }
+    this.p.set(this.intact);
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(this.p, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1));
+    this.positions = new THREE.BufferAttribute(this.p, 3).setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute('position', this.positions); g.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1));
+    g.setAttribute('aPhase', new THREE.BufferAttribute(this.ph, 1));
     this.U = { uT: { value: 0 }, uScale: { value: 600 }, uFlash: { value: 0 } };
     this.mesh = new THREE.Points(g, new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, uniforms: this.U,
-      vertexShader: `attribute float aSeed; uniform float uT, uScale; varying float vG;
-        void main(){ vec4 mv=modelViewMatrix*vec4(position,1.0); gl_Position=projectionMatrix*mv;
+      vertexShader: `attribute float aSeed, aPhase; uniform float uT, uScale; varying float vG;
+        void main(){ vec3 flutter=vec3(sin(uT*7.0+aPhase)*0.05,sin(uT*9.0+aPhase*2.0)*0.04,cos(uT*8.0+aPhase)*0.05);
+          vec4 mv=modelViewMatrix*vec4(position+flutter,1.0); gl_Position=projectionMatrix*mv;
           vG=step(0.7,fract(sin(aSeed*91.7+floor(uT*14.0+aSeed*7.0))*437.5));
           gl_PointSize=max(1.5,(0.09+vG*0.03)*uScale/max(0.1,-mv.z)); }`,
       fragmentShader: `uniform float uFlash; varying float vG;
@@ -113,37 +119,44 @@ class Swarm {
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 8; w.scene.add(this.mesh);
     this.size = new THREE.Vector2();
   }
-  reset() { this.st.fill(0); this.p.set(this.home); }
-  release(h) { for (let i = h * PER; i < (h + 1) * PER; i++) { this.st[i] = 1; this.k[i] = Math.random(); } }
-  recall(h) { for (let i = h * PER; i < (h + 1) * PER; i++) if (this.st[i] === 1 || this.st[i] === 2) this.st[i] = 3; }
-  recallAll() { for (let i = 0; i < this.n; i++) if (this.st[i] === 1 || this.st[i] === 2) this.st[i] = 3; }
+  reset() { this.flying.clear(); this.st.fill(0); this.p.set(this.intact); this.positions.needsUpdate = true; }
+  release(h) {
+    this.flying.add(h);
+    for (let i = h * PER; i < (h + 1) * PER; i++) { this.st[i] = 1; this.k[i] = Math.random(); }
+  }
+  recallAll() {
+    for (const h of this.flying) for (let i = h * PER; i < (h + 1) * PER; i++) if (this.st[i]) this.st[i] = 3;
+  }
   update(dt, boss) {
-    const t = this.w.time, P = this.p, H = this.home, bp = boss.pos, S = boss.rig.scale;
+    const t = this.w.time, P = this.p, H = this.torn, bp = boss.pos, S = boss.rig.scale;
     this.U.uT.value = t; this.U.uFlash.value = this.w.level.flash || 0;
     this.w.renderer.getSize(this.size); this.U.uScale.value = this.size.y * this.w.renderer.getPixelRatio() * 0.9;
-    let near = 0, home = 0;
-    for (let i = 0; i < this.n; i++) {
-      const j = i * 3, st = this.st[i], ph = this.ph[i], k = this.k[i];
-      let tx, ty, tz, rate;
-      if (st === 0) { // a curtain over the comb, never still
-        P[j] = H[j] + Math.sin(t * 7 + ph) * 0.05; P[j + 1] = H[j + 1] + Math.sin(t * 9 + ph * 2) * 0.04; P[j + 2] = H[j + 2] + Math.cos(t * 8 + ph) * 0.05;
-        continue;
+    let near = 0;
+    const orbitStep = 1 - Math.exp(-7 * dt);
+    for (const h of this.flying) {
+      let flying = 0;
+      for (let i = h * PER; i < (h + 1) * PER; i++) {
+        const st = this.st[i]; if (st === 0) continue; // bees at a comb flutter in the shader
+        const j = i * 3, ph = this.ph[i], k = this.k[i];
+        let tx = H[j], ty = H[j + 1], tz = H[j + 2];
+        if (st !== 3) { // round his body in shells, high and low, faster the nearer
+          const a = ph + t * (2.2 + k * 2.4) * (k > 0.5 ? 1 : -1), rr = (0.35 + k * 0.55) * S;
+          tx = bp.x + Math.cos(a) * rr; tz = bp.z + Math.sin(a) * rr;
+          ty = bp.y + (0.25 + ((ph * 3.1 + k * 7) % 1) * 1.9) * S + Math.sin(t * 5 + ph) * 0.3;
+        }
+        const dx = tx - P[j], dy = ty - P[j + 1], dz = tz - P[j + 2];
+        const d = Math.hypot(dx, dy, dz), speed = st === 1 ? 9 + k * 5 : 5 + k * 3;
+        const step = st === 2 ? orbitStep : Math.min(1, speed * dt / Math.max(d, 1e-4));
+        P[j] += dx * step; P[j + 1] += dy * step; P[j + 2] += dz * step;
+        if (st === 1 && d < 1.2) this.st[i] = 2;
+        if (st === 3 && d < 0.05) { this.st[i] = 0; P[j] = tx; P[j + 1] = ty; P[j + 2] = tz; }
+        if (this.st[i]) flying++;
+        near++;
       }
-      if (st === 3) { tx = H[j]; ty = H[j + 1]; tz = H[j + 2]; rate = 2.2; }
-      else { // round his body in shells, high and low, faster the nearer
-        const a = ph + t * (2.2 + k * 2.4) * (k > 0.5 ? 1 : -1), rr = (0.35 + k * 0.55) * S;
-        tx = bp.x + Math.cos(a) * rr; tz = bp.z + Math.sin(a) * rr; ty = bp.y + (0.25 + ((ph * 3.1 + k * 7) % 1) * 1.9) * S + Math.sin(t * 5 + ph) * 0.3;
-        rate = st === 1 ? 1.6 + k : 7;
-      }
-      const dx = tx - P[j], dy = ty - P[j + 1], dz = tz - P[j + 2], d = Math.hypot(dx, dy, dz) || 1e-4;
-      if (st === 1) { const step = Math.min(d, (9 + k * 5) * dt); P[j] += dx / d * step + Math.sin(t * 13 + ph) * 0.03; P[j + 1] += dy / d * step + Math.cos(t * 11 + ph) * 0.03; P[j + 2] += dz / d * step; if (d < 1.2) this.st[i] = 2; }
-      else if (st === 3) { const step = Math.min(d, (5 + k * 3) * dt); P[j] += dx / d * step + Math.sin(t * 13 + ph) * 0.02; P[j + 1] += dy / d * step; P[j + 2] += dz / d * step; if (d < 0.05) this.st[i] = 0; }
-      else { const q = 1 - Math.exp(-rate * dt); P[j] += dx * q + Math.sin(t * 17 + ph) * 0.04; P[j + 1] += dy * q + Math.cos(t * 15 + ph) * 0.04; P[j + 2] += dz * q; }
-      near++;
+      if (!flying) this.flying.delete(h);
     }
-    this.mesh.geometry.attributes.position.needsUpdate = true;
+    if (near) this.positions.needsUpdate = true;
     this._buzz(dt, near / PER, boss);
-    void home;
   }
   _buzz(dt, k, boss) { // a drone of wings, louder with every swarm in the air and the nearer it is
     const au = this.w.audio, c = au.ctx; if (!c || c.state !== 'running') return;
@@ -173,7 +186,7 @@ class Aruna extends Boss {
     super.reset();
     this.stungT = 0; this.boonFlash = 0; this.chained = false; this.ts = 1; this.allSpent = false; this.shareFloor = 0; this.stings = 0;
     const L = this.w.level;
-    if (L.hives) for (const h of L.hives) { h.used = false; h.shake = 0; h.comb.position.copy(h.comb.userData.home); h.comb.rotation.x = 0; h.comb.material.color.set(0xc09050); h.comb.material.emissive.set(0x281400); }
+    if (L.hives) for (const h of L.hives) L.setHiveSpent(h, false);
     if (this.swarm) this.swarm.reset();
   }
   // the nearest hive still hanging, within d of where he stands
@@ -212,8 +225,7 @@ class Aruna extends Boss {
   }
   strikeHive(h, how) {
     const w = this.w, L = w.level, idx = L.hives.indexOf(h);
-    h.used = true; h.shake = 1;
-    h.comb.material.color.set(0x4a3a2a); h.comb.material.emissive.set(0x000000);
+    L.setHiveSpent(h, true);
     this.swarm.release(idx);
     for (let i = 0; i < 26; i++) w.fx.alpha.spawn({ x: h.cx + (Math.random() - 0.5) * 1.2, y: h.cy + Math.random() * 2, z: h.cz + (Math.random() - 0.5) * 1.2, vx: (Math.random() - 0.5) * 1.5, vy: -1 - Math.random() * 2, vz: (Math.random() - 0.5) * 1.5, life: 1.2, s0: 0.12, s1: 0.1, r: 0.35, g: 0.24, b: 0.06, a: 0.9, grav: 7 }); // comb and honey falling
     w.shake(0.5); w.audio.slam(1.5);
@@ -362,11 +374,6 @@ class Aruna extends Boss {
     if (this.dead && !this.recalled) { this.recalled = true; this.swarm.recallAll(); }
     if (!this.dead) this.recalled = false;
     this.swarm.update(dt, this);
-    for (const h of this.w.level.hives) if (h.shake > 0) { // a struck comb swings and tears
-      h.shake = Math.max(0, h.shake - dt * 0.7);
-      h.comb.rotation.x = Math.sin(this.w.time * 19) * 0.2 * h.shake + 0.12 * (1 - h.shake);
-      h.comb.position.y = h.comb.userData.home.y - (1 - h.shake) * 0.25;
-    }
     // the boon: a sheen of gold runs over him where the blade turned
     if (this.boonFlash > 0) { this.boonFlash = Math.max(0, this.boonFlash - dt * 3); const k = this.boonFlash; this.rig.M.skin.emissive.setRGB(0.9 * k, 0.6 * k, 0.15 * k); }
   }

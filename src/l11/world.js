@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { Level, Batch, M4 } from '../level.js';
 import { rng, fbm, noise2, lerp, sat, smooth, clamp } from '../util.js';
 import { Rain, overcastSky, riverMaterial, floodMaterial, Bolt } from './weather.js';
+import { coracleShelter } from './coracle.js';
 
 const V3 = THREE.Vector3;
 export const ARENA11 = { x: 0, z: -153, r: 14, y: 2.6 };
@@ -293,6 +294,8 @@ export class Level11 extends Level {
       blob('stone', ROCK2, x - 1.0, y + 0.05, z - 0.9, 0.75, 0.62, 1, 1.2, 1, 0.6); box('stone', 0x4a4440, x - 1.0, y + 0.34, z - 0.9, 0.5, 0.06, 0.4, 0.6); // a flat stone set on a rock
       this._pickup(x - 0.4, y, z - 0.2, 'soma');
       this._diya(x - 1.0, y + 0.46, z - 0.9, true);
+      coracleShelter(B, x - 1.5, y, z - 1.0, T);
+      circle(x - 1.65, z - 1.12, 1.13, y + 2.06);
       for (let i = 0; i < 3; i++) { const a = 0.6 + i * 0.5; cyl('bark', WOOD, x + Math.cos(a) * 1.6, y - 0.2, z - 1.6 + Math.sin(a) * 0.3, 0.03, 0.04, 1.1 + r() * 0.5, 4, 0, (r() - 0.5) * 0.3, 0); }
     }
     torch(5.6, -66.2); torch(2.2, -97.8, false); torch(6.3, -95.2);
@@ -429,26 +432,51 @@ export class Level11 extends Level {
     this.flash = 0; this.flashT = 4 + Math.random() * 4; this.flashSeq = null; this.flashDir = new V3(1, 0, 0);
   }
 
-  // a comb of the rock-bee: one great sheet hung from the rock, dark gold, the bees in a curtain over it
+  // Two silhouettes on one rock anchor: a hanging sheet of honey and the torn crown it leaves behind.
   _comb(x, y, z, ry) {
-    const g = new THREE.SphereGeometry(1, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) { const X = p.getX(i), Y = p.getY(i), Z = p.getZ(i); p.setXYZ(i, X * 0.95, -(1 - Y) * 2.1, Z * 0.16 + Math.sin(X * 3) * 0.03); }
-    g.computeVertexNormals();
-    this._combTex ||= (() => { // wax cells: some open and dark, most capped and pale
-      const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d'), rr = rng(5);
-      x.fillStyle = '#3a2408'; x.fillRect(0, 0, S, S);
-      const R = 7, w = R * Math.sqrt(3);
-      for (let j = -1; j < S / (R * 1.5) + 1; j++) for (let i = -1; i < S / w + 1; i++) {
-        const cx = i * w + (j % 2) * w / 2, cy = j * R * 1.5, q = rr();
-        x.beginPath(); for (let k = 0; k < 6; k++) { const a = Math.PI / 6 + k * Math.PI / 3; x.lineTo(cx + Math.cos(a) * (R - 1.2), cy + Math.sin(a) * (R - 1.2)); } x.closePath();
-        x.fillStyle = q < 0.3 ? '#1c1004' : q < 0.8 ? '#b88a3a' : '#d8b060'; x.fill();
-      }
-      const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 3); t.colorSpace = THREE.SRGBColorSpace; return t;
-    })();
-    const mat = new THREE.MeshStandardMaterial({ color: 0xc09050, map: this._combTex, roughness: 0.4, metalness: 0.05, emissive: 0x281400, side: THREE.DoubleSide });
-    const m = new THREE.Mesh(g, mat); m.position.set(x, y + 0.12, z); m.rotation.y = ry; m.castShadow = true; this.scene.add(m);
-    m.userData.home = m.position.clone();
+    this._combAssets ||= this._makeCombAssets();
+    const m = new THREE.Mesh(this._combAssets.intact, this._combAssets.mat);
+    m.position.set(x, y + 0.12, z); m.rotation.y = ry; m.castShadow = true; this.scene.add(m);
     return m;
+  }
+
+  setHiveSpent(hive, spent) {
+    hive.used = spent;
+    hive.comb.geometry = spent ? this._combAssets.torn : this._combAssets.intact;
+  }
+
+  _makeCombAssets() {
+    const S = 256, c = document.createElement('canvas'); c.width = c.height = S;
+    const ctx = c.getContext('2d'), rr = rng(5), R = 6, w = R * Math.sqrt(3);
+    ctx.fillStyle = '#563010'; ctx.fillRect(0, 0, S, S);
+    for (let j = -1; j < S / (R * 1.5) + 1; j++) for (let i = -1; i < 212 / w + 1; i++) {
+      const cx = i * w + (j % 2) * w / 2, cy = j * R * 1.5, q = rr();
+      ctx.beginPath();
+      for (let k = 0; k < 6; k++) { const a = Math.PI / 6 + k * Math.PI / 3; ctx.lineTo(cx + Math.cos(a) * (R - 0.8), cy + Math.sin(a) * (R - 0.8)); }
+      ctx.closePath(); ctx.fillStyle = q < 0.28 ? '#2e1808' : q < 0.76 ? '#c17f32' : '#e7be74'; ctx.fill();
+    }
+    ctx.fillStyle = '#f2cc7e'; ctx.fillRect(212, 0, S - 212, S); // solid wax for the bevel and the fracture
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map: tex, roughness: 0.62, emissive: 0x221408 });
+    const crown = [[-0.83, -0.2], [-0.67, -0.03], [-0.25, 0.04], [0.22, 0.03], [0.65, -0.05], [0.82, -0.19]];
+    const hanging = [[0.97, -0.42], [1.04, -0.9], [1.02, -1.52], [0.9, -2.05], [0.68, -2.41], [0.36, -2.62], [0.08, -2.6],
+      [-0.24, -2.7], [-0.53, -2.58], [-0.82, -2.28], [-0.98, -1.8], [-1.03, -1.27], [-1.01, -0.78], [-0.96, -0.42]];
+    const fracture = [[0.96, -0.48], [0.89, -0.67], [0.68, -0.62], [0.55, -0.94], [0.33, -0.73], [0.16, -0.76], [0.01, -0.59],
+      [-0.14, -0.82], [-0.29, -0.7], [-0.46, -1.01], [-0.62, -0.78], [-0.77, -0.85], [-0.89, -0.63], [-0.95, -0.43]];
+    const geometry = (spent) => {
+      const shape = new THREE.Shape(crown.concat(spent ? fracture : hanging).map(([x, y]) => new THREE.Vector2(x, y)));
+      const g = new THREE.ExtrudeGeometry(shape, { depth: 0.18, bevelSize: 0.055, bevelThickness: 0.045, bevelSegments: 1 });
+      const { position, normal, uv } = g.attributes, colors = new Float32Array(position.count * 3);
+      const cells = new THREE.Color(spent ? 0xa48560 : 0xffe8b9), rim = new THREE.Color(spent ? 0xffedba : 0xc69955);
+      for (let i = 0; i < position.count; i++) {
+        const px = position.getX(i), py = position.getY(i), cellFace = Math.abs(normal.getZ(i)) > 0.99;
+        uv.setXY(i, cellFace ? 0.04 + (px + 1.12) * 0.32 : 0.91, cellFace ? 0.08 + (py + 2.78) * 0.30 : 0.5);
+        colors.set((cellFace ? cells : rim).toArray(), 3 * i);
+      }
+      g.translate(0, 0, -0.09); g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      return g;
+    };
+    return { intact: geometry(false), torn: geometry(true), mat };
   }
 
   _terrainMesh(mats, r) {
@@ -541,10 +569,12 @@ export class Level11 extends Level {
   }
   _backdrop() { // the coast's low hills on every side, the Ghats standing over the east, and on the Ghats the fires of a fort
     const g = new THREE.Group(), rr = rng(11), mat = new THREE.MeshBasicMaterial({ color: 0x061012, fog: false }), ico = new THREE.IcosahedronGeometry(1, 0);
-    for (let i = 0; i < 110; i++) {
+    const hills = new THREE.InstancedMesh(ico, mat, 110);
+    for (let i = 0; i < hills.count; i++) {
       const a = rr() * 6.283, d = 180 + rr() * 90, h = 14 + rr() * 20, east = Math.max(0, Math.sin(a));
-      const m = new THREE.Mesh(ico, mat); m.position.set(Math.sin(a) * d, -6 + east * (10 + rr() * 14), Math.cos(a) * d - 80); m.scale.set(h * 1.6, h, h * 1.6); m.rotation.y = rr() * 3; g.add(m);
+      hills.setMatrixAt(i, M4(Math.sin(a) * d, -6 + east * (10 + rr() * 14), Math.cos(a) * d - 80, rr() * 3, h * 1.6, h, h * 1.6));
     }
+    g.add(hills);
     for (const [R, hb, hk, col, k] of [[430, 20, 70, 0x0a1618, 3.3], [720, 50, 190, 0x081214, 5.1]]) {
       const N = 120, pos = [];
       const H = (a) => hb + hk * Math.pow(Math.max(0, Math.sin(a)), 1.6) * (0.45 + 0.55 * fbm(a * k + R * 0.01, 7.7, 3)) + hk * 0.12;
@@ -608,7 +638,6 @@ export class Level11 extends Level {
       const g = this.terrain(d.x, d.z); d.m.visible = g < WATER - 0.4;
       d.m.position.set(d.x, WATER + 0.06 + Math.sin(t * 1.7 + d.ph) * 0.05, d.z); d.m.rotation.y += d.spin * dt; d.m.rotation.x = Math.PI / 2 + Math.sin(t * 1.3 + d.ph) * 0.06;
     }
-    if (this.hives) for (const h of this.hives) if (!h.used) { h.comb.rotation.z = Math.sin(t * 1.1 + h.a * 3) * 0.015; }
   }
   _ambient(dt, focus, zn, fx) {
     const R = Math.random;

@@ -94,7 +94,7 @@ export class Player {
     let name;
     const chain = this.lastAtk && this.lastAtkT < 0.5 ? ATTACKS[this.lastAtk] : null; // the swing this one follows, if it is still warm
     if (kind === 'heavy') name = (chain && chain.nextH) || 'heavy';
-    else if (this.sprinting && this.state === 'move') name = 'run';
+    else if (this.sprinting && this.state === 'move' && Math.hypot(this.vel.x, this.vel.z) > (RUN + SPRINT) / 2) name = 'run';
     else if (chain && chain.next) name = chain.next;
     else name = 'light1';
     const A = ATTACKS[name];
@@ -212,6 +212,7 @@ export class Player {
   revive(x, z, yaw) {
     this.dead = false; this.hp = this.maxHp; this.stam = this.maxStam; this.soma = this.somaMax;
     this.pos.set(x, this.w.level.height(x, z), z); this.vel.set(0, 0, 0); this.yaw = yaw;
+    this.sprinting = false;
     this.setState('move', 0); this.fade = 1; copyPose(this.pose, BASE); this.invuln = 0.5; this.trail.clear(); this.buf = null;
     for (const r of this.ribbons) r.ready = false;
   }
@@ -230,6 +231,7 @@ export class Player {
     let mx = fx * inp.move.y - fz * inp.move.x, mz = fz * inp.move.y + fx * inp.move.x;
     const mag = Math.min(1, Math.hypot(mx, mz));
     const lk = w.lock;
+    const wasSprinting = this.state === 'move' && this.sprinting;
     this.sprinting = false;
     let regen = false;
 
@@ -249,10 +251,16 @@ export class Player {
       case 'move':
       case 'blockhit': {
         if (this.state === 'blockhit' && this.t > 0.22) this.state = 'move';
-        if (this.state === 'move' && act()) break;
+        const canSprint = inp.sprint && mag > 0.5 && !inp.block && !this.sprintLock && this.stam > 0;
+        // A running attack needs an existing sprint and the controls still held.
+        this.sprinting = wasSprinting && canSprint;
+        if (this.state === 'move' && act()) {
+          this.sprinting = false;
+          break;
+        }
+        this.sprinting = canSprint;
         this.guarding = inp.block && this.stam > 0;
         if (!inp.sprint) this.sprintLock = false;
-        this.sprinting = inp.sprint && mag > 0.5 && !this.guarding && !this.sprintLock && this.stam > 0;
         let sp = mag > 0.55 ? RUN : WALK * Math.max(mag / 0.55, 0);
         if (this.sprinting) { sp = SPRINT; this.stam -= 11 * dt; this.stamDelay = 0.35; if (this.stam <= 0) { this.stam = 0; this.sprintLock = true; } }
         if (this.guarding) sp = Math.min(sp, 2.5);

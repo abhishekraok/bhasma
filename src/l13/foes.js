@@ -199,6 +199,51 @@ const ALL = pickIds(['cut', 'cuts', 'thrust', 'smash', 'whirl', 'quake', 'jabs',
     lunge: [[0.52, 0.7, 1.4], [1.6, 1.76, 1.3]], aoe: { t: 1.78, r: 2.9, dmg: 50, stam: 46, at: 'tip', kb: 7 }, shots: [2.86], arrow: { dmg: 42, speed: 28, size: 2.6 }, cd: [1.0, 1.6], w: 2.4, kb: 6 },
 ]);
 const STAGE_BASE = [B_BOW, B_SWORD, B_MACE, B_HANDS];
+// The next weapon kindles even while it is in a rear hand. Light leaves the previous one after its strike.
+const ARSENAL_LIGHT = [
+  ['sword', 0, 0.16, 0.72, 0.81],
+  ['mace', 0.81, 1.00, 1.78, 1.95],
+  ['bow', 1.95, 2.12, 2.86, 3.14],
+];
+
+function kindledWeapon(ghost) {
+  // Blend back into the same additive ghost. At full strength, hot facets and a dark edge
+  // hold the weapon's silhouette over the bright cloud, using the existing mesh and normals.
+  return new THREE.ShaderMaterial({
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { heat: { value: 0 }, ghost: { value: ghost.color }, ghostOpacity: { value: ghost.opacity } }]),
+    fog: true, transparent: true, depthWrite: false, blending: THREE.CustomBlending,
+    blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+    vertexShader: `
+      #include <fog_pars_vertex>
+      varying vec3 vFacing, vEye;
+      void main() {
+        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+        vEye = -mvPosition.xyz;
+        vFacing = normalMatrix * normal;
+        gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `
+      #include <fog_pars_fragment>
+      varying vec3 vFacing, vEye;
+      uniform float heat, ghostOpacity;
+      uniform vec3 ghost;
+      void main() {
+        vec3 n = normalize(vFacing);
+        float front = abs(dot(n, normalize(vEye)));
+        float bevel = smoothstep(0.18, 0.75, front);
+        float spark = pow(max(dot(n, vec3(-0.40, 0.56, 0.72)), 0.0), 6.0);
+        vec3 ember = mix(vec3(0.040, 0.009, 0.012), vec3(0.78, 0.13, 0.020) + spark * vec3(1.58, 0.78, 0.17), bevel);
+        gl_FragColor = vec4(mix(ghost, ember, heat), 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        #include <fog_fragment>
+        gl_FragColor.rgb *= mix(ghostOpacity, 0.96, heat);
+        gl_FragColor.a = 0.96 * heat;
+      }`,
+  });
+}
 
 EDEF.shumbha = {
   rig: 'shumbha', name: 'Śumbha, King of the Three Worlds', hp: 2590, speed: 3.3, walk: 1.6, turn: 3.8, radius: 1.05, aggro: 99, poise: 270, tejas: 6000,
@@ -208,6 +253,11 @@ EDEF.shumbha = {
 
 // ---------------- the king ----------------
 export class Shumbha extends Boss {
+  constructor(...args) {
+    super(...args);
+    // A material's UUID draws from Math.random. Let Enemy pick its starting footwork first.
+    this.arsenalGlow = kindledWeapon(this.ghost);
+  }
   makeRig() {
     const rig = new Rig('shumbha'), M = rig.M;
     rig.armR.hand.remove(rig.weapon);
@@ -254,7 +304,24 @@ export class Shumbha extends Boss {
     return rig;
   }
   _place(k, where) { const w = this.W[k], [par, p, r] = where; par.add(w.g); w.g.position.set(...p); w.g.rotation.set(...r); w.g.scale.setScalar(1); w.g.visible = true; }
-  _ghost(k, on) { for (const [m, mat] of this.W[k].mats) m.material = on ? this.ghost : mat; }
+  _ghost(k, on) {
+    const spirit = k === this.arsenalWeapon ? this.arsenalGlow : this.ghost;
+    for (const [m, mat] of this.W[k].mats) m.material = on ? spirit : mat;
+  }
+  _lightArsenal(t) {
+    const beat = ARSENAL_LIGHT.find(([, begin, , , end]) => begin <= t && t < end);
+    const weapon = beat?.[0];
+    if (weapon !== this.arsenalWeapon) {
+      const old = this.arsenalWeapon;
+      this.arsenalWeapon = weapon;
+      if (old) this._ghost(old, this.phase > 1);
+      if (weapon) this._ghost(weapon, true);
+    }
+    if (beat) {
+      const [, begin, bright, fall, end] = beat;
+      this.arsenalGlow.uniforms.heat.value = smooth(sat((t - begin) / (bright - begin))) * smooth(sat((end - t) / (end - fall)));
+    }
+  }
   _hide(k) { const w = this.W[k]; if (w.g.parent) w.g.parent.remove(w.g); w.g.visible = false; }
   // who holds what, from the stage (phase 1) or from the move (phase 2)
   arm(kind) {
@@ -278,6 +345,7 @@ export class Shumbha extends Boss {
   reset() {
     this.dmgK = 0.7; // the quick weapon changes leave little time to heal between contacts
     this.stage = 0; this.stage0 = 1; this.broken = new Set(); this.shards = this.shards || []; this.held = null; this.swapAt = null; this.evSpirit = false; this.dmgTaken = 1;
+    this.arsenalWeapon = undefined;
     super.reset();
     this.base = B_BOW; this.def = Object.assign({}, EDEF.shumbha, { circle: [5, 7.5] });
     this.arm('bow');
@@ -396,6 +464,8 @@ export class Shumbha extends Boss {
       }
       if (A.arrow && A.arrow.glow && this.t > A.arrow.glow[0] && this.t < A.arrow.glow[1] && Math.random() < dt * 30) w.fx.glow(this.rig.handL, 0.9 + (this.t - A.arrow.glow[0]), 2.0, 1.3, 0.5, 0.15, 0.7);
     }
+    if (!this.dead && this.state === 'attack' && A?.id === 'arsenal') this._lightArsenal(this.t);
+    else if (this.arsenalWeapon) this._lightArsenal(-1);
     if (this.dead && this.t < 3) this.yaw = turnToward(this.yaw, Math.PI, 0.9 * dt); // he dies facing the east
     // his other four arms: never still, spread wider while he strikes, hanging when he is stunned or dead
     {
