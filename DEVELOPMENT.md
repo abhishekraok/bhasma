@@ -104,8 +104,13 @@ re-tune a level, compare the owner bot's deaths on Normal and at a trial weight,
 node tools/play.mjs --level 5 --bot owner --query 'skip&bot&sim&hard=1.2' --seed 11
 ```
 
+The longer sight is set per level too (`hardSight`, beside the weights): `all` by default, `lone` where one of a pack
+keeps to its waking distance (level 12), `none` where no foe sees further (level 6). With it for every foe the bot's
+median over six seeds was 17 deaths on level 6 and 10.5 on level 12, where soldiers stand close together, against 6
+and 4.5 without. To try another setting on a level, change the table and run the bot again.
+
 The bot never changes how it plays, so it overstates Hard: aim for a handful of deaths a level, not none. At the
-weights set on 2026-12-10 it died 0 to 6 times a level (medians of three seeds), against 0 to 6 on Normal.
+settings of 2026-12-11 it died 2 to 8 times a level (medians of three seeds), against 0 to 6 on Normal.
 
 ## Voices
 

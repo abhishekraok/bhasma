@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { Input, GLYPH } from './input.js';
 import { GameAudio } from './audio.js';
 import { FX } from './fx.js';
-import { LEVELS, hardWeight, loadLevel } from './levels.js';
+import { LEVELS, hardSight, hardWeight, loadLevel } from './levels.js';
 import { Player } from './player.js';
 import { makeAshMarker } from './rig.js';
 import { Enemy, BOSSES, KLASS, Projectiles } from './enemies.js';
@@ -127,7 +127,7 @@ if (LV.id !== 1) { player.pos.set(START.x, level.height(START.x, START.z), START
 if (LV.arrive) LV.arrive(player);
 // Hard is for a second time through: a blow that lands takes more (by how much depends on the level: levels.js,
 // hardWeight), the kamandalu holds one mouthful less, and a foe looking your way sees you from further (enemies.js,
-// SIGHT). The foes are otherwise the same, and a blow the shield takes costs what it always did. The start menu sets it; ?hard forces it for one page (the bot, a check) and ?hard=1.4 tries another
+// SIGHT; levels.js, hardSight, says on which levels and which foes). The foes are otherwise the same, and a blow the shield takes costs what it always did. The start menu sets it; ?hard forces it for one page (the bot, a check) and ?hard=1.4 tries another
 // weight of blow.
 const HARD_DMG = +params.get('hard') > 1 ? Math.min(+params.get('hard'), 5) : hardWeight(LV.id);
 const SOMA0 = player.soma; // what the level starts you with, which is not always a full kamandalu (Banashankari)
@@ -136,7 +136,7 @@ function setHard(on) {
   world.hard = !!on; world.hurtMul = on ? HARD_DMG : 1;
   player.somaMax += on ? -1 : 1; player.soma = Math.min(SOMA0, player.somaMax);
 }
-world.setHard = setHard;
+world.setHard = setHard; world.hardSight = hardSight(LV.id); // 'all', 'lone' or 'none': which of this level's foes see further on Hard
 setHard(params.has('hard') || SET.hard);
 { // arriving on foot from the level before: offerings made beyond the table come with you, and your tejas
   const kept = TESTING ? null : KEEP.get('carry');
