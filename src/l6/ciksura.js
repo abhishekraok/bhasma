@@ -129,8 +129,9 @@ const BOW = Object.assign({}, COMMON, {
 const SWORD = Object.assign({}, COMMON, {
   speed: 3.3, circle: [3.2, 4.8], guard: 150,
   attacks: [
-    { id: 'cut', dur: 1.5, act: [[0.66, 0.82]], dmg: 46, stam: 50, range: 3.9, track: 0.62, lunge: [[0.6, 0.8, 1.8]], cd: [0.6, 1.15], w: 2, kb: 6 },
-    { id: 'cuts', dur: 2.4, act: [[0.66, 0.82], [1.38, 1.56]], dmg: 36, stam: 42, range: 3.9, track: 0.62, track2: [0.95, 1.28], lunge: [[0.6, 0.8, 1.6], [1.32, 1.52, 1.6]], cd: [0.75, 1.3], w: 1.8, kb: 5 },
+    // his sword can be parried, as no other general's blows can: he fights as a man does, blade against shield
+    { id: 'cut', dur: 1.5, act: [[0.66, 0.82]], dmg: 46, stam: 50, range: 3.9, track: 0.62, lunge: [[0.6, 0.8, 1.8]], cd: [0.6, 1.15], w: 2, kb: 6, parry: true },
+    { id: 'cuts', dur: 2.4, act: [[0.66, 0.82], [1.38, 1.56]], dmg: 36, stam: 42, range: 3.9, track: 0.62, track2: [0.95, 1.28], lunge: [[0.6, 0.8, 1.6], [1.32, 1.52, 1.6]], cd: [0.75, 1.3], w: 1.8, kb: 5, parry: true },
     { id: 'bash', dur: 1.2, act: [[0.5, 0.64]], hands: ['L'], dmg: 26, stam: 60, range: 2.9, track: 0.4, lunge: [[0.46, 0.62, 1.2]], cd: [0.42, 0.8], w: 0, close: true, kb: 9 },
     { id: 'pike', dur: 1.9, act: [], range: 17, min: 6.0, track: 1.0, pikeAt: 1.08, cd: [0.7, 1.2], w: 2.2 },
     { id: 'signal', dur: 2.2, act: [], range: 26, min: 7.0, track: 0.6, volley: 1.05, cd: [0.7, 1.2], w: 1.3 },

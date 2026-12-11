@@ -12,7 +12,7 @@ const _a = new V3(), _b = new V3(), _d = new V3(), _up = new V3(0, 1, 0), _q = n
 const rand = (a, b) => a + Math.random() * (b - a);
 
 export const QLOOKS = {
-  kona: { look: 'buffalo', scale: 1.12, hide: 0x595655, hide2: 0x373638, horn: 0x574e40, hornTip: 0xaaa18e, eye: 0xff8a2a },
+  kona: { look: 'buffalo', scale: 1.75, hide: 0x595655, hide2: 0x373638, horn: 0x574e40, hornTip: 0xaaa18e, eye: 0xff8a2a },
   buffalo: { look: 'buffalo', scale: 2.35, hide: 0x494854, hide2: 0x343139, horn: 0x5a5043, hornTip: 0xc2ac83, eye: 0xffb050, boss: true },
   lion: { look: 'lion', scale: 2.45, hide: 0xab8055, hide2: 0x816142, mane: 0x553c2b, eye: 0xffc84a, boss: true },
   elephant: { look: 'elephant', scale: 2.0, hide: 0x776d65, hide2: 0x5c514e, tusk: 0xd8cfbb, eye: 0xffa040, boss: true },
@@ -304,6 +304,13 @@ const POSE = {
     else if (t <= a[1]) { const v = (t - a[0]) / (a[1] - a[0]); T.hp = lerp(36, -40, v); T.hy = si * lerp(-40, 46, v); T.hr = si * 22 * Math.sin(v * Math.PI); T.z = 0.1; T.pitch = 7 * Math.sin(v * Math.PI); T.jaw = 16; }
     else { const u = up(t, a[1], a[1] + 0.45); T.hp = lerp(-40, 8, u); T.hy = si * 46 * (1 - u); T.z = 0.1 * (1 - u); T.jaw = 16 * (1 - u); }
   },
+  // Both hind hooves thrown back together: the weight goes onto the forelegs, the hind end comes up, and the legs shoot out.
+  kick(e, T, A, t) {
+    const a = A.act[0];
+    if (t < a[0]) { const u = up(t, 0, a[0]); T.hp = 8 + 24 * u; T.tip = 9 * u; T.bl = T.br = 30 * u; T.blb = T.brb = 64 * u; T.z = 0.06 * u; T.tail = 30 + 40 * u; }
+    else if (t <= a[1]) { const v = (t - a[0]) / (a[1] - a[0]); T.hp = 32; T.tip = 9 + 14 * Math.sin(v * Math.PI); T.bl = T.br = lerp(30, -66, v); T.blb = T.brb = lerp(64, 4, v); T.z = 0.06; T.tail = 70; }
+    else { const u = up(t, a[1], a[1] + 0.45); T.hp = lerp(32, 8, u); T.tip = 0; T.bl = T.br = -66 * (1 - u); T.blb = T.brb = 4 * (1 - u); T.z = 0.06 * (1 - u); T.tail = 70 - 40 * u; }
+  },
   // A lion opens one shoulder wide of the mane before bringing the extended paw across its face.
   swipe(e, T, A, t) {
     for (let i = 0; i < A.act.length; i++) {
@@ -352,7 +359,7 @@ const POSE = {
     if (t > a[1]) T.tr = lerp(20, 70, o);
   },
 };
-const ATTACK_POSE = { charge: 'charge', again: 'charge', horns: 'hook', hook: 'hook', gore: 'hook', claws: 'swipe', swipe: 'swipe', stamp: 'rear', rear: 'rear', trample: 'rear', pounce: 'pounce', trunk: 'trunk', sweep: 'sweep' };
+const ATTACK_POSE = { charge: 'charge', again: 'charge', horns: 'hook', hook: 'hook', gore: 'hook', kick: 'kick', claws: 'swipe', swipe: 'swipe', stamp: 'rear', rear: 'rear', trample: 'rear', pounce: 'pounce', trunk: 'trunk', sweep: 'sweep' };
 
 export function quadAnimate(e, dt, speed) {
   const rig = e.rig, w = e.w, d = e.def, T = e.T, P = rig.P, S = rig.scale, time = w.time, t = e.t, pl = w.player, look = rig.look;
@@ -426,7 +433,7 @@ export function quadAnimate(e, dt, speed) {
   }
 }
 
-// What a four-legged blow touches. Horns, claws and trunks reach a round patch in front; a run hits whatever is in its lane.
+// What a four-legged blow touches. Horns, claws and trunks reach a round patch in front, hind hooves one behind; a run hits whatever is in its lane.
 export function quadHits(e, dist, dy) {
   const A = e.cur, t = e.t, w = e.w, p = w.player, d = e.def, dt = e._dt || 1 / 60;
   const fx = Math.sin(e.yaw), fz = Math.cos(e.yaw), rx = p.pos.x - e.pos.x, rz = p.pos.z - e.pos.z, along = rx * fx + rz * fz, side = rx * fz - rz * fx;
@@ -453,7 +460,7 @@ export function quadHits(e, dist, dy) {
         hit = segSegDist(e.rig.wBase, e.rig.wTip, _a, _b) < p.radius + 0.11 * e.rig.scale;
       }
     }
-    else if (A.cone) hit = along > -0.3 && Math.hypot(rx - fx * A.cone.off, rz - fz * A.cone.off) < A.cone.r + p.radius;
+    else if (A.cone) hit = (A.cone.off < 0 ? along < 0.3 : along > -0.3) && Math.hypot(rx - fx * A.cone.off, rz - fz * A.cone.off) < A.cone.r + p.radius; // off < 0: a patch behind it (a kick)
     if (!hit) continue;
     if (A.body) { const sg = side >= 0 ? 1 : -1; _d.set(fx * 0.6 + fz * sg * 0.8, 0, fz * 0.6 - fx * sg * 0.8); } else _d.set(rx, 0, rz);
     if (_d.lengthSq() < 1e-6) _d.set(fx, 0, fz); _d.normalize();

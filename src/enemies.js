@@ -10,7 +10,8 @@ const _a = new V3(), _b = new V3(), _d = new V3(), _hit = new V3(), _p0 = new V3
 const rand = (a, b) => a + Math.random() * (b - a);
 
 // A foe looking straight at you, with nothing between, notices you from a quarter as far again as its waking distance
-// (note fb-0020). One knelt or lying in wait (def.sight: 1) is not looking, and an archer's distance is its sight already.
+// (note fb-0020). One knelt or lying in wait (def.sight: 1) is not looking, an archer's distance is its sight already,
+// and the big ones (def.heavy: a brute is placed to be met on its own) keep to their waking distance.
 // Within FIRE_CLEAR of a fire you are noticed only inside the waking distance, which keepFromFires has kept off it.
 // At 1.5 the owner bot died twice as often over the 13 levels (level 12: 37 times in three runs for 5): more see you, so more come at once.
 const SIGHT = 1.25, SIGHT_CONE = 1.0, FIRE_CLEAR = 6, _eye = new V3(), _seen = new V3();
@@ -276,7 +277,7 @@ export class Enemy {
         if (this.spawn.hold) { this.alertSoon = null; break; } // a pack keeps this one out of the fight for now (level 12's captain is fought alone)
         if (this.alertSoon != null) { this.alertSoon -= dt; if (this.alertSoon <= 0) { this.alertSoon = null; this.alert(true); } }
         const R = this.spawn.aggroR ?? d.aggro, off = Math.abs(angDiff(this.yaw, toP));
-        const far = d.stationary || this.spawn.idle === 'kneel' ? R : R * (d.sight ?? SIGHT);
+        const far = d.stationary || d.heavy || this.spawn.idle === 'kneel' ? R : R * (d.sight ?? SIGHT);
         const sees = dist >= R && dist < far && off < SIGHT_CONE && !byFire(lv, p.pos) && lv.sightClear(_eye.copy(this.pos).setY(this.pos.y + 1.4), _seen.copy(p.pos).setY(p.pos.y + 1.3));
         if (!p.dead && Math.abs(dy) < 2.7 && (sees || dist < R && (off < 1.9 || dist < R * 0.45 || p.sprinting))) this.alert();
         break;
@@ -300,6 +301,7 @@ export class Enemy {
         const ferr = Math.abs(angDiff(this.yaw, toP));
         this.strafeT -= dt; if (this.strafeT <= 0) { this.strafe *= -1; this.strafeT = rand(1.4, 3.4); }
         if (ready) {
+          if (d.rear && ferr > 2.1 && dist <= d.rear.range && Math.abs(dy) < 1.8) { this.startAttack(d.rear, dist); break; } // def.rear: the blow kept for one standing behind it
           if (dist <= A.range && ferr < 0.55 && Math.abs(dy) < 1.8) { this.startAttack(A, dist); break; }
           this.yaw = turnToward(this.yaw, toP, d.turn * dt);
           if (dist > A.range * 0.9) { const sp = d.speed * (this.ts > 1 ? 1.12 : 1); mvx = Math.sin(this.yaw) * sp; mvz = Math.cos(this.yaw) * sp; }
@@ -449,7 +451,7 @@ export class Enemy {
       if (!hit && hand !== 'R') hit = shieldContact(rig.shield, p.radius);
       if (hit) {
         _d.set(p.pos.x - this.pos.x, 0, p.pos.z - this.pos.z).normalize();
-        const parryable = !d.boss && !d.heavy && !d.quad && !A.heavyHit && !A.unblockable;
+        const parryable = A.parry ?? (!d.boss && !d.heavy && !d.quad && !A.heavyHit && !A.unblockable); // A.parry: a blow of a big foe's that a shield can turn all the same (Cikṣura's sword)
         const res = p.takeHit({ dmg: A.dmg * this.dmgK, stam: A.stam, dir: _d, kb: A.kb, heavy: !!A.heavyHit, parryable, from: this });
         if (res !== 'dodged') this.hitDone[liveIdx] = true;
         if (res === 'blocked' && d.bounce) { this.release(); this.setState('stagger', 0.05); this.cd = rand(0.5, 1.0); this.knock.addScaledVector(_d, -2.5); }

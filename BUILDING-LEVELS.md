@@ -91,7 +91,8 @@ Every level must have:
 Ordinary kinds you can place: `preta`, `archer` (stationary), `sentinel` (shield), `pishacha` (fast, leaps), `brute`
 (heavy), `shula` (spear), `handi` (boar: charges). Their tables are `EDEF` in `src/enemies.js` (and `src/boar.js`).
 Read `src/enemies.js` in full before you write a boss: the attack table (`act`, `track`, `lunge`, `leap`, `aoe`,
-`spin`, `charge`, `wave`, `bolts`, `phase`, `close`, `unblockable`, `heavyHit`), `Enemy`, `Boss`, `Trishira`.
+`spin`, `charge`, `wave`, `bolts`, `phase`, `close`, `unblockable`, `heavyHit`, `parry`; and `rear`, beside the
+table, for the blow kept for one standing behind), `Enemy`, `Boss`, `Trishira`.
 
 Your own kinds go in your folder and register themselves when imported:
 

@@ -1,6 +1,6 @@
 // Dev-only helpers (loaded with ?bot): a contact-sheet renderer for checking animation, and a playtest bot
 // that plays the level through the virtual input source with human-like reaction delays and mistakes.
-import { ATTACKS, CHARGE } from './player.js';
+import { ATTACKS, CHARGE, RIPOSTE } from './player.js';
 import { yawOf, angDiff, clamp } from './util.js';
 
 const SKILLS = {
@@ -440,5 +440,5 @@ export function install(world) {
     return out;
   };
   world.sheetOff = () => { const ov = document.getElementById('sheet'); if (ov) ov.remove(); };
-  world.bot = { ready: true, ATTACKS, CHARGE, clamp };
+  world.bot = { ready: true, ATTACKS, CHARGE, RIPOSTE, clamp };
 }

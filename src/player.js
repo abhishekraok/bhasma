@@ -30,7 +30,7 @@ export const ROLL = { dur: 0.64, iframe: [0.02, 0.42], cancel: 0.5, stam: 17, di
 export const BACK = { dur: 0.46, iframe: [0.02, 0.26], cancel: 0.36, stam: 12, dist: 2.5 };
 export const WALK = 2.3, RUN = 4.7, SPRINT = 6.9;
 // Parry: a flick of the shield. A blow that lands inside the window (and is one a shield can turn: not a boss's, a
-// heavy's or a boar's) throws the attacker open, and the next attack on it is a riposte. Mistimed, the blow lands in full.
+// heavy's or a boar's, unless its attack says `parry: true`) throws the attacker open, and the next attack on it is a riposte. Mistimed, the blow lands in full.
 export const PARRY = { dur: 0.7, window: [0.05, 0.25], stam: 16 };
 export const RIPOSTE = { dur: 1.22, strike: 0.63, dmg: 130, reach: 3.0 }; // reach: how far the step-in goes (a parried spear lunge lands ~3.4 m out)
 const PARRY_CLIP = clip([
