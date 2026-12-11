@@ -26,7 +26,7 @@ export const SPAWNS = [
 // {name} stands for the glyph of that action on the active device (GLYPH in input.js)
 export const HINTS = [
   { x: 0, z: 0.5, r: 4.4, t: `At a homa fire, press {interact} to kindle or rest.<br>Fire remembers you. Fall, and you rise where it burns.` },
-  { x: 1.2, z: -12.5, r: 3.6, t: `{light} Light attack, chained up to three &nbsp;·&nbsp; {heavy} Heavy attack<br>Every swing spends stamina. One who has not seen you can be struck down hard.` },
+  { x: 1.2, z: -12.5, r: 3.6, t: `{light} Light attack, chained up to three &nbsp;·&nbsp; {heavy} Heavy attack, held to charge<br>Every swing spends stamina. One who has not seen you can be struck down hard.` },
   { x: 0.5, z: -23.5, r: 3.6, t: `{dodge} Roll through a blow &nbsp;·&nbsp; {block} Raise your shield<br>{sprint} to sprint` },
   { x: -1.5, z: -37, r: 3.4, t: `{lock} Lock on to a foe &nbsp;·&nbsp; {heal} Drink tirtha to mend` },
   { x: 0, z: -48.6, r: 3.2, t: `A raised shield turns light blows. Use {heavy} or circle it.<br>Tap {parry} just before the spear hits, then {light} to riposte.` },

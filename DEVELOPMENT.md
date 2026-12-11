@@ -41,6 +41,7 @@ http://localhost:5191/?demo instead. Select a profile with `?demo=novice`, `?dem
 | Move / camera | Left stick / right stick | WASD / mouse |
 | Light attack (chains ×3) | RB | Left mouse |
 | Heavy attack | RT | F |
+| Charged heavy: further and harder, full after about a second | hold RT, let go | hold F, let go |
 | Combos | RB RB RB · RB RB RT (heavy finisher) · RT RB RB | light and heavy chain into each other |
 | Roll (backstep with no direction) | tap B | Space |
 | Sprint | hold B | Shift |

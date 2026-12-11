@@ -20,6 +20,11 @@ export const ATTACKS = {
   finisher: { clip: FINISH, dur: 1.0, active: [0.335, 0.51], combo: 0.68, cancel: 0.74, stam: 24, dmg: 60, poise: 105, lunge: [0.258, 0.45, 2.1], next: 'light1', hitstop: 0.16, kb: 6.5, heavy: true },
   run: { clip: PC.RA, dur: 0.86, active: [0.235, 0.43], combo: 0.58, cancel: 0.64, stam: 18, dmg: 31, poise: 46, lunge: [0.1, 0.36, 3.3], next: 'light2', nextH: 'finisher', hitstop: 0.09, kb: 3.6 },
 };
+// Charge: keep the heavy button down and a plain heavy waits at the top of its wind-up (`at`, in the clip) for up to
+// `max` seconds. Let go and it comes down: after `full` seconds as ATTACKS.charged, sooner as something between that
+// and a plain heavy, for up to `stam` more stamina. A roll gets you out. Only the heavy you start from rest charges.
+export const CHARGE = { at: 0.45, full: 0.8, max: 2.2, stam: 17 };
+ATTACKS.charged = { ...ATTACKS.heavy, dmg: 97, poise: 130, lunge: [0.46, 0.67, 3.5], kb: 8, hitstop: 0.2 };
 export const ROLL = { dur: 0.64, iframe: [0.02, 0.42], cancel: 0.5, stam: 17, dist: 4.5 };
 export const BACK = { dur: 0.46, iframe: [0.02, 0.26], cancel: 0.36, stam: 12, dist: 2.5 };
 export const WALK = 2.3, RUN = 4.7, SPRINT = 6.9;
@@ -44,7 +49,7 @@ export class Player {
     this.radius = 0.38; this.height = 1.78;
     this.maxHp = 100; this.hp = 100; this.maxStam = 100; this.stam = 100; this.somaMax = 3; this.soma = 3;
     this.dmgMul = 1; this.level = 1; this.tejas = 0;
-    this.state = 'move'; this.t = 0; this.atk = null; this.atkName = null; this.lastAtk = null; this.lastAtkT = 9;
+    this.state = 'move'; this.t = 0; this.atk = null; this.atkName = null; this.lastAtk = null; this.lastAtkT = 9; this.charge = -1;
     this.buf = null; this.bufT = 0; this.stamDelay = 0; this.sprintLock = false; this.sprinting = false; this.guarding = false;
     this.guardK = 0; this.hurtT = 0; this.invuln = 0; this.hitSet = new Set(); this.ph = 0; this.speedN = 0;
     this.rollDir = new V3(0, 0, -1); this.prevBase = new V3(); this.prevTip = new V3(); this.hadPrev = false;
@@ -102,8 +107,17 @@ export class Player {
     this._aim(mx, mz);
     this.spend(A.stam);
     this.hitSet.clear(); this.hadPrev = false; this.whooshed = false;
+    this.charge = name === 'heavy' ? 0 : -1; // -1: not one that charges, or already let go
     this.setState('attack', name === 'light1' || name === 'run' ? 0.09 : 0.07);
     this.buf = null;
+  }
+  loose(c) { // let a held heavy go, c of the way (0..1) to a full charge
+    this.charge = -1;
+    if (!(c > 0)) return;
+    const H = ATTACKS.heavy, F = ATTACKS.charged, mix = (k) => H[k] + (F[k] - H[k]) * c;
+    this.atk = { ...H, dmg: mix('dmg'), poise: mix('poise'), kb: mix('kb'), hitstop: mix('hitstop'), lunge: [H.lunge[0], H.lunge[1], H.lunge[2] + (F.lunge[2] - H.lunge[2]) * c] };
+    if (c >= 0.5) this.atkName = 'charged';
+    this.spend(CHARGE.stam * c);
   }
   _aim(mx, mz) { // lock target > stick direction > nearest enemy in front (soft magnetism)
     const lk = this.w.lock;
@@ -283,6 +297,15 @@ export class Player {
         break;
       }
       case 'attack': {
+        if (this.charge >= 0 && this.t >= CHARGE.at) { // a plain heavy, at the top of its wind-up
+          if (inp.heavyHeld && this.charge < CHARGE.max) {
+            if (this.buf === 'dodge' && act()) break;
+            const was = this.charge; this.charge += dt; this.t = CHARGE.at;
+            const c = Math.min(1, this.charge / CHARGE.full);
+            if (Math.random() < dt * 30) w.fx.glow(this.rig.wTip, 0.1 + 0.22 * c, 2.2, 1.3 + 0.5 * c, 0.5, 0.12, 0.35 + 0.45 * c);
+            if (was < CHARGE.full && c >= 1) { w.audio.crit(); w.fx.sparks(this.rig.wTip, _d.set(0, 1, 0), 10, 3, [2.2, 1.7, 0.6]); w.input.rumble(0.4, 0.9, 140); }
+          } else this.loose(Math.min(1, this.charge / CHARGE.full));
+        }
         const A = this.atk, t = this.t;
         // slight steering during the wind-up, none once the blade is live
         if (t < A.active[0]) {

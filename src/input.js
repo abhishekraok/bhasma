@@ -10,7 +10,7 @@ export class Input {
     this.device = 'kbm';
     this.move = { x: 0, y: 0 };
     this.lookDX = 0; this.lookDY = 0;
-    this.sprint = false; this.block = false;
+    this.sprint = false; this.block = false; this.heavyHeld = false; // held flags; heavyHeld charges a heavy (player.js, CHARGE)
     this.pressed = new Set();
     this.nav = new Set(); // menu steps this frame: up, down, left, right, ok, back
     this.menu = false; // set while a menu is open: B there means back, not a roll on release
@@ -78,14 +78,14 @@ export class Input {
     const NV = this.nav; NV.clear();
     this.anyPressed = false;
     let nx = 0, ny = 0; // the direction held for menus
-    let mx = 0, my = 0, ldx = 0, ldy = 0, sprint = false, block = false;
+    let mx = 0, my = 0, ldx = 0, ldy = 0, sprint = false, block = false, heavy = false;
 
     // ---- virtual (bot) ----
     if (this.virtual) {
       const v = this.virtual;
       this.move.x = v.moveX || 0; this.move.y = v.moveY || 0;
       this.lookDX = v.lookDX || 0; this.lookDY = v.lookDY || 0;
-      this.sprint = !!v.sprint; this.block = !!v.block;
+      this.sprint = !!v.sprint; this.block = !!v.block; this.heavyHeld = !!v.heavyHeld;
       if (v.press) { for (const a of v.press) P.add(a); v.press.length = 0; }
       if (P.has('confirm')) NV.add('ok');
       this._kPressed.clear(); this._mouseDX = this._mouseDY = 0;
@@ -107,6 +107,7 @@ export class Input {
     this._mouseDX = this._mouseDY = 0;
     if (KP.has('Mouse0') || KP.has('KeyJ')) P.add('light');
     if (KP.has('KeyF') || KP.has('KeyK')) P.add('heavy');
+    heavy = K.has('KeyF') || K.has('KeyK');
     if (KP.has('Space')) P.add('dodge');
     if (KP.has('KeyR')) P.add('heal');
     if (KP.has('KeyV')) P.add('parry');
@@ -169,6 +170,7 @@ export class Input {
       if (down(4)) block = true;
       if (edge(5)) P.add('light');
       if (edge(7)) P.add('heavy');
+      if (down(7)) heavy = true;
       if (edge(6)) P.add('parry');
       if (edge(2)) P.add('heal');
       if (edge(11)) P.add('lock');
@@ -199,7 +201,7 @@ export class Input {
 
     this.move.x = mx; this.move.y = my;
     this.lookDX = ldx; this.lookDY = this.invertY ? -ldy : ldy;
-    this.sprint = sprint; this.block = block;
+    this.sprint = sprint; this.block = block; this.heavyHeld = heavy;
   }
 
   rumble(weak, strong, ms) {

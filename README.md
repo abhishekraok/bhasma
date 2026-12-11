@@ -17,7 +17,7 @@ change: [CONTRIBUTING.md](CONTRIBUTING.md).
 ## What is in it
 
 - Stamina-bound combat: light and heavy attacks that chain into each other (light·light·light, light·light·heavy
-  finisher, heavy·light·light), running thrust, roll with i-frames, backstep, shield block and guard break, a shield parry that throws an ordinary foe open for a riposte (not bosses, heavies or boars),
+  finisher, heavy·light·light), a heavy held to charge, running thrust, roll with i-frames, backstep, shield block and guard break, a shield parry that throws an ordinary foe open for a riposte (not bosses, heavies or boars),
   input buffering, lock-on, soft aim assist, hit-stop, camera shake, weapon trails, controller rumble.
 - Seven enemy types in the first act (Preta, Preta archer, Dvārapāla with a shield you must break or flank, Piśāca,
   Gadādhara, from level 2 the spear-carrying Śūlin, and from level 3 the wild boar, whose charge no shield stops:

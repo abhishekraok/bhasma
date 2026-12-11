@@ -48,6 +48,7 @@ export class Recorder {
   _hook() {
     const w = this.w, p = w.player, E = w.enemies, ev = (e, o) => this.ev(e, o);
     const sa = p.startAttack.bind(p); p.startAttack = (k, mx, mz) => { sa(k, mx, mz); ev('swing', { a: p.atkName, sm: Math.round(p.stam) }); };
+    const lo = p.loose.bind(p); p.loose = (c) => { lo(c); if (c > 0) ev('charge', { c: r2(c), sm: Math.round(p.stam) }); };
     const sp = p.startRiposte.bind(p); p.startRiposte = (e) => { sp(e); ev('swing', { a: 'riposte', sm: Math.round(p.stam) }); };
     const sr = p.startRoll.bind(p); p.startRoll = (mx, mz) => { sr(mx, mz); ev('roll', { back: !!p.backstep, sm: Math.round(p.stam) }); };
     const sh = p.startHeal.bind(p); p.startHeal = () => { const had = p.soma; sh(); ev(had > 0 ? 'heal' : 'healEmpty', { hp: Math.round(p.hp), left: Math.max(0, had - 1) }); };
