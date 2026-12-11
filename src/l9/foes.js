@@ -323,7 +323,7 @@ class Durgama extends Boss {
     super.die(dir);
     for (const W of this.wards) if (!W.free) { W.free = true; W.ft = -Math.random() * 0.6; W.flashed = false; W.from.copy(W.g.position); }
     this.freed = 4;
-    for (const q of this.whirls) q.life = Math.min(q.life, 0.3);
+    for (const q of this.whirls) { q.hit = true; q.life = Math.min(q.life, 0.3); }
     for (const e of this.w.enemies) if (e.kind === 'dhuli' && e.temp && !e.dead) e.die(_d.set(e.pos.x - this.pos.x, 0, e.pos.z - this.pos.z).normalize()); // his dust falls down with him
   }
   updateExtra(dt, dist, toP) {
@@ -379,23 +379,48 @@ class Durgama extends Boss {
     if (w.audio._ok()) w.audio._noise({ dur: 1.8, f0: 260, fm: 900, f1: 380, q: 0.8, gain: 0.32, a: 0.25, rev: 0.3 });
     w.shake(0.2);
   }
-  _funnel(i) { // the shape of a whirlwind: a spinning cone of banded dust, thick at its edges
+  _funnel(i) {
     this.funnels ||= [];
     if (this.funnels[i]) return this.funnels[i];
-    const g = new THREE.CylinderGeometry(1.2, 0.3, 5.0, 18, 6, true); g.translate(0, 2.5, 0);
+    // Sand scours a broad foot out of the pan. Closely spaced profile rows pack the
+    // shader's UV bands into fine grit at the ground and wider wisps above it.
+    const g = this.funnelGeometry ||= new THREE.LatheGeometry([
+      [WHIRL.r, 0], [0.90, 0.14], [0.56, 0.40], [0.36, 0.98],
+      [0.58, 2.15], [1.03, 3.55], [1.30, 4.9],
+    ].map(([radius, height]) => new THREE.Vector2(radius, height)), 18);
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uT: { value: 0 }, uA: { value: 0 } },
-      vertexShader: 'varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main(){ vUv=uv; vec4 mv=modelViewMatrix*vec4(position,1.0); vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }',
-      fragmentShader: `uniform float uT,uA; varying vec2 vUv; varying vec3 vN; varying vec3 vV;
-        float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
-        float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      uniforms: { uT: { value: 0 }, uA: { value: 0 } },
+      vertexShader: `uniform float uT; varying vec2 vUv;
         void main(){
-          float band=0.5+0.5*sin(vUv.x*18.85+vUv.y*10.0-uT*11.0);
-          float nn=n(vec2(vUv.x*14.0+uT*2.0,vUv.y*7.0-uT*3.0))*0.6+n(vec2(vUv.x*31.0-uT,vUv.y*15.0-uT*5.0))*0.4;
-          float edge=pow(1.0-abs(dot(normalize(vN),normalize(vV))),1.4);
-          float a=(0.3+0.6*edge)*smoothstep(0.3,0.8,band*0.45+nn*0.75)*smoothstep(0.0,0.12,vUv.y)*(1.0-smoothstep(0.65,1.0,vUv.y))*uA;
-          vec3 col=mix(vec3(0.028,0.018,0.012),vec3(0.16,0.1,0.056),nn*band);
-          gl_FragColor=vec4(col,a); }`,
+          vUv = uv;
+          vec3 p = position;
+          float lift = smoothstep(0.4, 3.8, p.y);
+          float billow = sin(uv.x * 18.8496 + uv.y * 12.0 - uT * 3.0);
+          p.xz *= 1.0 + (0.045 + 0.18 * lift) * billow;
+          p.xz += lift * vec2(0.42 * sin(p.y * 0.8 - uT * 2.0), 0.28 * cos(p.y + uT));
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+        }`,
+      fragmentShader: `uniform float uT,uA; varying vec2 vUv;
+        float grain(vec2 cell){
+          vec2 p = fract(vec2(mod(cell.x, 24.0), cell.y) * vec2(0.1031, 0.1137));
+          p += dot(p, p.yx + 19.19);
+          return fract((p.x + p.y) * p.x);
+        }
+        void main(){
+          float angle = vUv.x * 6.28318, h = vUv.y;
+          vec2 drift = vec2(vUv.x * 24.0 + h * 7.0 - uT * 2.0, h * 14.0 - uT * 1.8);
+          vec2 cell = floor(drift), f = smoothstep(0.0, 1.0, fract(drift));
+          float grit = mix(mix(grain(cell), grain(cell + vec2(1,0)), f.x),
+                           mix(grain(cell + vec2(0,1)), grain(cell + vec2(1,1)), f.x), f.y);
+          float ribbon = sin(angle * 3.0 - h * 24.0 + uT * 3.0 + 2.6 * grit);
+          float wisps = smoothstep(0.20, 0.82, 0.55 * grit + 0.35 * ribbon + 0.20);
+          float foot = 1.0 - smoothstep(0.14, 0.42, h);
+          vec3 dust = mix(vec3(0.045, 0.027, 0.014), vec3(0.55, 0.32, 0.14), grit * (0.65 + 0.35 * foot));
+          float opacity = (0.61 + 0.22 * foot) * wisps + foot * 0.13;
+          opacity *= smoothstep(0.0, 0.10, h) * (1.0 - smoothstep(0.65, 1.0, h));
+          gl_FragColor = vec4(dust, opacity * uA);
+        }`,
     }));
     m.renderOrder = 9; m.frustumCulled = false; m.visible = false; this.w.scene.add(m);
     return (this.funnels[i] = m);
@@ -406,19 +431,23 @@ class Durgama extends Boss {
     for (let i = this.whirls.length - 1; i >= 0; i--) {
       const q = this.whirls[i]; q.t += dt; q.life -= dt;
       if (!this.awake) q.life = Math.min(q.life, 0.3);
-      const rx = p.pos.x - q.pos.x, rz = p.pos.z - q.pos.z, d = Math.hypot(rx, rz);
+      const rx = p.pos.x - q.pos.x, rz = p.pos.z - q.pos.z;
       if (!q.hit && !p.dead && rx * q.dir.x + rz * q.dir.z > 1.0) { const ny = turnToward(yawOf(q.dir.x, q.dir.z), yawOf(rx, rz), WHIRL.steer * dt); q.dir.set(Math.sin(ny), 0, Math.cos(ny)); } // leans after you while you are ahead of it
       const sp = q.speed * Math.min(1, q.t / 0.5);
       q.pos.x += q.dir.x * sp * dt; q.pos.z += q.dir.z * sp * dt;
       if (Math.hypot(q.pos.x - AR.x, q.pos.z - AR.z) > AR.r - 0.3) q.life = Math.min(q.life, 0.25);
       q.pos.y = w.level.height(q.pos.x, q.pos.z);
       const fade = Math.max(0, Math.min(1, q.t / 0.35, q.life / 0.5));
-      if (i < 4) { const f = this._funnel(i); f.visible = true; f.position.set(q.pos.x, q.pos.y - 0.1, q.pos.z); f.rotation.y = q.t * 7; f.scale.set(0.6 + 0.4 * fade, 0.3 + 0.7 * fade, 0.6 + 0.4 * fade); f.material.uniforms.uT.value = q.t + q.ph; f.material.uniforms.uA.value = fade; }
+      const f = this._funnel(i);
+      f.visible = true; f.position.set(q.pos.x, q.pos.y - 0.04, q.pos.z);
+      f.rotation.y = q.t * 2.4; f.scale.y = 0.3 + 0.7 * fade;
+      f.material.uniforms.uT.value = q.t + q.ph; f.material.uniforms.uA.value = fade;
       w.level.whirl(w.fx, q.pos.x, q.pos.z, 1.15, fade * dt * 110, q.t * 9 + q.ph, 0.42, 1, STORM);
       if (Math.random() < dt * 30 * fade) { const a = Math.random() * 6.283; w.fx.alpha.spawn({ x: q.pos.x + Math.cos(a) * 0.6, y: q.pos.y + 0.1, z: q.pos.z + Math.sin(a) * 0.6, vx: Math.cos(a) * 2.4 + q.dir.x * 2, vy: 0.2, vz: Math.sin(a) * 2.4 + q.dir.z * 2, life: 0.9, s0: 0.6, s1: 2.0, ...STORM, a: 0.3, drag: 1.8 }); } // the skirt it drags over the pan
       if (Math.random() < dt * 20 * fade) w.fx.add.spawn({ x: q.pos.x + (Math.random() - 0.5) * 1.2, y: q.pos.y + Math.random() * 3, z: q.pos.z + (Math.random() - 0.5) * 1.2, vx: (Math.random() - 0.5) * 3, vy: 1 + Math.random(), vz: (Math.random() - 0.5) * 3, life: 0.5, s0: 0.06, s1: 0.03, r: 1.0, g: 0.7, b: 0.35, a: 0.7 }); // grit catching his fires
+      const dx = p.pos.x - q.pos.x, dz = p.pos.z - q.pos.z, d = Math.hypot(dx, dz);
       if (!q.hit && !p.dead && fade > 0.5 && d < q.r + p.radius && Math.abs(p.pos.y - q.pos.y) < 2) {
-        if (d > 1e-3) _d.set(rx / d, 0, rz / d); else _d.copy(q.dir);
+        if (d > 1e-3) _d.set(dx / d, 0, dz / d); else _d.copy(q.dir);
         const res = p.takeHit({ dmg: WHIRL.dmg, stam: WHIRL.stam, dir: _d, kb: WHIRL.kb, unblockable: true, from: this, attackId: 'whirl' });
         if (res !== 'dodged') { q.hit = true; q.life = Math.min(q.life, 0.6); }
       }

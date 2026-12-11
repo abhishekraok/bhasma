@@ -240,9 +240,18 @@ class Raktabija extends Boss {
   }
   die(dir) {
     super.die(dir);
-    const w = this.w; // his blood dies with him
-    if (this.w.blood) { for (const s of this.w.blood.seeds) w.fx.splash(s.p, 3); this.w.blood.seeds.length = 0; for (const p of this.w.blood.pools) p.seed = false; }
-    w.after(0.6, () => { for (const e of w.enemies) if (e.kind === 'raktaja' && !e.dead && !e.gone) { e.hp = 0; e.die(_d.set(Math.random() - 0.5, 0, Math.random() - 0.5).normalize()); } });
+    const w = this.w, blood = w.blood;
+    if (blood) {
+      for (const seed of blood.seeds) w.fx.splash(seed.p, 3);
+      blood.seeds.length = 0;
+      for (const pool of blood.pools) pool.seed = false;
+    }
+    // A copy can be mid-swing when he falls. Start its death animation before that swing can land.
+    for (const e of w.enemies) {
+      if (e.kind !== 'raktaja' || e.dead || e.gone) continue;
+      e.hp = 0;
+      e.die(_d.set(Math.random() - 0.5, 0, Math.random() - 0.5).normalize());
+    }
   }
 }
 
