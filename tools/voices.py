@@ -186,27 +186,32 @@ def heard_as(a, b, names):  # is the heard word b the script's word a? A name ma
 
 def strays(ref, hyp, names):  # why a take is not kept, or '' when it is: too many words wrong, or a name that went unsaid
     r, h = words(ref), words(hyp)
-    d = [[0] * (len(h) + 1) for _ in range(len(r) + 1)]  # edit distances, kept whole so the pairing can be read back
-    for i in range(1, len(r) + 1):
-        d[i][0] = i
+    # the fewest edits from script to transcript and, among pairings that cost the same, the fewest names lost: each
+    # cell is (edits, names lost), so a name that was heard is not thrown away by an equally cheap pairing
+    pair = lambda a, b: (0, 0) if heard_as(a, b, names) else (1, int(a in names))
+    add = lambda x, y: (x[0] + y[0], x[1] + y[1])
+    d = [[(0, 0)] * (len(h) + 1) for _ in range(len(r) + 1)]
+    for i, a in enumerate(r, 1):
+        d[i][0] = add(d[i - 1][0], (1, int(a in names)))
     for j in range(1, len(h) + 1):
-        d[0][j] = j
+        d[0][j] = (j, 0)
     for i, a in enumerate(r, 1):
         for j, b in enumerate(h, 1):
-            d[i][j] = min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (not heard_as(a, b, names)))
-    lost, i, j = [], len(r), len(h)  # walk back: each word of the script pairs with at most one heard word
+            d[i][j] = min(add(d[i - 1][j], (1, int(a in names))), add(d[i][j - 1], (1, 0)), add(d[i - 1][j - 1], pair(a, b)))
+    lost, i, j = [], len(r), len(h)  # walk that pairing back for the names it lost
     while i > 0:
-        if j > 0 and d[i][j] == d[i - 1][j - 1] + (not heard_as(r[i - 1], h[j - 1], names)):
-            if r[i - 1] in names and not heard_as(r[i - 1], h[j - 1], names):
-                lost.append(r[i - 1])
+        a = r[i - 1]
+        if j > 0 and d[i][j] == add(d[i - 1][j - 1], pair(a, h[j - 1])):
+            if pair(a, h[j - 1])[1]:
+                lost.append(a)
             i, j = i - 1, j - 1
-        elif j > 0 and d[i][j] == d[i][j - 1] + 1:
+        elif j > 0 and d[i][j] == add(d[i][j - 1], (1, 0)):
             j -= 1
         else:
-            if r[i - 1] in names:
-                lost.append(r[i - 1])
+            if a in names:
+                lost.append(a)
             i -= 1
-    err = d[len(r)][len(h)] / max(1, len(r))
+    err = d[len(r)][len(h)][0] / max(1, len(r))
     return (f'{err:.0%} of its words wrong' if err > MAX_WER else '') or (f'no {", ".join(reversed(lost))} in it' if lost else '')
 
 
