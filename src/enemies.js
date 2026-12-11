@@ -9,6 +9,10 @@ const V3 = THREE.Vector3;
 const _a = new V3(), _b = new V3(), _d = new V3(), _hit = new V3(), _p0 = new V3(), _p1 = new V3(), _g = new V3();
 const rand = (a, b) => a + Math.random() * (b - a);
 
+// A foe looking straight at you, with nothing between, notices you from half as far again as its waking distance
+// (note fb-0020). One knelt or lying in wait (def.sight: 1) is not looking, and an archer's distance is its sight already.
+const SIGHT = 1.5, SIGHT_CONE = 1.0, _eye = new V3(), _seen = new V3();
+
 function sweptContact(fromA, toA, fromB, toB, u, radius) {
   _a.lerpVectors(fromA, toA, u); _b.lerpVectors(fromB, toB, u);
   return segSegDist(_a, _b, _p0, _p1) < radius;
@@ -268,9 +272,10 @@ export class Enemy {
       case 'idle': {
         if (this.spawn.hold) { this.alertSoon = null; break; } // a pack keeps this one out of the fight for now (level 12's captain is fought alone)
         if (this.alertSoon != null) { this.alertSoon -= dt; if (this.alertSoon <= 0) { this.alertSoon = null; this.alert(true); } }
-        const R = this.spawn.aggroR ?? d.aggro;
-        const facing = Math.abs(angDiff(this.yaw, toP)) < 1.9;
-        if (!p.dead && Math.abs(dy) < 2.7 && dist < R && (facing || dist < R * 0.45 || p.sprinting)) this.alert();
+        const R = this.spawn.aggroR ?? d.aggro, off = Math.abs(angDiff(this.yaw, toP));
+        const far = d.stationary || this.spawn.idle === 'kneel' ? R : R * (d.sight ?? SIGHT);
+        const sees = dist >= R && dist < far && off < SIGHT_CONE && lv.sightClear(_eye.copy(this.pos).setY(this.pos.y + 1.4), _seen.copy(p.pos).setY(p.pos.y + 1.3));
+        if (!p.dead && Math.abs(dy) < 2.7 && (sees || dist < R && (off < 1.9 || dist < R * 0.45 || p.sprinting))) this.alert();
         break;
       }
       case 'alert':

@@ -327,7 +327,7 @@ BOSSES.kamha = Kamha;
 // ---------------- the piśāca of the long grass ----------------
 // It lies flat where the grass is tallest and comes up out of it at a run. Same body and blows as any piśāca.
 const LIE = P(Object.assign({}, EB.pishacha, { hipY: -0.62, spPitch: 62, hdPitch: -40, rAz: 30, rEl: -80, rR: 0.6, lAz: 30, lEl: -80, lR: 0.6, fLz: -0.2, fRz: -0.3, fLx: 0.26, fRx: -0.26 }));
-EDEF.trinapishacha = Object.assign({}, EDEF.pishacha, { rig: 'pishacha', name: 'Piśāca of the Grass', voice: [170, false] });
+EDEF.trinapishacha = Object.assign({}, EDEF.pishacha, { rig: 'pishacha', name: 'Piśāca of the Grass', voice: [170, false], sight: 1 }); // face down: it hears you, no more
 KLASS.trinapishacha = class extends Enemy {
   _idlePose() { return this.aggro ? this.base : LIE; }
   alert(silent) { // it does not wait: up and at you

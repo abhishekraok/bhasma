@@ -43,8 +43,12 @@ export function windAndSilence(world) {
       if (!this.nextBeat || this.nextBeat < now - 0.5) this.nextBeat = now + 0.2;
       while (this.nextBeat < now + 0.2) {
         const t = this.nextBeat;
-        this._tone({ f0: 70, f1: 40, dur: 0.32, gain: 0.42, when: t, dest: this.mus });
-        this._tone({ f0: 62, f1: 36, dur: 0.3, gain: 0.3, when: t + 0.26, dest: this.mus });
+        // each beat has a knock an octave up: the low note alone is lost on small speakers, and the fight then sounds like the climb (note fb-0021)
+        for (const [dt2, f, g] of [[0, 70, 0.46], [0.26, 62, 0.32]]) {
+          this._tone({ f0: f, f1: f * 0.57, dur: 0.32, gain: g, when: t + dt2, dest: this.mus });
+          this._tone({ f0: f * 2, f1: f, dur: 0.16, gain: g * 0.6, when: t + dt2, dest: this.mus });
+          this._noise({ dur: 0.05, type: 'lowpass', f0: 420, gain: g * 0.3, when: t + dt2, dest: this.mus });
+        }
         this.nextBeat += 1.5;
       }
     } else this.nextBeat = 0;
