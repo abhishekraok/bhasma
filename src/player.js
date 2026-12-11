@@ -302,7 +302,7 @@ export class Player {
             if (this.buf === 'dodge' && act()) break;
             const was = this.charge; this.charge += dt; this.t = CHARGE.at;
             const c = Math.min(1, this.charge / CHARGE.full);
-            if (Math.random() < dt * 30) w.fx.glow(this.rig.wTip, 0.1 + 0.22 * c, 2.2, 1.3 + 0.5 * c, 0.5, 0.12, 0.35 + 0.45 * c);
+            if (Math.random() < dt * 30) w.fx.glow(this.rig.wTip, 0.08 + 0.14 * c, 2.2, 1.3 + 0.5 * c, 0.5, 0.12, 0.3 + 0.3 * c);
             if (was < CHARGE.full && c >= 1) { w.audio.crit(); w.fx.sparks(this.rig.wTip, _d.set(0, 1, 0), 10, 3, [2.2, 1.7, 0.6]); w.input.rumble(0.4, 0.9, 140); }
           } else this.loose(Math.min(1, this.charge / CHARGE.full));
         }
