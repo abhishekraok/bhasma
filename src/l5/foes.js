@@ -349,14 +349,28 @@ class Bhasmasura extends Boss {
 
   aura(dt) {
     const w = this.w, rig = this.rig, fx = w.fx, t = this.t, dead = this.dead;
-    let k = this.awake ? 1 : 0.3, kL = 1; // how hot the hand burns
+    let k = this.awake ? 1 : 0.3, kL = 1, white = false; // how hot the hand burns
     if (this.state === 'rise') k = t < 2.4 ? 0.3 : 1.6;
     if (!dead && this.state === 'attack' && this.cur.touch) {
       const a0 = this.cur.act[0][0]; if (t < a0 + 0.3) k = 1 + 3 * smooth(sat((t - (a0 - 1.2)) / 1.1));
+      // Only the true reach draws the ash back into his palm. Keep the same warning as the dance quickens.
+      const left = (a0 - t) / this.ts;
+      white = left <= 0.44 && left > 0.1;
+      if (white && !this.evDone.ash) {
+        this.evDone.ash = true;
+        const p = rig.handR, c = Math.cos(this.yaw), s = Math.sin(this.yaw);
+        for (let i = 0; i < 32; i++) {
+          const a = i * Math.PI / 16, r = i % 2 ? 0.95 : 1.4;
+          const x = r * Math.cos(a) * c, y = r * Math.sin(a), z = -r * Math.cos(a) * s;
+          fx.add.spawn({ x: p.x + x, y: p.y + y, z: p.z + z, vx: -3 * x, vy: -3 * y, vz: -3 * z,
+            life: 0.35, s0: 0.13, s1: 0.18, r: 2.5, g: 2.25, b: 1.85 });
+        }
+      }
       if (this.cur.dance) for (const f of this.cur.dance.feints) if (t > f - 0.3 && t < f + 0.2) { k = Math.max(k, 3.4); kL = 2; }
     }
     const hot = !dead && (this.phase > 1 || (this.state === 'roar' && t > 0.72));
-    this.palmR.color.setRGB(1.0, 0.62, 0.3).multiplyScalar(0.8 + 0.7 * k);
+    if (white) this.palmR.color.setRGB(6, 6, 6);
+    else this.palmR.color.setRGB(1.0, 0.62, 0.3).multiplyScalar(0.8 + 0.7 * k);
     this.coreL.visible = hot || dead;
     if (hot) this.palmL.color.setRGB(1.0, 0.62, 0.3).multiplyScalar(0.8 + 0.7 * kL);
     if (!dead) {
@@ -364,7 +378,8 @@ class Bhasmasura extends Boss {
       if (hot) fx.fire(rig.handL, 0.24 + 0.08 * kL, dt, 24);
     }
     this.handLight ??= fx.addLight({ pos: new V3(), color: 0xff6a20, intensity: 18, dist: 12, on: true, prio: 1.2 });
-    this.handLight.pos.copy(rig.handR); this.handLight.intensity = 8 + 12 * k; this.handLight.on = !dead || t < 4.4;
+    this.handLight.color = white ? 0xfff8e8 : 0xff6a20;
+    this.handLight.pos.copy(rig.handR); this.handLight.intensity = white ? 36 : 8 + 12 * k; this.handLight.on = !dead || t < 4.4;
     if (this.turning && this.turnHit && this.state === 'stun') { // fire pours off his head while he kneels
       const f = 1 - sat((t - 0.6) / 4.2); fx.fire(rig.headPos, 0.45 + 0.5 * f, dt, 20 + 80 * f);
       if (Math.random() < dt * 6) fx.smoke(rig.headPos, 0.8, 0.12, 0.25);

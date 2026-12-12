@@ -9,13 +9,14 @@ export class Menu {
     this.stack = []; this.items = []; this.i = 0; this._mx = -1; this._my = -1;
     host.addEventListener('mousemove', (e) => { // only a real move takes the cursor: a list redrawn under a still mouse must not
       if (e.screenX === this._mx && e.screenY === this._my) return; this._mx = e.screenX; this._my = e.screenY;
-      const el = e.target.closest('.mi'); if (el && +el.dataset.i !== this.i) { this.i = +el.dataset.i; this.sound(); this.render(); }
+      const el = e.target.closest('.mi'); if (el && +el.dataset.i !== this.i) this.select(+el.dataset.i, false);
     });
     host.addEventListener('click', (e) => {
       const el = e.target.closest('.mi'); if (!el) return;
       this.i = +el.dataset.i; const it = this.items[this.i], d = e.target.closest('[data-d]');
       if (d && it.step) this.step(it, +d.dataset.d); else this.choose(it);
     });
+    window.addEventListener('resize', () => { if (this.top?.detail) this.reveal(); });
   }
   get top() { return this.stack[this.stack.length - 1]; }
   root(s) { this.stack = []; this.open(s); }
@@ -35,8 +36,19 @@ export class Menu {
   move(d) {
     const n = this.items.length; let k = this.i;
     for (let j = 0; j < n; j++) { k = (k + d + n) % n; if (!this.items[k].head) break; }
-    if (k !== this.i) { this.i = k; this.sound(); this.render(); }
+    if (k !== this.i) this.select(k);
   }
+  select(k, reveal = true) {
+    this.i = k; this.sound();
+    if (!this.top.detail) { this.render(); return; }
+    // Keep the list mounted while browsing so hovering after a wheel scroll keeps the same rows in view.
+    this.host.querySelector('.mi.on').classList.remove('on');
+    const on = this.host.querySelector(`.mi[data-i="${k}"]`);
+    on.classList.add('on');
+    this.host.querySelector('.mdet').innerHTML = this.top.detail(this.items[k]) || '';
+    if (reveal) this.reveal();
+  }
+  reveal() { this.host.querySelector('.mi.on')?.scrollIntoView({ block: 'nearest' }); }
   render() {
     const s = this.top; if (!s) return;
     const items = this.items = s.items().filter((it) => !it.hidden);
@@ -46,10 +58,13 @@ export class Menu {
       : `<div class="mi${k === this.i ? ' on' : ''}${it.value ? ' set' : ''}" data-i="${k}"><span>${it.label}${it.sub ? `<em>${it.sub}</em>` : ''}</span>`
         + `${it.value ? `<b><i data-d="-1">◀</i><span>${it.value()}</span><i data-d="1">▶</i></b>` : ''}</div>`;
     const list = `<div class="mlist">${items.map(row).join('')}</div>`;
+    if (this.rendered?.detail) this.rendered.scrollTop = this.host.querySelector('.mlist').scrollTop;
+    this.rendered = s;
     this.host.className = 'menu' + (s.cls ? ' ' + s.cls : '');
     this.host.innerHTML = (s.title ? `<div class="mtop"><h2>${s.title}</h2></div>` : '')
       + (s.body ? `<div class="mbody">${s.body()}</div>` : '')
       + (s.detail ? `<div class="mcols">${list}<div class="mdet">${s.detail(items[this.i]) || ''}</div></div>` : list);
-    const on = this.host.querySelector('.mi.on'); if (on) on.scrollIntoView({ block: 'nearest' });
+    if (s.detail && s.scrollTop != null) this.host.querySelector('.mlist').scrollTop = s.scrollTop;
+    this.reveal();
   }
 }

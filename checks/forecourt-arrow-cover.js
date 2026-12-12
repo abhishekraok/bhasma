@@ -47,8 +47,22 @@ function approach(dt) {
   if (!archer.aggro) throw Error('The ordinary approach should alert the archer');
 }
 
+for (const [x, z] of [[-11.5, -57.2], [6.5, -64.8]]) {
+  for (const [y, offset, stone] of [[1, 0, true], [1, 0.35, false], [0.15, 0.35, true], [3.95, 0.35, true]]) {
+    const from = player.pos.clone().set(x - 0.75, y, z + offset);
+    const to = from.clone(); to.x += 1.5;
+    if ((level.arrowCoverFraction(from, to) != null) !== stone) throw Error(`Column profile mismatch at ${x}, ${z}, height ${y}, offset ${offset}`);
+  }
+}
+
 for (const hz of [60, 20]) {
   const dt = 1 / hz;
+  for (const [z, stone] of [[-65.4, true], [-65.9, false]]) {
+    approach(dt);
+    g.tp(5.2, z);
+    const side = shot(5.2, z, dt);
+    if (side.stone !== stone || side.damage !== (stone ? 0 : 14)) throw Error(`Unexpected shot beside the freestanding column at z=${z}, ${hz} Hz`);
+  }
   approach(dt);
   const bull = shot(-5.25, -53.74, dt);
   if (bull.damage !== 0 || !bull.stone) throw Error('An arrow passed through the bull at ' + hz + ' Hz');
@@ -64,4 +78,4 @@ const across = shot(-3.13, -54.15, 0.05, true);
 if (across.damage !== 0 || !across.stone || Math.abs(across.start + 1.78) > 0.001 || across.end < -2.3) {
   throw Error('The 50 ms arrow should stop on the near side of the post before hitting the player');
 }
-return 'The archer hits in the open and stops at the bull and posts, including when one frame would cross a post and reach the player.';
+return 'The archer hits through openings and stops at the bull and posts at 20 and 60 Hz, including when one frame would cross a post and reach the player.';

@@ -365,7 +365,12 @@ export class Level8 extends Level {
       for (const sx of [-3.8, 6.8]) { box('stone', SAND, sx, GHAT - 0.1, -115.25, 0.36, 0.62, 10.9); box('stone', SANDL, sx, GHAT + 0.52, -115.25, 0.48, 0.09, 11.0); }
       const px = 1.5, pz = -115.3;
       box('stone', SANDL, px, GHAT - 0.02, pz, 5.4, 0.06, 5.4);
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) sqPillar(px + sx * 2.1, GHAT + 0.04, pz + sz * 2.1, 3.42, 0.92);
+      // The island archer fires through the openings. Keep the stepped outline of each stone post.
+      const firstPost = this.circles.length;
+      this.arrowCoverMeshes = B.stoneCover(() => {
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) sqPillar(px + sx * 2.1, GHAT + 0.04, pz + sz * 2.1, 3.42, 0.92);
+      });
+      for (const post of this.circles.slice(firstPost)) post.camera = true; // just under the usual 0.4 m cutoff
       box('stone', SAND, px, GHAT + 3.46, pz, 5.6, 0.3, 5.6); box('stone', SANDL, px, GHAT + 3.76, pz, 6.2, 0.22, 6.2, 0, 0, 0, 0.05);
       B.add('stone', new THREE.CylinderGeometry(2.1, 3.3, 0.5, 4, 1, false, PI / 4), M4(px, GHAT + 4.23, pz, 0, 1, 1, 1), SAND);
       let yy = GHAT + 4.48, w = 2.6;

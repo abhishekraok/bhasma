@@ -105,6 +105,11 @@ i.kb { border-radius: .3em; padding: 0 .5em; background: #24211e; border: 1.5px 
 .mhd:first-child { margin-top: 0; }
 /* settings: the label on the left, ◀ value ▶ on the right */
 .mi.set { display: flex; justify-content: space-between; align-items: center; width: min(620px, 90vw); font-size: 19px; text-align: left; }
+/* Keep Difficulty and its arrows together. The Hard subtitle gets a line of its own. */
+#title:not(.deep) .mi.set { justify-content: center; flex-wrap: wrap; column-gap: 16px; text-align: center; width: min(520px, 96vw); padding-inline: 26px; }
+#title:not(.deep) .mi.set > span { display: contents; }
+#title:not(.deep) .mi.set em { order: 1; flex-basis: 100%; white-space: normal; letter-spacing: .09em; }
+#title:not(.deep) .mi.set > b > span { min-width: 80px; }
 .mi.set > b { display: flex; align-items: center; gap: 12px; font-family: 'Eczar', serif; font-weight: 600; font-size: 17px; letter-spacing: .06em; text-transform: none; }
 .mi.set > b > span { min-width: 130px; text-align: center; }
 .mi.set > b > i { font-style: normal; font-size: 11px; color: var(--gold-d); padding: 4px 6px; }
@@ -112,17 +117,43 @@ i.kb { border-radius: .3em; padding: 0 .5em; background: #24211e; border: 1.5px 
 .meter { display: inline-block; width: 120px; height: 8px; vertical-align: middle; position: relative; border: 1px solid rgba(227, 183, 101, .55); background: rgba(8, 6, 8, .6); }
 .meter > span { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(#f0cf86, #b98a3c); }
 .mnote { font-size: 15px; color: #a99c86; margin-top: 14px; min-height: 1.4em; }
-/* choose a level: the list, and the one under the cursor beside it */
-.mcols { display: flex; gap: 44px; align-items: flex-start; justify-content: center; text-align: left; }
-.levels .mlist { align-items: stretch; max-height: min(64vh, 600px); overflow-y: auto; scrollbar-width: none; flex: none; }
-.levels .mi { min-width: 330px; font-size: 18px; letter-spacing: .1em; padding: 4px 44px 3px; }
-.levels .mi .num { font-style: normal; display: inline-block; min-width: 2.7em; color: var(--gold-d); }
+/* choose a level: the act list and the selected level's name and lore */
+.menu.levels { width: min(824px, calc(100vw - 48px)); margin: 0 auto; }
+.levels .mtop h2 { line-height: 1.15; }
+.levels .mcols {
+  display: grid; grid-template-columns: minmax(270px, 350px) minmax(0, 1fr);
+  gap: clamp(20px, 3.5vw, 44px); align-items: start; text-align: left;
+}
+.levels .mlist {
+  align-items: stretch; gap: 2px; max-height: calc(100dvh - 96px);
+  overflow-y: auto; overscroll-behavior: contain;
+  scrollbar-width: thin; scrollbar-color: var(--gold-d) rgba(227, 183, 101, .1);
+}
+.levels .mhd { margin: 10px 0 3px 30px; line-height: 1.35; letter-spacing: .24em; }
+.levels .mhd:first-child { margin-top: 0; }
+.levels .mi { min-width: 0; font-size: 18px; line-height: 1.15; letter-spacing: .1em; padding: 4px 30px 3px; }
+.levels .mi:last-child { margin-top: 6px; }
+.levels .mi.on::before { left: 10px; }
+.levels .mi.on::after { right: 10px; }
+.levels .mi > span { display: flex; align-items: baseline; }
+.levels .mi .num { font-style: normal; flex: 0 0 2.7em; color: var(--gold-d); }
 .levels .mi.on .num { color: var(--gold); }
-.mdet { width: 430px; padding-top: 6px; }
-.mdet .kn { font-size: 40px !important; text-shadow: none !important; }
-.mdet h3 { font-family: 'Rozha One', serif; font-weight: 400; font-size: 30px; letter-spacing: .12em; text-transform: uppercase; margin: 0; }
-.mdet .lore { font-size: 17px !important; margin: 12px 0 0 !important; }
-.mdet .here { font-size: 14px; letter-spacing: .2em; text-transform: uppercase; color: var(--gold); margin-top: 14px; }
+.levels .mdet { padding-top: 6px; }
+.levels .mdet .kn { font-size: 40px; text-shadow: none; }
+.levels .mdet h3 { font-family: 'Rozha One', serif; font-weight: 400; font-size: 30px; letter-spacing: .12em; line-height: 1.3; text-transform: uppercase; margin: 0; }
+.levels .mdet .lore { font-size: 17px; margin: 12px 0 0; }
+.levels .mdet .here { font-size: 14px; letter-spacing: .2em; text-transform: uppercase; color: var(--gold); margin-top: 14px; }
+@media (max-width: 640px) {
+  .menu.levels { width: min(380px, calc(100vw - 48px)); }
+  .levels .mtop h2 { font-size: clamp(22px, 7.5vw, 32px) !important; }
+  .levels .mcols { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 192px; gap: 12px; }
+  .levels .mlist { max-height: max(58px, calc(100dvh - 272px)); }
+  .levels .mi { padding-inline: 23px; font-size: 16px; white-space: normal; }
+  .levels .mhd { margin-left: 23px; }
+  .levels .mdet .kn { font-size: 28px; }
+  .levels .mdet h3 { font-size: 23px; }
+  .levels .mdet .lore, .levels .mdet .here { margin-top: 6px; }
+}
 @media (max-height: 820px) { /* short windows: keep the whole menu on screen */
   #title .ph .kn { font-size: 38px; } #title h1 { font-size: 84px; } .menu { margin-top: 20px; } .mi { padding: 5px 44px 3px; font-size: 20px; }
   .tw .lore { font-size: 16px; margin-top: 10px; }
@@ -137,11 +168,39 @@ i.kb { border-radius: .3em; padding: 0 .5em; background: #24211e; border: 1.5px 
   .controls .mbody { margin-bottom: 6px; }
   .controls .ctl { margin-top: 6px; font-size: 14px; line-height: 1.4; gap: 2px 24px; }
 }
+#end .tw { max-height: 100dvh; overflow-y: auto; scrollbar-width: thin; }
 #stats { margin: 26px auto 0; display: grid; grid-template-columns: repeat(4, auto); justify-content: center; gap: 4px 44px; font-size: 17px; color: #cfc3ad; }
 #stats b { display: block; font-family: 'Rozha One', serif; font-weight: 400; font-size: 34px; color: var(--gold); }
 
 /* Kannada lines (title, level cards, endings only): Noto Serif Kannada; no tracking (it pulls conjuncts apart) */
 .tw .kn { font-family: 'Noto Serif Kannada', 'Rozha One', serif; font-weight: 800; letter-spacing: 0; line-height: 1.5; }
+
+/* Short landscape windows: make room for the subtitle on Hard and the way forward after victory. */
+@media (max-height: 600px), (max-width: 640px) {
+  #title .ph .kn, #end .ph .kn { font-size: 30px; }
+  #title h1 { font-size: min(60px, 14vw); }
+  .ph .sub { font-size: 17px; letter-spacing: .35em; }
+  .ph h2 { font-size: 32px; line-height: 1.2; }
+  .ph .lore { margin-top: 6px; line-height: 1.35; }
+  #stats { margin-top: 12px; font-size: 15px; }
+  #stats b { font-size: 26px; line-height: 1.1; }
+  .ph + .menu:not(.levels) { margin-top: 12px; }
+  .ph + .menu:not(.levels) .mi { padding-block: 3px 2px; line-height: 1.2; }
+  .mi em { margin-top: 2px; }
+}
+@media (max-height: 440px) {
+  #title h1 { font-size: 46px; }
+  .ph h2 { font-size: 24px; letter-spacing: .1em; }
+  .ph + .menu:not(.levels) .mi { padding-block: 0; font-size: 17px; }
+}
+@media (max-width: 640px) {
+  .tw { padding-inline: 10px; }
+  .mi { min-width: min(360px, 94vw); }
+  .ph .sub { font-size: 15px; letter-spacing: .2em; }
+  .ph .sub::before, .ph .sub::after { margin-inline: 6px; }
+  #stats { gap: 4px 14px; }
+  #emenu .mi.set { flex-direction: column; text-align: center; }
+}
 
 /* ---- feedback: note box, notes list, new-build chip ---- */
 #say { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; background: rgba(4, 3, 6, .62); backdrop-filter: blur(3px); }

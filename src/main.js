@@ -65,6 +65,7 @@ document.title = 'Bhasma — ' + LV.name;
 const level = new LV.Level(scene, fx, renderer, LOW ? { grass: 0.4, shadow: 2048 } : {});
 const cam = new CameraRig(camera);
 let manualLockAt = -Infinity;
+let pendingTejas = 0;
 
 const world = {
   scene, level, fx, hud, input, audio, cam, camera, renderer, LV, tier: LV.tier || { hp: 1, dmg: 1 },
@@ -93,7 +94,9 @@ const world = {
     this.stats.kills++;
     fx.motes(e.pos, e.def.boss ? 60 : 8 + Math.round(e.def.tejas / 12), player.pos);
     const amt = Math.round(e.def.tejas * (e.def.boss ? 1 : this.tier.tejas || 1));
+    pendingTejas += amt;
     this.after(1.0, () => {
+      pendingTejas -= amt;
       if (!player.dead) player.tejas += amt;
       else if (amt > 0) {
         this.stain ??= { pos: player.pos.clone(), amount: 0 };
@@ -270,18 +273,34 @@ titleMenu.root({ items: () => [
   { label: 'About', act: () => titleMenu.open(aboutScreen(titleMenu)) },
   { label: 'Quit to desktop', act: quitGame },
 ] });
-const lost = () => world.bossDead ? 'You go back to the start menu.' : 'Your progress in this level will be lost.';
+const lost = () => world.bossDead ? 'Your tejas and extra offerings stay behind.' : 'Your progress in this level will be lost.';
+// Pause can take you onward as soon as the boss falls, even while the tejas motes are still in flight.
+const canGoOn = () => NEXT && world.bossDead;
+const goOn = {
+  label: 'Go on', sub: NEXT ? `${NEXT.num} · ${NEXT.name}` : '', hidden: !NEXT,
+  act: () => {
+    // On death, in-flight rewards go to the stain.
+    const tejas = player.tejas + (player.dead ? 0 : pendingTejas);
+    KEEP.set('carry', { to: NEXT.id, level: player.level, tejas });
+    gotoLevel(NEXT);
+  },
+};
+const confirmNext = () => pauseMenu.open(confirmScreen(pauseMenu, 'Go on?', `Take your tejas and offerings to ${NEXT.name}?`, 'Go on', goOn.act));
 const pauseRoot = { onBack: resume, items: () => [
   { label: 'Resume', act: resume },
+  { ...goOn, hidden: !canGoOn(), act: confirmNext },
   { label: 'Settings', act: () => pauseMenu.open(settingsScreen(pauseMenu)) },
   { label: 'Controls', act: () => pauseMenu.open(controlsScreen(pauseMenu)) },
   { label: 'Hints', hidden: !hintsNow().length, act: () => pauseMenu.open(hintsScreen(pauseMenu)) },
   { label: 'Your notes', hidden: !notesOn(), act: () => pauseMenu.open(notesScreen(pauseMenu)) },
-  { label: 'Choose a level', act: () => pauseMenu.open(levelsScreen(pauseMenu, (L) => pauseMenu.open(L === LV
-    ? confirmScreen(pauseMenu, 'Start over?', 'The level starts again from the beginning.', 'Start over', () => gotoLevel(L))
-    : confirmScreen(pauseMenu, 'Leave this level?', `You go to ${L.name}. ${lost()}`, 'Leave', () => gotoLevel(L))))) },
-  { label: 'Quit level', act: () => pauseMenu.open(confirmScreen(pauseMenu, 'Quit level?', `You go back to the start menu. ${world.bossDead ? '' : lost()}`, 'Quit level', toTitle)) },
-  { label: 'Quit to desktop', act: () => pauseMenu.open(confirmScreen(pauseMenu, 'Quit to desktop?', world.bossDead ? 'The game closes.' : lost(), 'Quit', quitGame)) },
+  { label: 'Choose a level', act: () => pauseMenu.open(levelsScreen(pauseMenu, (L) => {
+    if (L === NEXT && canGoOn()) return confirmNext();
+    pauseMenu.open(L === LV
+      ? confirmScreen(pauseMenu, 'Start over?', 'The level starts again from the beginning.', 'Start over', () => gotoLevel(L))
+      : confirmScreen(pauseMenu, 'Leave this level?', `You go to ${L.name}. ${lost()}`, 'Leave', () => gotoLevel(L)));
+  })) },
+  { label: 'Quit level', act: () => pauseMenu.open(confirmScreen(pauseMenu, 'Quit level?', `You go back to the start menu. ${lost()}`, 'Quit level', toTitle)) },
+  { label: 'Quit to desktop', act: () => pauseMenu.open(confirmScreen(pauseMenu, 'Quit to desktop?', lost(), 'Quit', quitGame)) },
 ] };
 // How the level felt, asked on its end screen and written into the play log (`npm run runs` shows it): the label the
 // log's measures of difficulty get fitted to. ◀ ▶ set it; nothing is saved until one is pressed.
@@ -290,7 +309,7 @@ let fun = 0, endAt = 0;
 const endRoot = { items: () => [
   { label: 'How fun was that?', value: () => fun ? `${'★'.repeat(fun)}<span style="opacity:.25">${'★'.repeat(5 - fun)}</span> ${FUN[fun]}` : FUN[0], act: () => endMenu.move(1),
     step: (d) => { if (performance.now() - endAt < 800) return; fun = fun ? (fun - 1 + d + 5) % 5 + 1 : d > 0 ? 1 : 5; if (world.recorder) world.recorder.ev('rate', { fun }); } }, // (a stick still held from the fight must not rate it)
-  { label: 'Go on', sub: NEXT ? `${NEXT.num} · ${NEXT.name}` : '', hidden: !NEXT, act: () => { KEEP.set('carry', { to: NEXT.id, level: player.level, tejas: player.tejas }); gotoLevel(NEXT); } },
+  goOn,
   { label: 'Keep wandering', act: () => { hud.endEl.classList.add('hidden'); world.state = 'play'; input.menu = false; input.lockMouse(); } },
   { label: 'Start menu', act: toTitle },
 ] };

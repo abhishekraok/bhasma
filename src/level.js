@@ -4,12 +4,14 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { stoneTextures, grainTexture, mandalaTexture, moonTexture } from './tex.js';
-import { rng, fbm, noise2, clamp, lerp, sat, smooth, twinMaterial } from './util.js';
+import { rng, fbm, noise2, clamp, lerp, sat, smooth, twinMaterial, visualRandom } from './util.js';
 import { keepsakeMesh } from './keepsakes.js';
 import { COCONUT_FROND } from './palm-fronds.js';
 
 const V3 = THREE.Vector3;
 const sightRay = new THREE.Ray(), sightBox = new THREE.Box3(), sightHit = new V3();
+const coverRay = new THREE.Raycaster(), coverHits = [];
+const coverMaterial = visualRandom(() => new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
 export const MOON_DIR = new V3(0.52, 0.6, -0.61).normalize();
 export const ARENA = { x: 0, z: -133, r: 12.5, y: -9 };
 const SKY_GLSL = `vec3 skyCol(vec3 d, vec3 uMoon, vec3 uGlow){ float h=d.y;
@@ -57,6 +59,16 @@ class Batch {
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     if (uv) g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     (this.parts[key] ||= []).push(g);
+  }
+  stoneCover(build) {
+    const start = this.parts.stone?.length ?? 0;
+    build();
+    // Reuse the world-space vertices. Keep only positions for raycasts after the render batch is merged.
+    return visualRandom(() => this.parts.stone.slice(start).map(part => {
+      const geometry = new THREE.BufferGeometry().setAttribute('position', part.getAttribute('position'));
+      geometry.computeBoundingBox();
+      return new THREE.Mesh(geometry, coverMaterial);
+    }));
   }
   build(scene, mats) {
     const out = {};
@@ -215,7 +227,7 @@ export class Level {
     let ok = false;
     for (const s of this.shapes) if (this._sd(s, x, z) <= s.pad) { ok = true; break; }
     if (!ok) return false;
-    for (const c of this.circles) { if (c.r < 0.4 || y > c.top) continue; if ((x - c.x) ** 2 + (z - c.z) ** 2 < (c.r + 0.2) ** 2) return false; }
+    for (const c of this.circles) { if ((c.r < 0.4 && !c.camera) || y > c.top) continue; if ((x - c.x) ** 2 + (z - c.z) ** 2 < (c.r + 0.2) ** 2) return false; }
     for (const b of this.boxes) { if (b.dyn || y > b.top) continue; if (x > b.x0 - 0.2 && x < b.x1 + 0.2 && z > b.z0 - 0.2 && z < b.z1 + 0.2) return false; }
     return y > this.height(x, z) + 0.3;
   }
@@ -261,43 +273,16 @@ export class Level {
   surface(x, z) { return this.zone(z); }             // what a footstep sounds like: 0 earth, else stone
   arrowStop(x, y, z) { return false; }               // true where a wall would stop an arrow
   arrowCoverFraction(a, b) {
-    const cover = this.pavilionCover;
-    if (!cover) return null;
-    const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
-    const horizontalSq = dx * dx + dz * dz, length = Math.sqrt(horizontalSq + dy * dy);
+    if (!this.arrowCoverMeshes) return null;
+    const length = coverRay.ray.direction.subVectors(b, a).length();
     if (!length) return null;
-    sightRay.origin.copy(a);
-    sightRay.direction.set(dx, dy, dz).multiplyScalar(1 / length);
-    let first = Infinity;
-    for (const [x0, y0, z0, x1, y1, z1] of cover.bull) {
-      sightBox.min.set(x0, y0, z0);
-      sightBox.max.set(x1, y1, z1);
-      if (sightBox.containsPoint(a)) return 0;
-      if (sightRay.intersectBox(sightBox, sightHit)) first = Math.min(first, a.distanceTo(sightHit) / length);
-    }
-    // Intersect each finite pillar by overlapping its height interval with the circle's entry and exit.
-    for (const post of cover.posts) {
-      let enter = 0, exit = Math.min(1, first);
-      if (dy === 0) {
-        if (a.y < 0.3 || a.y > post.top) continue;
-      } else {
-        const bottom = (0.3 - a.y) / dy, top = (post.top - a.y) / dy;
-        enter = Math.max(enter, Math.min(bottom, top));
-        exit = Math.min(exit, Math.max(bottom, top));
-      }
-      const x = a.x - post.x, z = a.z - post.z, offset = x * x + z * z - post.r ** 2;
-      if (horizontalSq === 0) {
-        if (offset > 0) continue;
-      } else {
-        const projection = -(x * dx + z * dz), discriminant = projection ** 2 - horizontalSq * offset;
-        if (discriminant < 0) continue;
-        const root = Math.sqrt(discriminant);
-        enter = Math.max(enter, (projection - root) / horizontalSq);
-        exit = Math.min(exit, (projection + root) / horizontalSq);
-      }
-      if (enter <= exit) first = enter;
-    }
-    return first <= 1 ? first : null;
+    coverRay.ray.origin.copy(a);
+    coverRay.ray.direction.multiplyScalar(1 / length);
+    coverRay.far = length;
+    coverRay.intersectObjects(this.arrowCoverMeshes, false, coverHits);
+    const first = coverHits[0];
+    coverHits.length = 0;
+    return first ? first.distance / length : null;
   }
   ground(x, z) { return this.height(x, z); }         // where a prop would rest, for the floating-object check
   ambience(zn) { return zn; }                        // which night sounds: 0 loud crickets, 1 quiet, 2 dripping stone, 3 none
@@ -563,19 +548,25 @@ export class Level {
     box('stone', C.sandD, -15.6, 3.1, -59.5, 1.3, 1.1, 4.2);
     this._pickup(-19.4, 0, -59.5, 'soma');
     // pavilion with the bull of the threshold
-    const postStart = this.circles.length;
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) pillar(sx * 2.3, 0.3, -57 + sz * 2.3, 3.5, C.gran, 1.0);
-    const posts = this.circles.slice(postStart);
+    this.arrowCoverMeshes = B.stoneCover(() => {
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) pillar(sx * 2.3, 0.3, -57 + sz * 2.3, 3.5, C.gran, 1.0);
+    });
     box('stone', C.sandD, 0, 0, -57, 6.4, 0.3, 6.4); box('stone', C.sand, 0, 3.8, -57, 6.6, 0.4, 6.6);
     tiledRoof(0, 4.2, -57, 6.4, 6.4, 2);
-    const bullStart = B.boxes.length;
-    box('stone', C.basaltD, 0, 0.3, -57, 2.5, 0.45, 1.5); box('stone', C.basalt, 0, 0.75, -57.1, 1.9, 0.85, 1.0);
-    blob('stone', C.basalt, 0.55, 1.72, -57.1, 0.42, 0.8, 1); box('stone', C.basalt, 1.1, 1.05, -57.1, 0.6, 0.6, 0.62, 0, 0, -0.35);
-    this.pavilionCover = { bull: B.boxes.slice(bullStart), posts };
-    for (const sz of [-1, 1]) B.add('stone', new THREE.ConeGeometry(0.07, 0.36, 5), M4(1.25, 1.75, -57.1 + sz * 0.22, 0, 1, 1, 1, sz * 0.5, 0), C.sand);
+    this.arrowCoverMeshes.push(...B.stoneCover(() => {
+      box('stone', C.basaltD, 0, 0.3, -57, 2.5, 0.45, 1.5); box('stone', C.basalt, 0, 0.75, -57.1, 1.9, 0.85, 1.0);
+      blob('stone', C.basalt, 0.55, 1.72, -57.1, 0.42, 0.8, 1); box('stone', C.basalt, 1.1, 1.05, -57.1, 0.6, 0.6, 0.62, 0, 0, -0.35);
+      for (const sz of [-1, 1]) B.add('stone', new THREE.ConeGeometry(0.07, 0.36, 5), M4(1.25, 1.75, -57.1 + sz * 0.22, 0, 1, 1, 1, sz * 0.5, 0), C.sand);
+    }));
     circle(0, -57, 1.45, 2.2);
-    brokenPillar(-9.2, 0, -50.2, 2.2); brokenPillar(-13.2, 0, -63.6, 1.2);
-    this._dhuni(B, box, cyl, C, -8.8, 0, -66.6, 'court', 'Homa of the Threshold', addFire); brokenPillar(5.2, 0, -50, 3.0); pillar(-11.5, 0, -57.2, 4.2); pillar(6.5, 0, -64.8, 4.2);
+    // The freestanding and broken columns also shelter you from the terrace archer.
+    this.arrowCoverMeshes.push(...B.stoneCover(() => {
+      brokenPillar(-9.2, 0, -50.2, 2.2); brokenPillar(-13.2, 0, -63.6, 1.2);
+    }));
+    this._dhuni(B, box, cyl, C, -8.8, 0, -66.6, 'court', 'Homa of the Threshold', addFire);
+    this.arrowCoverMeshes.push(...B.stoneCover(() => {
+      brokenPillar(5.2, 0, -50, 3.0); pillar(-11.5, 0, -57.2, 4.2); pillar(6.5, 0, -64.8, 4.2);
+    }));
     log('stone', C.gran, -7.2, 0.3, -62.4, 0.32, 0.32, 3.0, 8, 0.9); wall(-8.5, -5.9, -63.4, -61.3, 0.8);
     // archer's terrace
     box('stone', C.sand, 12.25, 0, -62, 5.5, 1.5, 8); box('stone', C.sandD, 12.25, 1.3, -62, 5.8, 0.2, 8.3);

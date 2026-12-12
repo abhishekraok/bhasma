@@ -26,8 +26,9 @@ in the browser; graphics applies when a level next loads. Quit to desktop closes
 (a tab that has only held the game, as `npm start` opens it); otherwise it says to close the tab. Another level is
 another page load, so `?level=7` in the URL opens the seventh level's menu and `?level=7&go` drops straight into it.
 Starting at a later level gives you what clearing the ones before leaves you with (two offerings a level).
-Finishing a level offers the next one, and walking on that way you keep any offerings you made beyond that and your
-tejas. The browser remembers the furthest level you have reached and opens there next time.
+Choose Go on after a victory to take your tejas and extra offerings to the next level. If you Keep wandering,
+you can still do this from Pause, either with Go on or by choosing the next level from the list.
+The browser remembers the furthest level you have reached and opens there next time.
 
 `npm run demo` opens the same build with the game playing itself: the playtest bot runs the whole level in real time
 (about 6 minutes), then hands the controls back. With `npm start` already running, open

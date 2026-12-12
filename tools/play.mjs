@@ -13,7 +13,7 @@
 // In a script: `g` is the game (window.__g, see the test hooks at the end of src/main.js and src/bot.js);
 // `await snap('name')` saves shots/l<N>/name.jpg of what is on screen; `await bot({ skill, from })` plays the bot
 // to the end and returns its summary; `await map()`; `await frameMs()` (cost of a frame where you stand);
-// `await sleep(ms)`; `return x` prints x. --out changes the folder,
+// `await resize(width, height)`; `await sleep(ms)`; `return x` prints x. --out changes the folder,
 // --query the URL flags (default "skip&bot"), --timeout the limit in seconds (default 900).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -51,6 +51,7 @@ let code = 0;
 try {
   if (/\bbot\b/.test(query)) await botReady(page);
   else await page.waitForFunction(() => window.__g, null, { timeout: 120000 });
+  await page.exposeFunction('__resize', (width, height) => page.setViewportSize({ width, height }));
   await page.exposeFunction('__snap', async (name) => { const f = path.join(out, String(name).replace(/[^\w.-]/g, '_') + '.jpg'); await page.screenshot({ path: f, type: 'jpeg', quality: 82 }); return path.relative(root, f).replace(/\\/g, '/'); });
   const run = page.evaluate(async ({ src, botSource }) => {
     const g = window.__g; g.audio.muted = true;
@@ -83,8 +84,9 @@ try {
     };
     // what one frame costs where the player stands: tick + render + wait for the GPU, in ms (1280x720 here)
     const frameMs = async (n = 30) => { const gl = g.renderer.getContext(); for (let i = 0; i < 5; i++) { g.step(1 / 60, 1); g.fx.render(); } gl.finish(); const t0 = performance.now(); for (let i = 0; i < n; i++) { g.step(1 / 60, 1); g.fx.render(); gl.finish(); } return +((performance.now() - t0) / n).toFixed(1); };
-    const fn = new (Object.getPrototypeOf(async function () {}).constructor)('g', 'snap', 'bot', 'sleep', 'map', 'frameMs', src);
-    return await fn(g, snap, bot, sleep, map, frameMs);
+    const resize = async (width, height) => { await window.__resize(width, height); await new Promise(requestAnimationFrame); };
+    const fn = new (Object.getPrototypeOf(async function () {}).constructor)('g', 'snap', 'bot', 'sleep', 'map', 'frameMs', 'resize', src);
+    return await fn(g, snap, bot, sleep, map, frameMs, resize);
   }, { src: body, botSource: runBot.toString() });
   const res = await Promise.race([run, new Promise((_, rej) => setTimeout(() => rej(new Error(`timed out after ${timeout / 1000}s`)), timeout))]);
   console.log(typeof res === 'string' ? res : JSON.stringify(res, null, 1));
