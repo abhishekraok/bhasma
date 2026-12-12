@@ -41,25 +41,46 @@ export class Input {
     });
     addEventListener('keyup', (e) => this._keys.delete(e.code));
     addEventListener('blur', () => { this._keys.clear(); this._mouseBtn = [false, false, false]; });
+    // Switch before the menu acts, but only on click. Changing glyphs on mousedown can redraw the button under the pointer.
+    addEventListener('click', () => { if (this.menu && !this.capture) this.device = 'kbm'; }, true);
     canvas.addEventListener('mousedown', (e) => {
+      if (this.menu || this.capture) return;
       this.device = 'kbm';
+      // A level change reloads the page without a gesture. Spend just the first click on capture,
+      // so a browser that refuses pointer lock still lets the player attack.
+      if (this.lockMouse() && e.button === 0 && !this._usedLockClick) {
+        this._usedLockClick = true;
+        return;
+      }
       this._mouseBtn[e.button] = true;
       this._kPressed.add('Mouse' + e.button);
-      if (document.pointerLockElement !== canvas && this.wantLock) {
-        try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (_) { /* ignore */ }
-      }
     });
     addEventListener('mouseup', (e) => { this._mouseBtn[e.button] = false; });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     addEventListener('mousemove', (e) => {
-      if (document.pointerLockElement === canvas || this._mouseBtn[0] || this._mouseBtn[2]) {
+      if (this.menu || this.capture) return;
+      if (document.pointerLockElement === canvas || (e.target === canvas && this.device === 'kbm')) {
         this._mouseDX += e.movementX; this._mouseDY += e.movementY;
       }
     });
     addEventListener('gamepadconnected', (e) => { this.padConnected = true; this.padName = e.gamepad.id; });
     addEventListener('gamepaddisconnected', () => { this.padConnected = false; });
     this.wantLock = false;
-    document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== canvas && this._locked && !this.capture) this.lockLost = true; this._locked = document.pointerLockElement === canvas; });
+    this._usedLockClick = false;
+    document.addEventListener('pointerlockchange', () => {
+      const locked = document.pointerLockElement === canvas;
+      if (locked) this._usedLockClick = false;
+      if (!locked && this._locked && !this.menu && !this.capture) this.lockLost = true;
+      this._locked = locked;
+    });
+  }
+
+  lockMouse() {
+    if (!this.wantLock || this.device !== 'kbm' || this.virtual || document.pointerLockElement === this.canvas) return false;
+    try {
+      this.canvas.requestPointerLock()?.catch(() => {}); // unlocked motion over the canvas still works
+      return true;
+    } catch { return false; }
   }
 
   _readPad() {

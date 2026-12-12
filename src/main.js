@@ -179,7 +179,11 @@ const NEXT = LEVELS[LEVELS.indexOf(LV) + 1] || null;
 function leave(q) { q.delete('hard'); world.state = 'leaving'; fx.fade = 1; world.fadeT = 1; location.replace('?' + q); } // ?hard is for the page it was given to: the next one goes by the start menu's choice
 function gotoLevel(L) { const q = new URLSearchParams(location.search); q.set('level', L.id); q.set('go', '1'); leave(q); }
 function toTitle() { const q = new URLSearchParams(location.search); q.delete('level'); q.delete('go'); leave(q); } // opens on the furthest level reached
-function enterLevel(L) { if (L === LV && (SET.gfx === GFX || params.has('q'))) startGame(); else gotoLevel(L); }
+function enterLevel(L) {
+  if (L !== LV || (SET.gfx !== GFX && !params.has('q'))) return gotoLevel(L);
+  startGame();
+  input.lockMouse(); // Begin or Continue provides the browser gesture that a page load cannot
+}
 function quitGame() {
   world.state = 'leaving'; world.noRender = true; if (audio.ctx) audio.ctx.suspend();
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -287,7 +291,7 @@ const endRoot = { items: () => [
   { label: 'How fun was that?', value: () => fun ? `${'★'.repeat(fun)}<span style="opacity:.25">${'★'.repeat(5 - fun)}</span> ${FUN[fun]}` : FUN[0], act: () => endMenu.move(1),
     step: (d) => { if (performance.now() - endAt < 800) return; fun = fun ? (fun - 1 + d + 5) % 5 + 1 : d > 0 ? 1 : 5; if (world.recorder) world.recorder.ev('rate', { fun }); } }, // (a stick still held from the fight must not rate it)
   { label: 'Go on', sub: NEXT ? `${NEXT.num} · ${NEXT.name}` : '', hidden: !NEXT, act: () => { KEEP.set('carry', { to: NEXT.id, level: player.level, tejas: player.tejas }); gotoLevel(NEXT); } },
-  { label: 'Keep wandering', act: () => { hud.endEl.classList.add('hidden'); world.state = 'play'; input.menu = false; } },
+  { label: 'Keep wandering', act: () => { hud.endEl.classList.add('hidden'); world.state = 'play'; input.menu = false; input.lockMouse(); } },
   { label: 'Start menu', act: toTitle },
 ] };
 const byeRoot = { items: () => [{ label: 'Back to the start menu', act: toTitle }] };
@@ -297,7 +301,7 @@ function openPause() {
 }
 function resume() {
   world.state = 'play'; input.menu = false; hud.pauseEl.classList.add('hidden'); audio.ui(); audio.holdVoice(false);
-  if (input.device === 'kbm' && input.wantLock) { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch { /* the next click on the game takes the mouse */ } }
+  input.lockMouse();
 }
 
 function pickLock(sw = 0, maxD = 20) {
@@ -396,6 +400,7 @@ function bossSlain() {
     const t = Math.round(world.stats.t), mm = Math.floor(t / 60), ss = String(t % 60).padStart(2, '0');
     hud.end([['time', `${mm}:${ss}`], ['deaths', world.stats.deaths], ['foes unmade', world.stats.kills], ['offerings', world.stats.offerings]], LV.end);
     world.state = 'end'; input.menu = true; endAt = performance.now(); endMenu.root(endRoot);
+    if (document.pointerLockElement) document.exitPointerLock();
   });
 }
 
