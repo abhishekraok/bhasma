@@ -9,7 +9,7 @@ is in [STORY.md](STORY.md).
 **Play it in the browser: https://abhishekraok.github.io/bhasma/** (desktop Chrome or Edge, with keyboard and mouse
 or an Xbox controller; add `?q=low` on a weak GPU).
 
-![Level 1, the Sunken Kalyani: the boss Dhūmrākṣa, the Smoke-Eyed, swings a glowing sword at the player](docs/img/dhumraksha.jpg)
+![Wearing a red and gold Yakshagana crown, Dhūmrākṣa swings his sword into the player’s shield in the Sunken Kalyani](docs/img/dhumraksha.jpg)
 
 To run it on your own machine, see the controls or work on the code: [DEVELOPMENT.md](DEVELOPMENT.md). To send a
 change: [CONTRIBUTING.md](CONTRIBUTING.md).
