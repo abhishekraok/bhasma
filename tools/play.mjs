@@ -18,7 +18,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { open, root, arg } from './browser.mjs';
-import { botReady, runBot } from './bot-run.mjs';
+import { READY_MS, botReady, runBot } from './bot-run.mjs';
 
 const has = (n) => process.argv.includes(n);
 const level = +arg('--level', 1), out = path.resolve(root, arg('--out', `shots/l${level}`));
@@ -50,7 +50,7 @@ page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resourc
 let code = 0;
 try {
   if (/\bbot\b/.test(query)) await botReady(page);
-  else await page.waitForFunction(() => window.__g, null, { timeout: 120000 });
+  else await page.waitForFunction(() => window.__g, null, { timeout: READY_MS });
   await page.exposeFunction('__resize', (width, height) => page.setViewportSize({ width, height }));
   await page.exposeFunction('__snap', async (name) => { const f = path.join(out, String(name).replace(/[^\w.-]/g, '_') + '.jpg'); await page.screenshot({ path: f, type: 'jpeg', quality: 82 }); return path.relative(root, f).replace(/\\/g, '/'); });
   const run = page.evaluate(async ({ src, botSource }) => {

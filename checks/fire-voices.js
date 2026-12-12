@@ -37,19 +37,21 @@ A.voice = voice0; A.stopVoice = stop0; g.hud.hint = hint0;
 // and for real: a clip plays through the master, waits under the pause menu, and goes on after it
 A.muted = false; A.init(); if (A.ctx && A.ctx.state !== 'running') { try { await A.ctx.resume(); } catch (e) { /* reported below */ } }
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+// a clip advances in real time, slowly on a busy machine: give it up to 10 s to get where it should, and go on as soon as it has
+const until = async (ok) => { for (const t0 = performance.now(); performance.now() - t0 < 10000 && !ok();) await wait(50); return ok(); };
 if (!A.voice(url('l13-0'))) fails.push(`the sound would not start (${A.ctx ? A.ctx.state : 'no audio context'})`);
 else {
-  const el = A._voice; await wait(700);
+  const el = A._voice; await until(() => !el.paused && el.currentTime > 0.2);
   if (!A._voiceSrc || !A.vox) fails.push('the clip does not go through the master volume');
   if (el.paused || !(el.currentTime > 0.2)) fails.push(`the clip is not playing (at ${el.currentTime.toFixed(2)} s${el.error ? ', error ' + el.error.code : ''})`);
   A.holdVoice(true); await wait(150); const at = el.currentTime; await wait(350);
   if (!el.paused || el.currentTime !== at) fails.push('the clip went on under the pause menu');
-  A.holdVoice(false); await wait(500);
+  A.holdVoice(false); await until(() => !el.paused && el.currentTime > at);
   if (el.paused || !(el.currentTime > at)) fails.push('the clip did not go on after the pause');
   A.stopVoice(); if (A._voice || !el.paused) fails.push('the clip did not stop');
   A.voice(url('l13-1') + '&fresh'); const el2 = A._voice; A.holdVoice(true); await wait(600); // paused before it has loaded: it waits, and is not thrown away
   if (A._voice !== el2) fails.push('a pause while the clip was loading threw the line away');
-  A.holdVoice(false); await wait(700);
+  A.holdVoice(false); await until(() => A._voice !== el2 || (!el2.paused && el2.currentTime > 0.1));
   if (A._voice !== el2 || el2.paused || !(el2.currentTime > 0.1)) fails.push('a clip paused while loading did not play after the pause');
   A.stopVoice();
 }

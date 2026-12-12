@@ -1,5 +1,7 @@
 // Shared by the headless tools. runBot is evaluated inside the page.
-export const botReady = (page) => page.waitForFunction(() => window.__g?.bot?.ready, null, { timeout: 120000 });
+// Five minutes to load: with other sessions' jobs on the machine a level has taken more than two.
+export const READY_MS = 300000;
+export const botReady = (page) => page.waitForFunction(() => window.__g?.bot?.ready, null, { timeout: READY_MS });
 
 export async function runBot(opt) {
   const g = window.__g;
