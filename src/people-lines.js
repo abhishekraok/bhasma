@@ -82,7 +82,7 @@ export const SCENES = {
 export const VOICES = {
   king: { id: 'cedar', who: 'Suratha, a king who lost his kingdom to his own ministers and rode away into the forest', manner: 'low and level, proud out of habit, tired; the grief stays under the words. Unhurried.' },
   merchant: { id: 'echo', who: 'Samadhi, a merchant whose sons took his house and his ships and put him on the road', manner: 'plain and a little hoarse, a practical man puzzled by his own tenderness; hurt, without self-pity.' },
-  sage: { id: 'ballad', who: 'Medhas, an old sage of the forest, telling a tale he has told many times', manner: 'old, calm, dry and kind; unhurried, each sentence set down and left.' },
+  sage: { id: 'ash', who: 'Medhas, an old sage of the forest, telling a tale he has told many times', manner: 'old, calm, dry and kind; unhurried, each sentence set down and left.' },
 };
 // The names in the lines. Those a reader stumbles on are respelled for the recording only (the card shows the line as
 // written); the rest stand as they are, listed so that the check which hears each take back knows them for names.
